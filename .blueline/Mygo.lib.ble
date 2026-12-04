@@ -1,0 +1,773 @@
+{
+  "version": "1",
+  "themes": {
+    "mode": ["Dark","Light"]
+  },
+  "variables": {
+    "color.badge": {"type":"color","value":"#C62F37"},
+    "color.border": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#232733"},{"theme":{"mode":"Light"},"value":"#D5D9E0"}]},
+    "color.chrome": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#0A0B0E"},{"theme":{"mode":"Light"},"value":"#ECEEF2"}]},
+    "color.focus-ring": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#FFFFFF"},{"theme":{"mode":"Light"},"value":"#171A21"}]},
+    "color.icon-faint": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#565C6B"},{"theme":{"mode":"Light"},"value":"#A3A8B3"}]},
+    "color.on-badge": {"type":"color","value":"#FFFFFF"},
+    "color.on-workspace": {"type":"color","value":"#F2F4F8"},
+    "color.status.connected": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#3DD68C"},{"theme":{"mode":"Light"},"value":"#1A9E5F"}]},
+    "color.status.connecting": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#F5A524"},{"theme":{"mode":"Light"},"value":"#C27C00"}]},
+    "color.status.error": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#F2545B"},{"theme":{"mode":"Light"},"value":"#D23B42"}]},
+    "color.status.offline": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#565C6B"},{"theme":{"mode":"Light"},"value":"#A3A8B3"}]},
+    "color.surface.hover": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#20232C"},{"theme":{"mode":"Light"},"value":"#E4E7EC"}]},
+    "color.surface.panel": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#12141A"},{"theme":{"mode":"Light"},"value":"#FFFFFF"}]},
+    "color.surface.raised": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#1A1D25"},{"theme":{"mode":"Light"},"value":"#DFE2E8"}]},
+    "color.term.bg": {"type":"color","value":"$color.surface.panel"},
+    "color.term.blue": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#5B9BFF"},{"theme":{"mode":"Light"},"value":"#2563D9"}]},
+    "color.term.cursor": {"type":"color","value":"$color.text"},
+    "color.term.cyan": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#2BC3C3"},{"theme":{"mode":"Light"},"value":"#0E8C8C"}]},
+    "color.term.dim": {"type":"color","value":"$color.text-subtle"},
+    "color.term.fg": {"type":"color","value":"$color.text"},
+    "color.term.green": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#3DD68C"},{"theme":{"mode":"Light"},"value":"#138A50"}]},
+    "color.term.purple": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#B57BFF"},{"theme":{"mode":"Light"},"value":"#8040D8"}]},
+    "color.term.red": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#F2545B"},{"theme":{"mode":"Light"},"value":"#C8303A"}]},
+    "color.term.yellow": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#F5A524"},{"theme":{"mode":"Light"},"value":"#A86A00"}]},
+    "color.text": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#E6E8EE"},{"theme":{"mode":"Light"},"value":"#171A21"}]},
+    "color.text-muted": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#8A90A0"},{"theme":{"mode":"Light"},"value":"#5C6270"}]},
+    "color.text-subtle": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#7D8393"},{"theme":{"mode":"Light"},"value":"#6B7180"}]},
+    "color.window-border": {"type":"color","value":[{"theme":{"mode":"Dark"},"value":"#2A2E38"},{"theme":{"mode":"Light"},"value":"#C9CED7"}]},
+    "color.window.close": {"type":"color","value":"#FF5F57"},
+    "color.window.minimize": {"type":"color","value":"#FEBC2E"},
+    "color.window.zoom": {"type":"color","value":"#28C840"},
+    "color.workspace.amber": {"type":"color","value":"#96722F"},
+    "color.workspace.blue": {"type":"color","value":"#5578B0"},
+    "color.workspace.green": {"type":"color","value":"#37805F"},
+    "color.workspace.pink": {"type":"color","value":"#B0638A"},
+    "color.workspace.purple": {"type":"color","value":"#7F63B0"},
+    "color.workspace.red": {"type":"color","value":"#A84A50"},
+    "color.workspace.teal": {"type":"color","value":"#2F7B7D"},
+    "font.mono": {"type":"string","value":"JetBrains Mono"},
+    "font.ui": {"type":"string","value":"Inter"},
+    "radius.full": {"type":"number","value":999},
+    "radius.lg": {"type":"number","value":12},
+    "radius.md": {"type":"number","value":10},
+    "radius.sm": {"type":"number","value":7},
+    "radius.xs": {"type":"number","value":3},
+    "space.10": {"type":"number","value":10},
+    "space.12": {"type":"number","value":12},
+    "space.14": {"type":"number","value":14},
+    "space.16": {"type":"number","value":16},
+    "space.2": {"type":"number","value":2},
+    "space.20": {"type":"number","value":20},
+    "space.24": {"type":"number","value":24},
+    "space.4": {"type":"number","value":4},
+    "space.6": {"type":"number","value":6},
+    "space.8": {"type":"number","value":8},
+    "type.badge.color": {"type":"color","value":"$color.on-badge"},
+    "type.badge.family": {"type":"string","value":"$font.ui"},
+    "type.badge.size": {"type":"number","value":9},
+    "type.badge.style": {"type":"string","value":"normal"},
+    "type.badge.tracking": {"type":"number","value":0},
+    "type.badge.weight": {"type":"number","value":700},
+    "type.body.color": {"type":"color","value":"$color.text"},
+    "type.body.family": {"type":"string","value":"$font.ui"},
+    "type.body.size": {"type":"number","value":13},
+    "type.body.style": {"type":"string","value":"normal"},
+    "type.body.tracking": {"type":"number","value":0},
+    "type.body.weight": {"type":"number","value":400},
+    "type.caption-strong.color": {"type":"color","value":"$color.text"},
+    "type.caption-strong.family": {"type":"string","value":"$font.ui"},
+    "type.caption-strong.size": {"type":"number","value":11},
+    "type.caption-strong.style": {"type":"string","value":"normal"},
+    "type.caption-strong.tracking": {"type":"number","value":0},
+    "type.caption-strong.weight": {"type":"number","value":500},
+    "type.caption.color": {"type":"color","value":"$color.text-muted"},
+    "type.caption.family": {"type":"string","value":"$font.ui"},
+    "type.caption.size": {"type":"number","value":11},
+    "type.caption.style": {"type":"string","value":"normal"},
+    "type.caption.tracking": {"type":"number","value":0},
+    "type.caption.weight": {"type":"number","value":400},
+    "type.mono-strong.color": {"type":"color","value":"$color.term.fg"},
+    "type.mono-strong.family": {"type":"string","value":"$font.mono"},
+    "type.mono-strong.size": {"type":"number","value":13},
+    "type.mono-strong.style": {"type":"string","value":"normal"},
+    "type.mono-strong.tracking": {"type":"number","value":0},
+    "type.mono-strong.weight": {"type":"number","value":600},
+    "type.mono.color": {"type":"color","value":"$color.term.fg"},
+    "type.mono.family": {"type":"string","value":"$font.mono"},
+    "type.mono.size": {"type":"number","value":13},
+    "type.mono.style": {"type":"string","value":"normal"},
+    "type.mono.tracking": {"type":"number","value":0},
+    "type.mono.weight": {"type":"number","value":400},
+    "type.tab-active.color": {"type":"color","value":"$color.text"},
+    "type.tab-active.family": {"type":"string","value":"$font.ui"},
+    "type.tab-active.size": {"type":"number","value":12},
+    "type.tab-active.style": {"type":"string","value":"normal"},
+    "type.tab-active.tracking": {"type":"number","value":0},
+    "type.tab-active.weight": {"type":"number","value":600},
+    "type.tab.color": {"type":"color","value":"$color.text-muted"},
+    "type.tab.family": {"type":"string","value":"$font.ui"},
+    "type.tab.size": {"type":"number","value":12},
+    "type.tab.style": {"type":"string","value":"normal"},
+    "type.tab.tracking": {"type":"number","value":0},
+    "type.tab.weight": {"type":"number","value":500},
+    "type.tile.color": {"type":"color","value":"$color.on-workspace"},
+    "type.tile.family": {"type":"string","value":"$font.ui"},
+    "type.tile.size": {"type":"number","value":14},
+    "type.tile.style": {"type":"string","value":"normal"},
+    "type.tile.tracking": {"type":"number","value":0},
+    "type.tile.weight": {"type":"number","value":700},
+    "type.title.color": {"type":"color","value":"$color.text"},
+    "type.title.family": {"type":"string","value":"$font.ui"},
+    "type.title.size": {"type":"number","value":13},
+    "type.title.style": {"type":"string","value":"normal"},
+    "type.title.tracking": {"type":"number","value":0},
+    "type.title.weight": {"type":"number","value":600}
+  },
+  "children": [
+    {"id":"rail-home","type":"frame","fill":"$color.chrome","height":44,"layout":"none","name":"Rail home","reusable":true,"width":72,"x":0,"y":0,"children":[
+      {"id":"rail-home-square","type":"frame","alignItems":"center","cornerRadius":"$radius.lg","fill":"$color.surface.raised","height":44,"justifyContent":"center","layout":"horizontal","width":44,"x":14,"y":0,"children":[
+        {"id":"rail-home-icon","type":"icon","fill":"$color.text","height":20,"icon":"house","width":20}
+      ]}
+    ]},
+    {"id":"rail-workspace","type":"frame","fill":"$color.chrome","height":44,"layout":"none","name":"Rail workspace","reusable":true,"width":72,"x":0,"y":76,"children":[
+      {"id":"rail-workspace-indicator","type":"rectangle","cornerRadius":[0,3,3,0],"fill":"#00000000","height":28,"name":"Indicator","width":4,"x":0,"y":8},
+      {"id":"rail-workspace-square","type":"frame","alignItems":"center","cornerRadius":"$radius.lg","fill":"$color.workspace.red","height":44,"justifyContent":"center","layout":"horizontal","name":"Tile","width":44,"x":14,"y":0,"children":[
+        {"id":"rail-workspace-code","type":"text","content":"PR","fill":"$type.tile.color","fontFamily":"$type.tile.family","fontSize":"$type.tile.size","fontStyle":"$type.tile.style","fontWeight":"$type.tile.weight","letterSpacing":"$type.tile.tracking"}
+      ]}
+    ]},
+    {"id":"rail-workspace-active","type":"frame","fill":"$color.chrome","height":44,"layout":"none","name":"Rail workspace / active","reusable":true,"width":72,"x":0,"y":152,"children":[
+      {"id":"rail-workspace-active-indicator","type":"rectangle","cornerRadius":[0,3,3,0],"fill":"$color.focus-ring","height":28,"name":"Indicator","width":4,"x":0,"y":8},
+      {"id":"rail-workspace-active-square","type":"frame","alignItems":"center","cornerRadius":"$radius.lg","fill":"$color.workspace.red","height":44,"justifyContent":"center","layout":"horizontal","name":"Tile","stroke":"$color.focus-ring","strokeAlignment":"outer","strokeWidth":2,"width":44,"x":14,"y":0,"children":[
+        {"id":"rail-workspace-active-code","type":"text","content":"PR","fill":"$type.tile.color","fontFamily":"$type.tile.family","fontSize":"$type.tile.size","fontStyle":"$type.tile.style","fontWeight":"$type.tile.weight","letterSpacing":"$type.tile.tracking"}
+      ]}
+    ]},
+    {"id":"rail-add","type":"frame","fill":"$color.chrome","height":44,"layout":"none","name":"Rail add workspace","reusable":true,"width":72,"x":0,"y":228,"children":[
+      {"id":"rail-add-square","type":"frame","alignItems":"center","cornerRadius":"$radius.lg","dashPattern":[4,4],"height":44,"justifyContent":"center","layout":"horizontal","stroke":"$color.border","strokeAlignment":"inner","strokeWidth":1.5,"width":44,"x":14,"y":0,"children":[
+        {"id":"rail-add-icon","type":"icon","fill":"$color.text-muted","height":18,"icon":"plus","width":18}
+      ]}
+    ]},
+    {"id":"badge","type":"frame","alignItems":"center","cornerRadius":"$radius.full","fill":"$color.badge","height":16,"justifyContent":"center","layout":"horizontal","name":"Badge","reusable":true,"stroke":"$color.chrome","strokeAlignment":"outer","strokeWidth":2,"width":16,"x":0,"y":304,"children":[
+      {"id":"badge-label","type":"text","content":"2","fill":"$type.badge.color","fontFamily":"$type.badge.family","fontSize":"$type.badge.size","fontStyle":"$type.badge.style","fontWeight":"$type.badge.weight","letterSpacing":"$type.badge.tracking"}
+    ]},
+    {"id":"tab","type":"frame","alignItems":"center","cornerRadius":[10,10,0,0],"fill":"#00000000","gap":"$space.8","height":36,"layout":"horizontal","name":"Tab","padding":[0,"$space.10",0,"$space.14"],"reusable":true,"width":168,"x":0,"y":352,"children":[
+      {"id":"tab-status","type":"ellipse","fill":"$color.status.connected","height":7,"name":"Status","width":7},
+      {"id":"tab-label","type":"text","content":"api-01","fill":"$type.tab.color","fontFamily":"$type.tab.family","fontSize":"$type.tab.size","fontStyle":"$type.tab.style","fontWeight":"$type.tab.weight","letterSpacing":"$type.tab.tracking","width":"fill_container"},
+      {"id":"tab-close","type":"icon","fill":"$color.icon-faint","height":14,"icon":"x","width":14}
+    ]},
+    {"id":"tab-active","type":"frame","alignItems":"center","cornerRadius":[10,10,0,0],"fill":"$color.surface.panel","gap":"$space.8","height":36,"layout":"horizontal","name":"Tab / active","padding":[0,"$space.10",0,"$space.14"],"reusable":true,"width":168,"x":0,"y":420,"children":[
+      {"id":"tab-active-status","type":"ellipse","fill":"$color.status.connected","height":7,"name":"Status","width":7},
+      {"id":"tab-active-label","type":"text","content":"api-01","fill":"$type.tab-active.color","fontFamily":"$type.tab-active.family","fontSize":"$type.tab-active.size","fontStyle":"$type.tab-active.style","fontWeight":"$type.tab-active.weight","letterSpacing":"$type.tab-active.tracking","width":"fill_container"},
+      {"id":"tab-active-close","type":"icon","fill":"$color.text-muted","height":14,"icon":"x","width":14}
+    ]},
+    {"id":"icon-button","type":"frame","alignItems":"center","cornerRadius":"$radius.sm","height":28,"justifyContent":"center","layout":"horizontal","name":"Icon button","reusable":true,"width":28,"x":0,"y":488,"children":[
+      {"id":"icon-button-icon","type":"icon","fill":"$color.text-muted","height":16,"icon":"search","width":16}
+    ]},
+    {"id":"traffic-lights","type":"frame","gap":"$space.8","height":12,"layout":"horizontal","name":"Traffic lights","reusable":true,"width":52,"x":0,"y":548,"children":[
+      {"id":"traffic-close","type":"ellipse","fill":"$color.window.close","height":12,"width":12},
+      {"id":"traffic-minimize","type":"ellipse","fill":"$color.window.minimize","height":12,"width":12},
+      {"id":"traffic-zoom","type":"ellipse","fill":"$color.window.zoom","height":12,"width":12}
+    ]},
+    {"id":"status-indicator","type":"frame","alignItems":"center","gap":"$space.6","height":16,"layout":"horizontal","name":"Status indicator","reusable":true,"width":"fit_content","x":0,"y":592,"children":[
+      {"id":"status-indicator-dot","type":"ellipse","fill":"$color.status.connected","height":6,"width":6},
+      {"id":"status-indicator-label","type":"text","content":"Connected","fill":"$type.caption-strong.color","fontFamily":"$type.caption-strong.family","fontSize":"$type.caption-strong.size","fontStyle":"$type.caption-strong.style","fontWeight":"$type.caption-strong.weight","letterSpacing":"$type.caption-strong.tracking"}
+    ]}
+  ],
+  "blueline": {
+    "schemaVersion": 1,
+    "designSystem": {
+      "title": "Mygo",
+      "overview": "Mygo is a quiet, dense, dark-first SSH manager for macOS. Chrome (rail + tab bar) is one dark L-shape; the terminal is a slightly lighter panel inset into it, and the active tab shares the panel colour so it reads as attached. Colour is reserved for identity and state: each workspace gets one solid colour from color.workspace.* shown as a rounded tile with a two-letter code; status dots use color.status.*. Everything else is neutral. UI type is Inter at 11–13px; terminal output is JetBrains Mono 13 with color.term.* for ANSI colours. Compact desktop sizing: 44px tiles, 36px tabs, 28px status bar.",
+      "tokens": {
+        "color.badge": {
+          "group": "Status",
+          "description": "Notification badge fill."
+        },
+        "color.border": {
+          "group": "Surfaces",
+          "description": "Dividers, status bar rule, dashed add tile."
+        },
+        "color.chrome": {
+          "group": "Surfaces",
+          "description": "Window chrome: the rail and tab bar background."
+        },
+        "color.focus-ring": {
+          "group": "Text",
+          "description": "Ring around the active workspace tile and the rail indicator."
+        },
+        "color.icon-faint": {
+          "group": "Text",
+          "description": "Decorative icons only (close on inactive tabs). Not for text."
+        },
+        "color.on-badge": {
+          "group": "Status"
+        },
+        "color.on-workspace": {
+          "group": "Workspace",
+          "description": "Letters on a workspace tile."
+        },
+        "color.status.connected": {
+          "group": "Status"
+        },
+        "color.status.connecting": {
+          "group": "Status"
+        },
+        "color.status.error": {
+          "group": "Status"
+        },
+        "color.status.offline": {
+          "group": "Status"
+        },
+        "color.surface.hover": {
+          "group": "Surfaces",
+          "description": "Hover state for tabs and icon buttons."
+        },
+        "color.surface.panel": {
+          "group": "Surfaces",
+          "description": "Main content panel (terminal) and the active tab that joins it."
+        },
+        "color.surface.raised": {
+          "group": "Surfaces",
+          "description": "Raised controls on chrome, e.g. the home button."
+        },
+        "color.term.bg": {
+          "group": "Terminal"
+        },
+        "color.term.blue": {
+          "group": "Terminal"
+        },
+        "color.term.cursor": {
+          "group": "Terminal"
+        },
+        "color.term.cyan": {
+          "group": "Terminal"
+        },
+        "color.term.dim": {
+          "group": "Terminal"
+        },
+        "color.term.fg": {
+          "group": "Terminal"
+        },
+        "color.term.green": {
+          "group": "Terminal"
+        },
+        "color.term.purple": {
+          "group": "Terminal"
+        },
+        "color.term.red": {
+          "group": "Terminal"
+        },
+        "color.term.yellow": {
+          "group": "Terminal"
+        },
+        "color.text": {
+          "group": "Text",
+          "description": "Primary text and icons."
+        },
+        "color.text-muted": {
+          "group": "Text",
+          "description": "Secondary text, inactive tabs, toolbar icons."
+        },
+        "color.text-subtle": {
+          "group": "Text",
+          "description": "Tertiary text that must still be readable."
+        },
+        "color.window-border": {
+          "group": "Surfaces",
+          "description": "Hairline around the window."
+        },
+        "color.window.close": {
+          "group": "Window"
+        },
+        "color.window.minimize": {
+          "group": "Window"
+        },
+        "color.window.zoom": {
+          "group": "Window"
+        },
+        "color.workspace.amber": {
+          "group": "Workspace"
+        },
+        "color.workspace.blue": {
+          "group": "Workspace"
+        },
+        "color.workspace.green": {
+          "group": "Workspace"
+        },
+        "color.workspace.pink": {
+          "group": "Workspace"
+        },
+        "color.workspace.purple": {
+          "group": "Workspace"
+        },
+        "color.workspace.red": {
+          "group": "Workspace"
+        },
+        "color.workspace.teal": {
+          "group": "Workspace"
+        },
+        "font.mono": {
+          "group": "Type"
+        },
+        "font.ui": {
+          "group": "Type"
+        },
+        "radius.full": {
+          "group": "Radius"
+        },
+        "radius.lg": {
+          "group": "Radius",
+          "description": "Window, workspace tiles."
+        },
+        "radius.md": {
+          "group": "Radius",
+          "description": "Tabs, content panel."
+        },
+        "radius.sm": {
+          "group": "Radius",
+          "description": "Icon buttons."
+        },
+        "radius.xs": {
+          "group": "Radius"
+        },
+        "space.10": {
+          "group": "Spacing"
+        },
+        "space.12": {
+          "group": "Spacing"
+        },
+        "space.14": {
+          "group": "Spacing"
+        },
+        "space.16": {
+          "group": "Spacing"
+        },
+        "space.2": {
+          "group": "Spacing"
+        },
+        "space.20": {
+          "group": "Spacing"
+        },
+        "space.24": {
+          "group": "Spacing"
+        },
+        "space.4": {
+          "group": "Spacing"
+        },
+        "space.6": {
+          "group": "Spacing"
+        },
+        "space.8": {
+          "group": "Spacing"
+        },
+        "type.badge.color": {
+          "group": "Typography",
+          "dtcgType": "color"
+        },
+        "type.badge.family": {
+          "group": "Typography",
+          "dtcgType": "fontFamily"
+        },
+        "type.badge.size": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.badge.style": {
+          "group": "Typography"
+        },
+        "type.badge.tracking": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.badge.weight": {
+          "group": "Typography",
+          "dtcgType": "fontWeight"
+        },
+        "type.body.color": {
+          "group": "Typography",
+          "dtcgType": "color"
+        },
+        "type.body.family": {
+          "group": "Typography",
+          "dtcgType": "fontFamily"
+        },
+        "type.body.size": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.body.style": {
+          "group": "Typography"
+        },
+        "type.body.tracking": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.body.weight": {
+          "group": "Typography",
+          "dtcgType": "fontWeight"
+        },
+        "type.caption-strong.color": {
+          "group": "Typography",
+          "dtcgType": "color"
+        },
+        "type.caption-strong.family": {
+          "group": "Typography",
+          "dtcgType": "fontFamily"
+        },
+        "type.caption-strong.size": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.caption-strong.style": {
+          "group": "Typography"
+        },
+        "type.caption-strong.tracking": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.caption-strong.weight": {
+          "group": "Typography",
+          "dtcgType": "fontWeight"
+        },
+        "type.caption.color": {
+          "group": "Typography",
+          "dtcgType": "color"
+        },
+        "type.caption.family": {
+          "group": "Typography",
+          "dtcgType": "fontFamily"
+        },
+        "type.caption.size": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.caption.style": {
+          "group": "Typography"
+        },
+        "type.caption.tracking": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.caption.weight": {
+          "group": "Typography",
+          "dtcgType": "fontWeight"
+        },
+        "type.mono-strong.color": {
+          "group": "Typography",
+          "dtcgType": "color"
+        },
+        "type.mono-strong.family": {
+          "group": "Typography",
+          "dtcgType": "fontFamily"
+        },
+        "type.mono-strong.size": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.mono-strong.style": {
+          "group": "Typography"
+        },
+        "type.mono-strong.tracking": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.mono-strong.weight": {
+          "group": "Typography",
+          "dtcgType": "fontWeight"
+        },
+        "type.mono.color": {
+          "group": "Typography",
+          "dtcgType": "color"
+        },
+        "type.mono.family": {
+          "group": "Typography",
+          "dtcgType": "fontFamily"
+        },
+        "type.mono.size": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.mono.style": {
+          "group": "Typography"
+        },
+        "type.mono.tracking": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.mono.weight": {
+          "group": "Typography",
+          "dtcgType": "fontWeight"
+        },
+        "type.tab-active.color": {
+          "group": "Typography",
+          "dtcgType": "color"
+        },
+        "type.tab-active.family": {
+          "group": "Typography",
+          "dtcgType": "fontFamily"
+        },
+        "type.tab-active.size": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.tab-active.style": {
+          "group": "Typography"
+        },
+        "type.tab-active.tracking": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.tab-active.weight": {
+          "group": "Typography",
+          "dtcgType": "fontWeight"
+        },
+        "type.tab.color": {
+          "group": "Typography",
+          "dtcgType": "color"
+        },
+        "type.tab.family": {
+          "group": "Typography",
+          "dtcgType": "fontFamily"
+        },
+        "type.tab.size": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.tab.style": {
+          "group": "Typography"
+        },
+        "type.tab.tracking": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.tab.weight": {
+          "group": "Typography",
+          "dtcgType": "fontWeight"
+        },
+        "type.tile.color": {
+          "group": "Typography",
+          "dtcgType": "color"
+        },
+        "type.tile.family": {
+          "group": "Typography",
+          "dtcgType": "fontFamily"
+        },
+        "type.tile.size": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.tile.style": {
+          "group": "Typography"
+        },
+        "type.tile.tracking": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.tile.weight": {
+          "group": "Typography",
+          "dtcgType": "fontWeight"
+        },
+        "type.title.color": {
+          "group": "Typography",
+          "dtcgType": "color"
+        },
+        "type.title.family": {
+          "group": "Typography",
+          "dtcgType": "fontFamily"
+        },
+        "type.title.size": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.title.style": {
+          "group": "Typography"
+        },
+        "type.title.tracking": {
+          "group": "Typography",
+          "dtcgType": "dimension",
+          "unit": "px"
+        },
+        "type.title.weight": {
+          "group": "Typography",
+          "dtcgType": "fontWeight"
+        }
+      },
+      "textStyles": {
+        "badge": {
+          "group": "UI",
+          "properties": {
+            "fill": "$type.badge.color",
+            "fontFamily": "$type.badge.family",
+            "fontSize": "$type.badge.size",
+            "fontStyle": "$type.badge.style",
+            "fontWeight": "$type.badge.weight",
+            "letterSpacing": "$type.badge.tracking"
+          }
+        },
+        "body": {
+          "group": "UI",
+          "properties": {
+            "fill": "$type.body.color",
+            "fontFamily": "$type.body.family",
+            "fontSize": "$type.body.size",
+            "fontStyle": "$type.body.style",
+            "fontWeight": "$type.body.weight",
+            "letterSpacing": "$type.body.tracking"
+          }
+        },
+        "caption": {
+          "group": "UI",
+          "description": "Status bar items and metadata.",
+          "properties": {
+            "fill": "$type.caption.color",
+            "fontFamily": "$type.caption.family",
+            "fontSize": "$type.caption.size",
+            "fontStyle": "$type.caption.style",
+            "fontWeight": "$type.caption.weight",
+            "letterSpacing": "$type.caption.tracking"
+          }
+        },
+        "caption-strong": {
+          "group": "UI",
+          "properties": {
+            "fill": "$type.caption-strong.color",
+            "fontFamily": "$type.caption-strong.family",
+            "fontSize": "$type.caption-strong.size",
+            "fontStyle": "$type.caption-strong.style",
+            "fontWeight": "$type.caption-strong.weight",
+            "letterSpacing": "$type.caption-strong.tracking"
+          }
+        },
+        "mono": {
+          "group": "Terminal",
+          "description": "Terminal output. Recolour with color.term.* for ANSI segments.",
+          "properties": {
+            "fill": "$type.mono.color",
+            "fontFamily": "$type.mono.family",
+            "fontSize": "$type.mono.size",
+            "fontStyle": "$type.mono.style",
+            "fontWeight": "$type.mono.weight",
+            "letterSpacing": "$type.mono.tracking"
+          }
+        },
+        "mono-strong": {
+          "group": "Terminal",
+          "description": "Bold terminal output, e.g. the prompt.",
+          "properties": {
+            "fill": "$type.mono-strong.color",
+            "fontFamily": "$type.mono-strong.family",
+            "fontSize": "$type.mono-strong.size",
+            "fontStyle": "$type.mono-strong.style",
+            "fontWeight": "$type.mono-strong.weight",
+            "letterSpacing": "$type.mono-strong.tracking"
+          }
+        },
+        "tab": {
+          "group": "UI",
+          "description": "Inactive tab label.",
+          "properties": {
+            "fill": "$type.tab.color",
+            "fontFamily": "$type.tab.family",
+            "fontSize": "$type.tab.size",
+            "fontStyle": "$type.tab.style",
+            "fontWeight": "$type.tab.weight",
+            "letterSpacing": "$type.tab.tracking"
+          }
+        },
+        "tab-active": {
+          "group": "UI",
+          "description": "Active tab label.",
+          "properties": {
+            "fill": "$type.tab-active.color",
+            "fontFamily": "$type.tab-active.family",
+            "fontSize": "$type.tab-active.size",
+            "fontStyle": "$type.tab-active.style",
+            "fontWeight": "$type.tab-active.weight",
+            "letterSpacing": "$type.tab-active.tracking"
+          }
+        },
+        "tile": {
+          "group": "UI",
+          "description": "Two-letter workspace code.",
+          "properties": {
+            "fill": "$type.tile.color",
+            "fontFamily": "$type.tile.family",
+            "fontSize": "$type.tile.size",
+            "fontStyle": "$type.tile.style",
+            "fontWeight": "$type.tile.weight",
+            "letterSpacing": "$type.tile.tracking"
+          }
+        },
+        "title": {
+          "group": "UI",
+          "description": "Workspace name in the tab bar, section titles.",
+          "properties": {
+            "fill": "$type.title.color",
+            "fontFamily": "$type.title.family",
+            "fontSize": "$type.title.size",
+            "fontStyle": "$type.title.style",
+            "fontWeight": "$type.title.weight",
+            "letterSpacing": "$type.title.tracking"
+          }
+        }
+      },
+      "components": {
+        "badge": {
+          "group": "Rail",
+          "description": "Unread/alert count over a tile's top-right corner."
+        },
+        "icon-button": {
+          "group": "Toolbar",
+          "description": "28px toolbar button; override the icon name."
+        },
+        "rail-add": {
+          "group": "Rail",
+          "description": "Last workspace slot: create a workspace."
+        },
+        "rail-home": {
+          "group": "Rail",
+          "description": "Top item of the rail, above the divider."
+        },
+        "rail-workspace": {
+          "group": "Rail",
+          "description": "One per workspace. Override rail-workspace-square fill with a color.workspace.* token and rail-workspace-code content with a two-letter code."
+        },
+        "rail-workspace-active": {
+          "group": "Rail",
+          "description": "The selected workspace: focus ring plus left indicator. Only one per rail."
+        },
+        "status-indicator": {
+          "group": "Status bar",
+          "description": "Connection state in the status bar."
+        },
+        "tab": {
+          "group": "Tabs",
+          "description": "Inactive session tab. Status dot uses color.status.*."
+        },
+        "tab-active": {
+          "group": "Tabs",
+          "description": "Active session tab; same fill as the panel below so they join."
+        },
+        "traffic-lights": {
+          "group": "Window",
+          "description": "macOS window controls, top-left of the rail."
+        }
+      }
+    }
+  }
+}

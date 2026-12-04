@@ -1,0 +1,10 @@
+[tools]
+"aqua:loeffel-io/ls-lint" = "2.3.2"
+betterleaks = "1.10.1"
+go = "1.27.4"
+golangci-lint = "2.15.0"
+hk = "2.15.0"
+pkl = "0.33.1"
+
+[env]
+BETTERLEAKS_CONFIG = "{{ config_root }}/.betterleaks.toml"
