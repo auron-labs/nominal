@@ -513,7 +513,11 @@
   },
   "viewAgent": "Agent",
   "viewTerminal": "Terminal",
-  "needsAttention": "Needs attention",
+  "agentStateIdle": "idle",
+  "agentStateWorking": "working",
+  "agentStateBlocked": "waiting for you",
+  "agentStateDone": "done",
+  "agentStateUnknown": "unknown",
   "attentionCount": "{blocked} of {total, plural, one {# agent} other {# agents}}",
   "@attentionCount": {
     "placeholders": {
@@ -636,7 +640,7 @@
   "notifyAgentWindows": "Windows notification when an agent waits for input.",
   "notifyAgentMac": "macOS notification when an agent waits for input.",
   "notifyAgentOther": "Desktop notification when an agent waits for input.",
-  "showNeedsAttention": "Show Needs attention in the sidebar",
+  "showAgents": "Show agents in the sidebar",
   "agentsPerHost": "Running agents per host",
   "agentsPerHostCaption": "Extra agents wait in a queue.",
   "remotesWithHerdr": "Remotes with herdr",

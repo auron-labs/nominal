@@ -2256,14 +2256,54 @@ func (msgs Messages) ViewTerminal() string {
 	return Catalog.Format(msgs.locale, "viewTerminal", nil)
 }
 
-// NeedsAttention says "Needs attention"
+// AgentStateIdle says "idle"
 // in the language the app shows.
-func NeedsAttention() string { return In(i18n.Locale()).NeedsAttention() }
+func AgentStateIdle() string { return In(i18n.Locale()).AgentStateIdle() }
 
-// NeedsAttention says "Needs attention"
+// AgentStateIdle says "idle"
 // in the language of msgs.
-func (msgs Messages) NeedsAttention() string {
-	return Catalog.Format(msgs.locale, "needsAttention", nil)
+func (msgs Messages) AgentStateIdle() string {
+	return Catalog.Format(msgs.locale, "agentStateIdle", nil)
+}
+
+// AgentStateWorking says "working"
+// in the language the app shows.
+func AgentStateWorking() string { return In(i18n.Locale()).AgentStateWorking() }
+
+// AgentStateWorking says "working"
+// in the language of msgs.
+func (msgs Messages) AgentStateWorking() string {
+	return Catalog.Format(msgs.locale, "agentStateWorking", nil)
+}
+
+// AgentStateBlocked says "waiting for you"
+// in the language the app shows.
+func AgentStateBlocked() string { return In(i18n.Locale()).AgentStateBlocked() }
+
+// AgentStateBlocked says "waiting for you"
+// in the language of msgs.
+func (msgs Messages) AgentStateBlocked() string {
+	return Catalog.Format(msgs.locale, "agentStateBlocked", nil)
+}
+
+// AgentStateDone says "done"
+// in the language the app shows.
+func AgentStateDone() string { return In(i18n.Locale()).AgentStateDone() }
+
+// AgentStateDone says "done"
+// in the language of msgs.
+func (msgs Messages) AgentStateDone() string {
+	return Catalog.Format(msgs.locale, "agentStateDone", nil)
+}
+
+// AgentStateUnknown says "unknown"
+// in the language the app shows.
+func AgentStateUnknown() string { return In(i18n.Locale()).AgentStateUnknown() }
+
+// AgentStateUnknown says "unknown"
+// in the language of msgs.
+func (msgs Messages) AgentStateUnknown() string {
+	return Catalog.Format(msgs.locale, "agentStateUnknown", nil)
 }
 
 // AttentionCount says "{blocked} of {total, plural, one {# agent} other {# agents}}"
@@ -2652,14 +2692,14 @@ func (msgs Messages) NotifyAgentOther() string {
 	return Catalog.Format(msgs.locale, "notifyAgentOther", nil)
 }
 
-// ShowNeedsAttention says "Show Needs attention in the sidebar"
+// ShowAgents says "Show agents in the sidebar"
 // in the language the app shows.
-func ShowNeedsAttention() string { return In(i18n.Locale()).ShowNeedsAttention() }
+func ShowAgents() string { return In(i18n.Locale()).ShowAgents() }
 
-// ShowNeedsAttention says "Show Needs attention in the sidebar"
+// ShowAgents says "Show agents in the sidebar"
 // in the language of msgs.
-func (msgs Messages) ShowNeedsAttention() string {
-	return Catalog.Format(msgs.locale, "showNeedsAttention", nil)
+func (msgs Messages) ShowAgents() string {
+	return Catalog.Format(msgs.locale, "showAgents", nil)
 }
 
 // AgentsPerHost says "Running agents per host"

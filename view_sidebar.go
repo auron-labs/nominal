@@ -84,7 +84,7 @@ func (a *app) sidebar(c *ui.Context, p *palette) {
 				}
 			})
 		})
-		a.needsAttention(c, p)
+		a.agentList(c, p)
 		ui.Box(c).Height(1).Shrink(0).Background(p.border)
 		a.sidebarFooter(c, p)
 	})

@@ -19,9 +19,10 @@ Onevra from [auron-labs/mygo](https://github.com/auron-labs/mygo).
 - Sessions and their tabs come back the next time you start the app.
 - **herdr** sessions list every [herdr](https://herdr.dev) workspace under
   the session and show the chosen workspace's panes as tabs, on this computer,
-  in WSL, or on a remote with herdr turned on. Agents waiting for you are
-  listed under Needs attention and can notify you, and new tabs can start an
-  agent. Settings → herdr finds, installs and updates herdr.
+  in WSL, or on a remote with herdr turned on. The sidebar lists every agent
+  with its project and state; click one to open its pane. Agents that start
+  waiting for you can notify you, and new tabs can start an agent.
+  Settings → herdr finds, installs and updates herdr.
 - Press **Shift twice** to open the command palette and jump to any session,
   tab or herdr pane, or open a shell or SSH tab at any place. App shortcuts use Ctrl+Shift (Cmd on macOS) so plain Ctrl
   keys reach the shell; change them in Settings → Keyboard.

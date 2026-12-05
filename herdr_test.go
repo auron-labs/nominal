@@ -270,3 +270,13 @@ func TestHerdrConnWrites(t *testing.T) {
 		t.Errorf("close = %v, closed %v", got[4], ps.closed)
 	}
 }
+
+func TestDetectedAgentHasAName(t *testing.T) {
+	snap, err := parseHerdrSnapshot([]byte(`{"result":{"snapshot":{"agents":[{"pane_id":"w1:p1","agent":"claude","agent_status":"idle"}]}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := agentTitle(snap.agentOf("w1:p1")); got != "Claude Code" {
+		t.Fatalf("agent title = %q", got)
+	}
+}

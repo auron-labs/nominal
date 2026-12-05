@@ -42,7 +42,7 @@ func (a *app) herdrPage(c *ui.Context, p *palette) {
 				func(p *preferences, v string) { p.HerdrDefaultAgent = v }),
 			a.switchRow(c, p, "notify", locales.NotifyAgent(), notifyCaption(), prefs.HerdrNotify,
 				func(p *preferences, v bool) { p.HerdrNotify = v }),
-			a.switchRow(c, p, "attention", locales.ShowNeedsAttention(), "", prefs.HerdrShowAttention,
+			a.switchRow(c, p, "attention", locales.ShowAgents(), "", prefs.HerdrShowAttention,
 				func(p *preferences, v bool) { p.HerdrShowAttention = v }),
 			func() {
 				settingsRow(c, p, "per-host", locales.AgentsPerHost(), locales.AgentsPerHostCaption(), func() {

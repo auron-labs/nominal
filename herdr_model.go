@@ -71,8 +71,10 @@ type herdrPane struct {
 }
 
 type herdrAgent struct {
-	PaneID       string      `json:"pane_id"`
-	Name         string      `json:"name"`
+	PaneID string `json:"pane_id"`
+	Name   string `json:"name"`
+	// Agent is the kind of agent herdr detected, such as "claude".
+	Agent        string      `json:"agent"`
 	DisplayAgent string      `json:"display_agent"`
 	Title        string      `json:"title"`
 	AgentStatus  agentStatus `json:"agent_status"`

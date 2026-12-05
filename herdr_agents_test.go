@@ -15,7 +15,7 @@ func attentionApp(t *testing.T) (*app, *ui.Tester, *fakeHerdr, *session) {
 	a, tt, f, s := herdrFixtureApp(t, "~/src/app")
 	snap := a.herdr["local"].snap
 	snap.Agents[0].AgentStatus = agentBlocked
-	snap.Agents = append(snap.Agents, herdrAgent{PaneID: "w6W:p6", Name: "codex", Title: "Build docs", AgentStatus: agentWorking})
+	snap.Agents = append(snap.Agents, herdrAgent{PaneID: "w6W:p6", Agent: "codex", AgentStatus: agentWorking})
 	a.syncHerdr("local")
 	tt.Frame()
 	return a, tt, f, s
@@ -26,22 +26,23 @@ func hasButton(tt *ui.Tester, label string) bool {
 	return ok
 }
 
-func TestNeedsAttentionListsBlockedAgents(t *testing.T) {
+func TestSidebarListsAgents(t *testing.T) {
 	a, tt, _, s := attentionApp(t)
-	if !hasButton(tt, "Fix login") || hasButton(tt, "Build docs") {
-		t.Fatal("the list must hold the waiting agent only")
+	const blocked = "app · t3code · Claude Code · waiting for you"
+	if !hasButton(tt, blocked) || !hasButton(tt, "app · ubiquity · Codex · working") {
+		t.Fatal("the list must name every agent's project, kind and state")
 	}
 	if s.active != 1 {
 		t.Fatalf("setup: active = %d", s.active)
 	}
-	click(t, tt, "Fix login")
+	click(t, tt, blocked)
 	if a.selected != s || s.active != 0 {
 		t.Fatalf("click showed session %v, tab %d", a.selected == s, s.active)
 	}
 
 	a.prefs.Update(func(p *preferences) { p.HerdrShowAttention = false })
 	tt.Frame()
-	if hasButton(tt, "Fix login") {
+	if hasButton(tt, blocked) {
 		t.Fatal("the list shows with the preference off")
 	}
 }

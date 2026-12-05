@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"mygo-terminal/locales"
 	"path"
@@ -25,13 +26,39 @@ var herdrAgentKinds = []struct{ kind, name string }{
 
 // agentTitle is how an agent is named: its title, else the kind of agent.
 func agentTitle(ag *herdrAgent) string {
-	switch {
-	case ag.Title != "":
+	if ag.Title != "" {
 		return ag.Title
-	case ag.DisplayAgent != "":
+	}
+	return agentName(ag)
+}
+
+// agentName names the kind of agent.
+func agentName(ag *herdrAgent) string {
+	if ag.DisplayAgent != "" {
 		return ag.DisplayAgent
 	}
-	return ag.Name
+	for _, k := range herdrAgentKinds {
+		if k.kind == ag.Agent {
+			return k.name
+		}
+	}
+	return cmp.Or(ag.Agent, ag.Name)
+}
+
+// agentStateLabel is what an agent's state reads as.
+func agentStateLabel(status agentStatus) string {
+	switch status {
+	case agentIdle:
+		return locales.AgentStateIdle()
+	case agentWorking:
+		return locales.AgentStateWorking()
+	case agentBlocked:
+		return locales.AgentStateBlocked()
+	case agentDone:
+		return locales.AgentStateDone()
+	case agentUnknown:
+	}
+	return locales.AgentStateUnknown()
 }
 
 // projectPane is a pane of a workspace at the place of an open herdr

@@ -2,6 +2,7 @@ package main
 
 import (
 	"mygo-terminal/locales"
+	"slices"
 	"strings"
 
 	"github.com/auron-labs/mygo/onevra/components"
@@ -9,46 +10,66 @@ import (
 	"github.com/auron-labs/mygo/ui"
 )
 
-// attentionRows is how many waiting agents the sidebar lists; the header
-// counts them all.
-const attentionRows = 3
+// agentListHeight is how tall the sidebar's agent list grows before it
+// scrolls.
+const agentListHeight = 220
 
-// needsAttention lists the agents waiting for the user in the open herdr
-// projects, above the sidebar's footer.
-func (a *app) needsAttention(c *ui.Context, p *palette) {
+// agentList lists the agents of the open herdr projects above the sidebar's
+// footer, those waiting for the user first.
+func (a *app) agentList(c *ui.Context, p *palette) {
 	if !a.prefs.Get().HerdrShowAttention {
 		return
 	}
-	var blocked []projectPane
-	agents := 0
+	var agents []projectPane
+	blocked := 0
 	for _, pp := range a.projectPanes() {
 		if pp.agent == nil {
 			continue
 		}
-		agents++
 		if pp.blocked() {
-			blocked = append(blocked, pp)
+			agents = slices.Insert(agents, blocked, pp)
+			blocked++
+			continue
 		}
+		agents = append(agents, pp)
 	}
-	if len(blocked) == 0 {
+	if len(agents) == 0 {
 		return
 	}
-	ui.Column(c.Key("attention")).Shrink(0).Padding(4, 0, 4, 0).Gap(2).Children(func() {
+	ui.Column(c.Key("agents")).Shrink(0).Padding(4, 0, 4, 0).Gap(2).Children(func() {
 		ui.Row(c).Height(28).Padding(0, 8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.NeedsAttention()).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
+			ui.Text(c, locales.AgentsSection()).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
 			ui.Spacer(c)
-			ui.Text(c, locales.AttentionCount(len(blocked), agents)).FontSize(textSize(c, 11)).TextColor(p.textSubtle).SingleLine()
+			count := locales.AgentCount(len(agents))
+			if blocked > 0 {
+				count = locales.AttentionCount(blocked, len(agents))
+			}
+			ui.Text(c, count).FontSize(textSize(c, 11)).TextColor(p.textSubtle).SingleLine()
 		})
-		for _, pp := range blocked[:min(len(blocked), attentionRows)] {
-			a.attentionRow(c, p, pp)
-		}
+		ui.Scroll(c.Key("agent-rows")).MaxHeight(agentListHeight).Scrollbars(false).Children(func() {
+			ui.Column(c).Gap(2).Children(func() {
+				for _, pp := range agents {
+					a.agentRow(c, p, pp)
+				}
+			})
+		})
 	})
 }
 
-func (a *app) attentionRow(c *ui.Context, p *palette, pp projectPane) {
-	title := agentTitle(pp.agent)
-	row := ui.ButtonBase(c.Key("attention:"+pp.session.place.key()+":"+pp.pane.ID)).Height(42).Shrink(0).Padding(0, 8).Gap(10).
-		AlignItems(ui.Center).Radius(radiusSm).Label(title)
+// agentRow names an agent's project, the agent and its state; clicking it
+// shows its pane.
+func (a *app) agentRow(c *ui.Context, p *palette, pp projectPane) {
+	project := pp.workspace.Label
+	// Agents of one workspace are told apart by their tabs.
+	if snap := a.herdr[pp.session.place.key()].snap; len(snap.tabsOf(pp.workspace.ID)) > 1 {
+		project = locales.SessionCaption(project, herdrPaneTitle(snap, &pp.pane))
+	}
+	detail := locales.SessionCaption(agentName(pp.agent), agentStateLabel(pp.agent.AgentStatus))
+	if pp.session.place.kind != placeLocal {
+		detail = locales.SessionCaption(pp.session.place.label(), detail)
+	}
+	row := ui.ButtonBase(c.Key("agent:"+pp.session.place.key()+":"+pp.pane.ID)).Height(42).Shrink(0).Padding(0, 8).Gap(10).
+		AlignItems(ui.Center).Radius(radiusSm).Label(locales.SessionCaption(project, detail))
 	if row.Hovered() {
 		row.Background(p.hover)
 	}
@@ -60,10 +81,10 @@ func (a *app) attentionRow(c *ui.Context, p *palette, pp projectPane) {
 			ui.Icon(c, lucide.Bot()).Size(14, 14).TextColor(p.textMuted)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, title).FontSize(textSize(c, 13)).TextColor(p.text).SingleLine().Ellipsis("…")
-			ui.Text(c, locales.AgentWaiting(pp.workspace.Label, pp.session.place.label())).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine().Ellipsis("…")
+			ui.Text(c, project).FontSize(textSize(c, 13)).TextColor(p.text).SingleLine().Ellipsis("…")
+			ui.Text(c, detail).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine().Ellipsis("…")
 		})
-		herdrStateMark(c, p, agentBlocked, false)
+		herdrStateMark(c, p, pp.agent.AgentStatus, false)
 	})
 }
 
