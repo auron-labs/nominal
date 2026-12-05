@@ -950,11 +950,11 @@ func (msgs Messages) OnLaunch() string {
 	return Catalog.Format(msgs.locale, "onLaunch", nil)
 }
 
-// OnLaunchCaption says "What the window shows when Mygo Terminal opens."
+// OnLaunchCaption says "What the window shows when Nominal opens."
 // in the language the app shows.
 func OnLaunchCaption() string { return In(i18n.Locale()).OnLaunchCaption() }
 
-// OnLaunchCaption says "What the window shows when Mygo Terminal opens."
+// OnLaunchCaption says "What the window shows when Nominal opens."
 // in the language of msgs.
 func (msgs Messages) OnLaunchCaption() string {
 	return Catalog.Format(msgs.locale, "onLaunchCaption", nil)

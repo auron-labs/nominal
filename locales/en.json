@@ -187,7 +187,7 @@
   "settingsAbout": "About",
   "startup": "Startup",
   "onLaunch": "On launch",
-  "onLaunchCaption": "What the window shows when Mygo Terminal opens.",
+  "onLaunchCaption": "What the window shows when Nominal opens.",
   "launchRestoreOption": "Restore last sessions",
   "launchNewOption": "Show New session",
   "launchEmptyOption": "Start empty",

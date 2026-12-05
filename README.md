@@ -1,4 +1,6 @@
-# Mygo Terminal
+# Nominal
+
+![SSH and terminal workspace](assets/nominal-readme-banner.png)
 
 A native SSH manager and terminal built with MyGo, the framework packages and
 Onevra from [auron-labs/mygo](https://github.com/auron-labs/mygo).

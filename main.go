@@ -1,4 +1,4 @@
-// Mygo Terminal is a terminal and SSH manager: sessions on this computer, in
+// Nominal is a terminal and SSH manager: sessions on this computer, in
 // WSL and on saved SSH remotes, listed by place in a sidebar, each with its
 // tabs.
 package main
@@ -42,7 +42,7 @@ const (
 )
 
 const (
-	appName     = "Mygo Terminal"
+	appName     = "Nominal"
 	profileName = "mygo-terminal"
 )
 
