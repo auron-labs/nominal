@@ -1,0 +1,94 @@
+# Mygo Terminal
+
+A native SSH manager and terminal built with MyGo, the framework packages and
+Onevra from [auron-labs/mygo](https://github.com/auron-labs/mygo).
+
+- The **sidebar** lists your sessions grouped by place: this computer, each
+  WSL distribution, and each saved remote with its status. A session is a
+  shell started in a folder; filter the list by All, herdr, SSH or Local.
+  - On Linux and macOS, local shells come from `/etc/shells` and `$SHELL`.
+  - On Windows, they are PowerShell, cmd, Git Bash and WSL distributions.
+- **Tabs** are the terminals of the selected session, each starting in the
+  folder of the tab it was opened from.
+  - Split a tab to open a second terminal beside it.
+  - Find text in the scrollback.
+  - Open the files panel to browse the local disk or the remote over SFTP.
+    Click a file to paste its quoted path.
+- Sessions and their tabs come back the next time you start the app.
+- **herdr** sessions show a [herdr](https://herdr.dev) project's panes as tabs,
+  on this computer, in WSL, or on a remote with herdr turned on. Linked
+  worktrees appear under the session, agents waiting for you are listed under
+  Needs attention and can notify you, and new tabs can start an agent. Settings
+  → herdr finds, installs and updates herdr.
+- Press **Shift twice** to open the command palette and jump to any session,
+  tab or herdr pane. App shortcuts use Ctrl+Shift (Cmd on macOS) so plain Ctrl
+  keys reach the shell; change them in Settings → Keyboard.
+- Terminals follow the shell's title (OSC 0/2) and folder (OSC 7), show program
+  notifications (OSC 9/777), ask before a program reads the clipboard (OSC 52),
+  and warn before closing an SSH tab whose command is still running (OSC 133)
+  or a herdr tab whose agent is working.
+- **Add remote** tests the connection before saving and pins the server's host
+  key, so a changed key is refused later. Passwords are stored in the OS
+  keychain. Key authentication uses the chosen identity file, the default keys
+  in `~/.ssh`, or a running ssh-agent; encrypted keys need the agent.
+
+Requires Go 1.27.3 and the native libraries MyGo needs on your platform.
+
+```sh
+go tool framework dev
+go tool framework build
+go tool framework doctor
+```
+
+Before committing, run the checks that `.github/workflows/ci.yml` runs on Linux
+and Windows:
+
+```sh
+go test ./...
+CGO_ENABLED=0 go test ./...
+go tool mygo vet .
+golangci-lint run
+```
+
+CI also fails if `go tool mygo generate` would change a file.
+
+## Data
+
+Remotes, sessions and preferences are stored in `mygo-terminal/app.db`.
+
+| Platform | Location |
+| --- | --- |
+| macOS | `~/Library/Application Support` |
+| Windows | `%AppData%` |
+| Linux | `$XDG_CONFIG_HOME` (usually `~/.config`) |
+
+Run with `-data-dir DIR` to use another directory. Migrations live in
+`database/migrations`.
+
+## Error reports
+
+Set `SENTRY_DSN` to send unexpected errors and panics to Sentry. Without it,
+nothing is initialised or sent. You can turn reports off in Settings → General.
+
+## Updates
+
+Settings → About checks for updates once `mygo.json` has an `updates` block.
+Create the signing keys with `go tool mygo keygen`, add the public key and
+`"github": "auron-labs/mygo-terminal"` to `updates`, and store the secret key as
+the `MYGO_UPDATER_PRIVATE_KEY` repository secret, which the release workflow
+passes to the build.
+
+## Strings
+
+User-visible strings live in `locales/en.json`. After editing the file, run
+`go tool mygo generate`.
+
+## MCP harness
+
+```sh
+go run . -mcp 127.0.0.1:8080
+```
+
+This serves the UI headlessly over Streamable HTTP at
+`http://127.0.0.1:8080/mcp`, with sample remotes and a throwaway database. The
+listener has no authentication, so keep it on loopback.

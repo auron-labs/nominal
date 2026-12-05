@@ -1,0 +1,321 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"mygo-terminal/locales"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/auron-labs/mygo/framework/errorreport"
+	"github.com/auron-labs/mygo/plugins/terminal"
+	"github.com/pkg/sftp"
+	"golang.org/x/crypto/ssh"
+)
+
+type paneStatus int
+
+const (
+	statusConnecting paneStatus = iota
+	statusConnected
+	statusFailed
+	statusClosed
+)
+
+// pane is one terminal of a session's tab: a local shell, or a shell on a
+// remote over SSH. Its fields are read and written on the main thread; its
+// goroutines report through app.update.
+type pane struct {
+	id      int
+	session *session
+	// dir is the folder the terminal starts in.
+	dir    string
+	status paneStatus
+	// failure is why the connection failed or ended, for the status bar.
+	failure string
+	term    *terminal.Terminal
+	// client is the SSH connection of a remote session.
+	client    *ssh.Client
+	authLabel string
+	latency   time.Duration
+	// files lists the session's machine for the files panel, made on first use.
+	files fileSource
+	sftp  *sftp.Client
+	// closed is set when the user closed the session, so that a connection
+	// finishing later is closed rather than shown.
+	closed bool
+	cancel context.CancelFunc
+	// herdrTerminal is the herdr terminal a pane of a herdr session shows, and
+	// herdrPane the herdr pane it belongs to.
+	herdrTerminal string
+	herdrPane     string
+	// busy is whether a command runs in an SSH pane's shell, as its OSC 133
+	// markers say.
+	busy bool
+}
+
+func (p *pane) remote() *remote { return p.session.place.remote }
+
+// dirNow is where the pane's shell is: the directory it reported, else the
+// one it started in.
+func (p *pane) dirNow() string {
+	if p.term != nil {
+		if dir := p.term.Dir(); dir != "" {
+			return dir
+		}
+	}
+	return p.dir
+}
+
+// start connects the pane in the background.
+func (a *app) start(p *pane) {
+	if p.session.kind == kindHerdr {
+		a.startHerdrPane(p)
+		return
+	}
+	p.status, p.failure = statusConnecting, ""
+	ctx, cancel := context.WithCancel(context.Background())
+	p.cancel = cancel
+	var local terminal.Options
+	if p.remote() == nil {
+		local = a.localOptions(p)
+	}
+	go func() {
+		defer errorreport.RecoverAndRepanicWithTags("session.start", "ssh")
+		var (
+			term *terminal.Terminal
+			d    *dialed
+			err  error
+		)
+		if p.remote() != nil {
+			term, d, err = a.connectRemote(ctx, p)
+		} else {
+			term, err = terminal.New(a.termOptions(p, local)) //nolint:contextcheck // the notification click runs on the main thread, not under this context
+		}
+		a.update(func() {
+			if p.closed {
+				if term != nil {
+					_ = term.Close()
+				}
+				return
+			}
+			label := p.session.place.label()
+			if err != nil {
+				p.status, p.failure = statusFailed, connectError(err)
+				if r := p.remote(); r != nil {
+					a.remoteErr[r.ID] = p.failure
+				}
+				log.Printf("connect %s: %v", label, err)
+				return
+			}
+			p.term, p.status = term, statusConnected
+			if d != nil {
+				p.client, p.authLabel, p.latency = d.client, d.authLabel, d.elapsed
+				delete(a.remoteErr, p.remote().ID)
+				go a.keepalive(p, d.client, term)
+			}
+		})
+	}()
+}
+
+// startHerdrPane shows the herdr terminal of p, over the stream of its place's
+// herdr.
+func (a *app) startHerdrPane(p *pane) {
+	pl := p.session.place
+	fail := func(reason string) { p.status, p.failure = statusFailed, reason }
+	hp := a.herdr[pl.key()]
+	switch {
+	case p.herdrTerminal == "":
+		fail(locales.HerdrNoPane())
+		return
+	case hp == nil:
+		fail(errHerdrNotWatched.Error())
+		return
+	}
+	p.status, p.failure = statusConnecting, ""
+	ctx, cancel := context.WithCancel(context.Background())
+	p.cancel = cancel
+	go func() {
+		defer errorreport.RecoverAndRepanicWithTags("session.start", "herdr")
+		conn, err := openHerdrConn(ctx, hp.host, p.herdrTerminal, 80, 24)
+		var term *terminal.Terminal
+		if err == nil {
+			o := a.termOptions(p, terminal.Options{Conn: conn, ResizeByConn: true, NoExitMessage: true}) //nolint:contextcheck // the notification click runs on the main thread, not under this context
+			o.OnScroll = conn.scroll
+			// herdr has no clear message: the pane's shell clears itself on Ctrl+L,
+			// and the next frame shows it.
+			o.OnClear = func(terminal.Clear) bool {
+				conn.clear()
+				return true
+			}
+			exited := o.OnExit
+			o.OnExit = func(code int) {
+				exited(code)
+				a.update(func() {
+					if reason := conn.closedReason(); reason != "" {
+						p.failure = reason
+					}
+				})
+			}
+			if term, err = terminal.New(o); err == nil {
+				conn.setScreen(term)
+			} else {
+				_ = conn.Close()
+			}
+		}
+		a.update(func() {
+			if p.closed {
+				if term != nil {
+					_ = term.Close()
+				}
+				return
+			}
+			if err != nil {
+				if errors.Is(err, errHerdrMissing) {
+					fail(locales.HerdrMissing(pl.label()))
+				} else {
+					fail(err.Error())
+				}
+				log.Printf("herdr pane on %s: %v", pl.label(), err)
+				return
+			}
+			p.term, p.status = term, statusConnected
+		})
+	}()
+}
+
+// localOptions is how a local or WSL pane starts its shell. It reads the
+// shell list, so it runs on the main thread.
+func (a *app) localOptions(p *pane) terminal.Options {
+	s := p.session
+	if s.place.kind == placeWSL {
+		command := []string{"wsl.exe", "-d", s.place.distro}
+		if p.dir != "" {
+			command = append(command, "--cd", p.dir)
+		}
+		return terminal.Options{Command: command}
+	}
+	o := terminal.Options{Dir: expandHome(p.dir), ShellIntegration: true}
+	if sh := a.shellFor(s.kind); sh != nil {
+		o.Command = sh.command()
+	}
+	return o
+}
+
+func (a *app) connectRemote(ctx context.Context, p *pane) (*terminal.Terminal, *dialed, error) {
+	r := *p.remote()
+	var creds sshCredentials
+	if r.Auth == authPassword {
+		pw, err := a.store.password(ctx, r.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		creds.password = pw
+	}
+	d, err := dialRemote(ctx, r, creds)
+	if err != nil {
+		return nil, nil, err
+	}
+	pty, err := openPTY(d.client, p.dir)
+	if err != nil {
+		_ = d.client.Close()
+		return nil, nil, err
+	}
+	pty.stdout = newBusyTap(pty.stdout, func(busy bool) { a.update(func() { p.busy = busy }) })
+	term, err := terminal.New(a.termOptions(p, terminal.Options{Conn: pty})) //nolint:contextcheck // the notification click runs on the main thread, not under this context
+	if err != nil {
+		_ = pty.Close()
+		return nil, nil, fmt.Errorf("open terminal: %w", err)
+	}
+	return term, d, nil
+}
+
+// termOptions adds what every pane's terminal shares to o.
+func (a *app) termOptions(p *pane, o terminal.Options) terminal.Options {
+	o.Theme, o.DarkTheme = lightPalette.termTheme(), darkPalette.termTheme()
+	o = a.preferenceOptions(o)
+	o.Padding = terminal.Padding{X: 20, Y: 16}
+	o.OnExit = func(int) {
+		a.update(func() {
+			if p.status == statusConnected {
+				p.status = statusClosed
+			}
+		})
+	}
+	o.OnTitle = func(string) { a.update(func() {}) } // the tab bar and window title read it each frame
+	o.OnBell = func() { a.update(func() { a.alert(p) }) }
+	o.OnNotify = func(title, body string) { a.update(func() { a.terminalNotify(p, title, body) }) }
+	o.ClipboardRead = terminal.ClipboardAsk
+	o.OnSearch = func(st terminal.SearchStatus) { a.searchStatus(p, st) }
+	return o
+}
+
+// keepalive measures the connection's latency until the terminal ends, and
+// closes a connection that stopped answering.
+func (a *app) keepalive(p *pane, client *ssh.Client, term *terminal.Terminal) {
+	tick := time.NewTicker(keepaliveInterval)
+	defer tick.Stop()
+	for {
+		select {
+		case <-term.Done():
+			return
+		case <-tick.C:
+		}
+		rtt, err := ping(client)
+		if err != nil {
+			_ = client.Close() // the terminal reads EOF and shows it disconnected
+			return
+		}
+		a.update(func() { p.latency = rtt })
+	}
+}
+
+// close ends the pane and frees what it holds.
+func (p *pane) close() {
+	p.closed = true
+	if p.cancel != nil {
+		p.cancel()
+	}
+	if p.sftp != nil {
+		_ = p.sftp.Close()
+	}
+	if p.term != nil {
+		_ = p.term.Close()
+	}
+}
+
+// openFiles returns the source of the files panel, opening SFTP on the
+// pane's connection the first time. It may block, so it runs off the main
+// thread; client is read on the main thread by the caller.
+func openFiles(client *ssh.Client) (fileSource, *sftp.Client, error) {
+	if client == nil {
+		return localFiles{}, nil, nil
+	}
+	c, err := sftp.NewClient(client)
+	if err != nil {
+		return nil, nil, fmt.Errorf("open SFTP: %w", err)
+	}
+	return remoteFiles{client: c}, c, nil
+}
+
+// windowsShell reports whether a pane's paths are quoted for Windows.
+func (p *pane) windowsShell() bool {
+	return p.session.place.kind == placeLocal && runtime.GOOS == "windows"
+}
+
+// remoteStartCommand is what a remote runs to start the user's login shell in
+// dir, or "" for the account's own shell in its home. A leading ~ stays
+// unquoted so that the remote shell expands it.
+func remoteStartCommand(dir string) string {
+	if dir == "" || dir == "~" {
+		return ""
+	}
+	target := shellQuote(dir, false)
+	if rest, ok := strings.CutPrefix(dir, "~/"); ok {
+		target = "~/" + shellQuote(rest, false)
+	}
+	return "cd -- " + target + ` 2>/dev/null; exec "${SHELL:-/bin/sh}" -l`
+}

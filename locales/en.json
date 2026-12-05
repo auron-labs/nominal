@@ -1,0 +1,735 @@
+{
+  "@@locale": "en",
+  "settings": "Settings",
+  "appearance": "Appearance",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "errorReports": "Send error reports",
+  "preferencesSaveFailed": "Could not save your preferences. Change a preference or close the window to try again.",
+  "fileMenu": "File",
+  "newTab": "New tab",
+  "closeTab": "Close tab",
+  "reconnect": "Reconnect",
+  "splitPane": "Split pane",
+  "closeSplit": "Close split",
+  "files": "Files",
+  "find": "Find",
+  "minimizeWindow": "Minimize",
+  "maximizeWindow": "Maximize",
+  "restoreWindow": "Restore",
+  "closeWindow": "Close",
+  "cancel": "Cancel",
+  "addRemote": "Add remote",
+  "addRemoteSubtitle": "Connect over SSH and save it to Remotes.",
+  "removeRemote": "Remove {name}",
+  "@removeRemote": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "db-primary"
+      }
+    }
+  },
+  "removeTitle": "Remove "{name}"?",
+  "@removeTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "db-primary"
+      }
+    }
+  },
+  "removeMessageKey": "{address} will be removed from Remotes. Open tabs on it stay connected until you close them. Your SSH key is not deleted.",
+  "@removeMessageKey": {
+    "placeholders": {
+      "address": {
+        "type": "String",
+        "example": "postgres@10.0.3.4:2222"
+      }
+    }
+  },
+  "removeMessagePassword": "{address} will be removed from Remotes, with its saved password. Open tabs on it stay connected until you close them.",
+  "@removeMessagePassword": {
+    "placeholders": {
+      "address": {
+        "type": "String",
+        "example": "postgres@10.0.3.4:2222"
+      }
+    }
+  },
+  "remove": "Remove",
+  "fieldName": "Name",
+  "fieldHost": "Host",
+  "fieldPort": "Port",
+  "fieldUser": "User",
+  "fieldAuth": "Authentication",
+  "authKey": "SSH key",
+  "authPassword": "Password",
+  "identityFile": "Identity file",
+  "identityPlaceholder": "SSH agent and default keys",
+  "browse": "Browse…",
+  "testConnection": "Test connection",
+  "testSucceeded": "Connected in {ms} ms · {keyType} {fingerprint}",
+  "@testSucceeded": {
+    "placeholders": {
+      "ms": {
+        "type": "int",
+        "example": "142"
+      },
+      "keyType": {
+        "type": "String",
+        "example": "ed25519"
+      },
+      "fingerprint": {
+        "type": "String",
+        "example": "SHA256:q4Zt…8mWk"
+      }
+    }
+  },
+  "nameRequired": "Enter a name.",
+  "nameTaken": "A remote with this name is already saved.",
+  "hostRequired": "Enter a host name or IP address.",
+  "portInvalid": "Enter a port from 1 to 65535.",
+  "userRequired": "Enter a user.",
+  "passwordRequired": "Enter the password.",
+  "statusConnected": "Connected",
+  "statusConnecting": "Connecting…",
+  "statusOffline": "Offline",
+  "statusDisconnected": "Disconnected",
+  "statusRunning": "Running",
+  "statusExited": "Exited",
+  "connectionRefused": "Connection refused",
+  "hostNotFound": "Host not found",
+  "hostKeyChanged": "Host key changed",
+  "keyEncrypted": "Key needs a passphrase: add it to ssh-agent",
+  "noKeys": "No SSH key or agent found",
+  "authFailed": "Authentication failed",
+  "timedOut": "Timed out",
+  "identityMissing": "Identity file not found",
+  "connectionFailed": "Connection failed",
+  "connectingTo": "Connecting to {address}…",
+  "@connectingTo": {
+    "placeholders": {
+      "address": {
+        "type": "String",
+        "example": "deploy@10.0.1.21:22"
+      }
+    }
+  },
+  "couldNotConnect": "Could not connect to {name}",
+  "@couldNotConnect": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "parentFolder": "Parent folder",
+  "refresh": "Refresh",
+  "loading": "Loading…",
+  "newSession": "New session",
+  "noSessionOpen": "No session open",
+  "placeThisPC": "This PC",
+  "placeThisMac": "This Mac",
+  "placeThisComputer": "This computer",
+  "placeWSL": "WSL · {distro}",
+  "@placeWSL": {
+    "placeholders": {
+      "distro": {
+        "type": "String",
+        "example": "Ubuntu"
+      }
+    }
+  },
+  "filterAll": "All",
+  "filterHerdr": "herdr",
+  "filterSSH": "SSH",
+  "filterLocal": "Local",
+  "filterSessions": "Filter sessions",
+  "toggleSidebar": "Toggle sidebar",
+  "search": "Search",
+  "more": "More",
+  "closeSession": "Close session",
+  "kindSSH": "SSH",
+  "kindShell": "Shell",
+  "sessionCaption": "{first} · {second}",
+  "@sessionCaption": {
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "example": "This PC"
+      },
+      "second": {
+        "type": "String",
+        "example": "~/src"
+      }
+    }
+  },
+  "sessionTerminals": "{kind} · {count, plural, one {# terminal} other {# terminals}}",
+  "@sessionTerminals": {
+    "placeholders": {
+      "kind": {
+        "type": "String",
+        "example": "bash"
+      },
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "settingsGeneral": "General",
+  "settingsConnections": "Connections",
+  "settingsHerdr": "herdr",
+  "settingsKeyboard": "Keyboard",
+  "settingsAbout": "About",
+  "startup": "Startup",
+  "onLaunch": "On launch",
+  "onLaunchCaption": "What the window shows when Mygo Terminal opens.",
+  "launchRestoreOption": "Restore last sessions",
+  "launchNewOption": "Show New session",
+  "launchEmptyOption": "Start empty",
+  "newSessionDefault": "New session default",
+  "newSessionDefaultCaption": "Pre-selected when the New session dialog opens.",
+  "targetSSHShell": "{name} · SSH shell",
+  "defaultFolder": "Default folder",
+  "defaultFolderCaption": "Where new local sessions start.",
+  "folderHome": "~ (home folder)",
+  "folderLast": "Last used folder",
+  "folderChoose": "Choose…",
+  "safety": "Safety",
+  "confirmProd": "Confirm before connecting to prod",
+  "confirmProdCaption": "Ask first when opening a session on a remote labelled prod.",
+  "warnBusy": "Warn when closing a busy tab",
+  "warnBusyCaption": "When a command is still running in it.",
+  "copyOnSelect": "Copy on select",
+  "copyOnSelectCaption": "Selecting terminal text copies it to the clipboard.",
+  "updatesAndPrivacy": "Updates and privacy",
+  "autoUpdates": "Check for updates automatically",
+  "errorReportsCaption": "Crash details only, never terminal output or hostnames.",
+  "theme": "Theme",
+  "themeSystemCaption": "System follows {platform} light and dark mode.",
+  "platformWindows": "Windows",
+  "platformMac": "macOS",
+  "platformDesktop": "your desktop's",
+  "fonts": "Fonts",
+  "fontsCaption": "Inter and JetBrains Mono ship with the app; any installed font can be chosen.",
+  "interfaceFont": "Interface font",
+  "interfaceFontCaption": "Sidebar, tabs and dialogs.",
+  "interfaceFontSize": "Interface font size",
+  "terminalFont": "Terminal font",
+  "terminalFontCaption": "Monospaced fonts only.",
+  "terminalFontSize": "Terminal font size",
+  "lineHeight": "Line height",
+  "ligatures": "Ligatures",
+  "ligaturesCaption": "Draw pairs like -> and != as one glyph.",
+  "terminalPreview": "Terminal preview",
+  "terminalSection": "Terminal",
+  "cursor": "Cursor",
+  "cursorBlock": "Block",
+  "cursorBar": "Bar",
+  "cursorUnderline": "Underline",
+  "cursorBlink": "Blink",
+  "scrollback": "Scrollback",
+  "scrollbackCaption": "Lines kept per tab.",
+  "@targetSSHShell": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "@themeSystemCaption": {
+    "placeholders": {
+      "platform": {
+        "type": "String",
+        "example": "Windows"
+      }
+    }
+  },
+  "close": "Close",
+  "newSessionSubtitle": "Pick where it runs, then what to open.",
+  "filterPlaces": "Filter places",
+  "placesLocal": "Local",
+  "placesRemotes": "Remotes",
+  "openAs": "Open as",
+  "fieldFolder": "Folder",
+  "sshShell": "SSH shell",
+  "sshShellCaption": "Login shell.",
+  "herdrCaptionOn": "Agents and worktrees on {place}.",
+  "@herdrCaptionOn": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "herdrCaptionHere": "Agents on {place}.",
+  "@herdrCaptionHere": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "This PC"
+      }
+    }
+  },
+  "herdrOffered": "herdr is offered on remotes where it's turned on in Settings.",
+  "herdrEnabled": "herdr enabled",
+  "defaultChip": "Default",
+  "localCaption": "{os} · {count, plural, one {# shell} other {# shells}} shown",
+  "@localCaption": {
+    "placeholders": {
+      "os": {
+        "type": "String",
+        "example": "Windows"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "platformLinux": "Linux",
+  "hiddenShellsHint": "{count, plural, one {# hidden shell} other {# hidden shells}}. Show them in",
+  "@hiddenShellsHint": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "settingsConnectionsLink": "Settings → Connections",
+  "enterToOpen": "Enter to open · Esc to close",
+  "openShell": "Open {name}",
+  "@openShell": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "PowerShell 7"
+      }
+    }
+  },
+  "openSSHShell": "Open SSH shell on {name}",
+  "@openSSHShell": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "startHerdr": "Start herdr on {name}",
+  "@startHerdr": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "connectToTitle": "Connect to {name}?",
+  "@connectToTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "prodMessage": "{name} is labelled prod. Commands you run there affect production.",
+  "@prodMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "connect": "Connect",
+  "herdrMissing": "herdr isn't installed on {place}.",
+  "@herdrMissing": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "herdrNoPane": "This pane isn't linked to a herdr terminal.",
+  "localShells": "Local shells",
+  "localShellsCaption": "Detected on {place}. Hidden shells stay out of the sidebar and New session.",
+  "@localShellsCaption": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "This PC"
+      }
+    }
+  },
+  "rescan": "Rescan",
+  "shellShown": "Shown",
+  "shellHidden": "Hidden",
+  "showShell": "Show {name}",
+  "@showShell": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Bash"
+      }
+    }
+  },
+  "remotesSaved": "{count} saved over SSH. Labels show next to the host in the sidebar.",
+  "@remotesSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "noRemotes": "No remotes yet.",
+  "herdrOn": "herdr on {name}",
+  "@herdrOn": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "editRemote": "Edit remote",
+  "editRemoteName": "Edit {name}",
+  "@editRemoteName": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "save": "Save",
+  "fieldLabel": "Label",
+  "labelNone": "None",
+  "labelHint": "Shown beside the host in the sidebar. prod is highlighted in red.",
+  "enableHerdr": "Enable herdr",
+  "enableHerdrCaption": "Offer herdr sessions on this host. herdr must be installed there.",
+  "passwordKeepPlaceholder": "Leave blank to keep the saved password",
+  "shortcuts": "Shortcuts",
+  "shortcutsCaption": "Click a shortcut to record a new one.",
+  "resetToDefaults": "Reset to defaults",
+  "filterShortcuts": "Filter shortcuts",
+  "commandPalette": "Command palette",
+  "pressShiftTwice": "Press Shift twice.",
+  "shortcutNewTab": "New tab in this session",
+  "nextTab": "Next tab",
+  "previousTab": "Previous tab",
+  "switchView": "Switch Agent / Terminal view",
+  "findInTerminal": "Find in terminal",
+  "copy": "Copy",
+  "paste": "Paste",
+  "pressKeys": "Press keys…",
+  "shortcutTaken": "Already used by {action}.",
+  "@shortcutTaken": {
+    "placeholders": {
+      "action": {
+        "type": "String",
+        "example": "New session"
+      }
+    }
+  },
+  "paletteSearch": "Switch to a session, tab or herdr pane",
+  "paletteSessions": "Sessions",
+  "paletteTabs": "Tabs",
+  "paletteHerdrPanes": "herdr panes",
+  "paletteRecent": "Recent",
+  "paletteNoResults": "No results",
+  "paletteSessionDetail": "Session · {kind} · {folder}",
+  "@paletteSessionDetail": {
+    "placeholders": {
+      "kind": {
+        "type": "String",
+        "example": "bash"
+      },
+      "folder": {
+        "type": "String",
+        "example": "~/src"
+      }
+    }
+  },
+  "paletteTabDetail": "Tab · {where} · {session}",
+  "@paletteTabDetail": {
+    "placeholders": {
+      "where": {
+        "type": "String",
+        "example": "~/src"
+      },
+      "session": {
+        "type": "String",
+        "example": "api"
+      }
+    }
+  },
+  "paletteSwitch": "Switch",
+  "paletteNavigate": "Navigate",
+  "paletteChangeScope": "Change scope",
+  "paletteOpenAnywhere": "Open anywhere with",
+  "paletteScope": "Search in",
+  "herdrStarting": "Starting herdr…",
+  "herdrNotRunning": "herdr isn't running on {place}.",
+  "@herdrNotRunning": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "startHerdrServer": "Start herdr",
+  "openHerdrSettings": "Open herdr settings",
+  "retry": "Retry",
+  "agentCount": "{count, plural, one {# agent} other {# agents}}",
+  "@agentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "viewAgent": "Agent",
+  "viewTerminal": "Terminal",
+  "needsAttention": "Needs attention",
+  "attentionCount": "{blocked} of {total, plural, one {# agent} other {# agents}}",
+  "@attentionCount": {
+    "placeholders": {
+      "blocked": {
+        "type": "int",
+        "example": "2"
+      },
+      "total": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "agentWaiting": "{workspace} · {place} · waiting for you",
+  "@agentWaiting": {
+    "placeholders": {
+      "workspace": {
+        "type": "String",
+        "example": "export-guard"
+      },
+      "place": {
+        "type": "String",
+        "example": "This PC"
+      }
+    }
+  },
+  "agentQueued": "Agent queued · {running} running",
+  "@agentQueued": {
+    "placeholders": {
+      "running": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "closeBusyTitle": "Close {name}?",
+  "@closeBusyTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "release"
+      }
+    }
+  },
+  "closeBusyMessage": "An agent is working in this tab. Closing it stops the agent.",
+  "closeBusyCommand": "A command is still running in it.",
+  "closeBusySession": "{count, plural, one {# tab is still busy. Closing the session stops its work.} other {# tabs are still busy. Closing the session stops their work.}}",
+  "@closeBusySession": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "windowTitle": "{tab} — {session}",
+  "@windowTitle": {
+    "placeholders": {
+      "tab": {
+        "type": "String",
+        "example": "vim main.go"
+      },
+      "session": {
+        "type": "String",
+        "example": "app"
+      }
+    }
+  },
+  "newWorktree": "New worktree…",
+  "worktreeSubtitle": "Adds a git worktree of {repo} on a new branch and opens it.",
+  "@worktreeSubtitle": {
+    "placeholders": {
+      "repo": {
+        "type": "String",
+        "example": "checkout-api"
+      }
+    }
+  },
+  "fieldBranch": "Branch name",
+  "branchRequired": "Enter a branch name.",
+  "create": "Create",
+  "herdrExecutable": "herdr executable",
+  "herdrFoundOnPath": "Found on PATH",
+  "herdrInstalledIn": "Installed in {dir}",
+  "@herdrInstalledIn": {
+    "placeholders": {
+      "dir": {
+        "type": "String",
+        "example": "~/.local/bin"
+      }
+    }
+  },
+  "herdrChosenInSettings": "Chosen in Settings",
+  "herdrVersionPart": "version {version}",
+  "@herdrVersionPart": {
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "0.9.5"
+      }
+    }
+  },
+  "herdrNotFound": "Not found",
+  "herdrAutomatic": "Automatic",
+  "herdrChoose": "Choose…",
+  "herdrChooseTitle": "Choose the herdr executable",
+  "herdrInstall": "Install",
+  "herdrInstalling": "Installing…",
+  "herdrUpdate": "Update",
+  "herdrUpdating": "Updating…",
+  "herdrChecking": "Checking…",
+  "worktreeFolder": "Worktree folder",
+  "worktreeFolderCaption": "Where new worktrees are created, relative to the repository.",
+  "agentsSection": "Agents",
+  "defaultAgentCommand": "Default agent command",
+  "defaultAgentCommandCaption": "Run in each new herdr pane.",
+  "agentAskOption": "Ask each time",
+  "agentNoneOption": "None",
+  "notifyAgent": "Notify when an agent needs you",
+  "notifyAgentWindows": "Windows notification when an agent waits for input.",
+  "notifyAgentMac": "macOS notification when an agent waits for input.",
+  "notifyAgentOther": "Desktop notification when an agent waits for input.",
+  "showNeedsAttention": "Show Needs attention in the sidebar",
+  "agentsPerHost": "Running agents per host",
+  "agentsPerHostCaption": "Extra agents wait in a queue.",
+  "remotesWithHerdr": "Remotes with herdr",
+  "remotesWithHerdrCaption": "Turn herdr on or off per remote in Connections.",
+  "openConnections": "Open Connections",
+  "noHerdrRemotes": "No remotes use herdr.",
+  "herdrRemoteVersion": "{address} · herdr {version}",
+  "@herdrRemoteVersion": {
+    "placeholders": {
+      "address": {
+        "type": "String",
+        "example": "deploy@10.0.1.21"
+      },
+      "version": {
+        "type": "String",
+        "example": "0.9.5"
+      }
+    }
+  },
+  "herdrRemoteMissing": "{address} · not installed",
+  "@herdrRemoteMissing": {
+    "placeholders": {
+      "address": {
+        "type": "String",
+        "example": "deploy@10.0.1.21"
+      }
+    }
+  },
+  "herdrRemoteChecking": "{address} · checking…",
+  "@herdrRemoteChecking": {
+    "placeholders": {
+      "address": {
+        "type": "String",
+        "example": "deploy@10.0.1.21"
+      }
+    }
+  },
+  "herdrRemoteError": "{address} · {error}",
+  "@herdrRemoteError": {
+    "placeholders": {
+      "address": {
+        "type": "String",
+        "example": "deploy@10.0.1.21"
+      },
+      "error": {
+        "type": "String",
+        "example": "connection refused"
+      }
+    }
+  },
+  "herdrReady": "Ready",
+  "herdrUpdateAvailable": "Update available",
+  "herdrMissingState": "Missing",
+  "herdrUnreachable": "Unreachable",
+  "aboutVersion": "Version {version} · {system}",
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "0.1.0"
+      },
+      "system": {
+        "type": "String",
+        "example": "Windows 11 x64"
+      }
+    }
+  },
+  "updateUpToDate": "Up to date · checked {date}",
+  "@updateUpToDate": {
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "5 Dec 2026"
+      }
+    }
+  },
+  "updateAvailable": "Version {version} available",
+  "@updateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "0.2.0"
+      }
+    }
+  },
+  "updateChecking": "Checking…",
+  "updateNeverChecked": "Not checked yet",
+  "updateInstalling": "Installing update… {percent}%",
+  "@updateInstalling": {
+    "placeholders": {
+      "percent": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "checkForUpdates": "Check for updates",
+  "installAndRestart": "Install and restart",
+  "help": "Help",
+  "releaseNotes": "Release notes",
+  "reportProblem": "Report a problem",
+  "reportProblemCaption": "Opens an issue with your version filled in.",
+  "openLogsFolder": "Open logs folder",
+  "acknowledgements": "Acknowledgements",
+  "frameworkCaption": "Application framework"
+}

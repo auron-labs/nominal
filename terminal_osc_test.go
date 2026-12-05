@@ -1,0 +1,143 @@
+package main
+
+import (
+	"io"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/auron-labs/mygo/ui"
+)
+
+// chunks reads its pieces one Read at a time.
+type chunks [][]byte
+
+func (c *chunks) Read(b []byte) (int, error) {
+	if len(*c) == 0 {
+		return 0, io.EOF
+	}
+	n := copy(b, (*c)[0])
+	*c = (*c)[1:]
+	return n, nil
+}
+
+func TestBusyTapFollowsOSC133(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		pieces []string
+		want   []bool
+	}{
+		{"BEL", []string{"x\x1b]133;C\x07out\x1b]133;D;0\x07"}, []bool{true, false}},
+		{"ST", []string{"\x1b]133;C\x1b\\ out \x1b]133;D\x1b\\"}, []bool{true, false}},
+		{"split in the introducer", []string{"out\x1b", "]13", "3;", "C\x07"}, []bool{true, false}},
+		{"split in the terminator", []string{"\x1b]133;C;aid=1\x1b", "\\", "\x1b]133;D;1\x07"}, []bool{true, false}},
+		{"prompt start ends it", []string{"\x1b]133;C\x07", "\x1b]133;A\x07"}, []bool{true, false}},
+		{"other sequences", []string{"\x1b]0;C\x07\x1b]1337;133;C\x07\x1b[31mC\x1b]133;B\x07"}, nil},
+		{"ends with the stream", []string{"\x1b]133;C\x07"}, []bool{true, false}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var got []bool
+			in := make(chunks, len(tc.pieces))
+			for i, p := range tc.pieces {
+				in[i] = []byte(p)
+			}
+			tap := newBusyTap(&in, func(b bool) { got = append(got, b) })
+			out, err := io.ReadAll(tap)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(out) != strings.Join(tc.pieces, "") {
+				t.Errorf("stream changed: %q", out)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("busy changes = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// sshPane opens an SSH session on the in-process server, whose shell echoes
+// what is sent to the pane back as the program's output.
+func sshPane(t *testing.T) (*app, *ui.Tester, *session, *pane) {
+	t.Helper()
+	a, tt := newTestApp(t)
+	r := addSavedRemote(t, a, startSSHServer(t, "hunter2"), "")
+	s := a.openSession(place{kind: placeRemote, remote: &r}, kindSSH, "~")
+	p := a.activePane()
+	waitFor(t, tt, func() bool { return p.status == statusConnected })
+	t.Cleanup(a.closeAll)
+	return a, tt, s, p
+}
+
+func TestSSHPaneBusyFromShellIntegration(t *testing.T) {
+	a, tt, s, p := sshPane(t)
+	p.term.Send([]byte("\x1b]133;C\x07"))
+	waitFor(t, tt, func() bool { return p.busy })
+
+	a.closeTab(s, s.tabs[0])
+	tt.Frame()
+	if !a.closeOpen {
+		t.Fatal("no question for a running command")
+	}
+	click(t, tt, "Cancel")
+	if a.closeOpen || len(a.sessions) != 1 || p.closed {
+		t.Fatal("Cancel closed the tab")
+	}
+
+	a.requestCloseSession(s)
+	tt.Frame()
+	if !a.closeOpen || a.closeAsk.t != nil {
+		t.Fatal("no question for the busy session")
+	}
+	click(t, tt, "Cancel")
+
+	p.term.Send([]byte("\x1b]133;D;0\x07"))
+	waitFor(t, tt, func() bool { return !p.busy })
+	a.closeTab(s, s.tabs[0])
+	if a.closeOpen || len(a.sessions) != 0 {
+		t.Fatal("an idle shell was asked about")
+	}
+}
+
+func TestTerminalNotifyFromAnotherTab(t *testing.T) {
+	a, tt, s, first := sshPane(t)
+	type note struct{ title, body string }
+	var got []note
+	var click func()
+	a.notify = func(title, body string, c func()) { got, click = append(got, note{title, body}), c }
+	a.newTab(s)
+	second := a.activePane()
+	if second == first {
+		t.Fatal("no second tab")
+	}
+	waitFor(t, tt, func() bool { return second.status == statusConnected })
+
+	second.term.Send([]byte("\x1b]9;on screen\x07"))
+	first.term.Send([]byte("\x1b]9;hello\x07"))
+	waitFor(t, tt, func() bool { return len(got) > 0 })
+	tt.Frame()
+	if len(got) != 1 || got[0].body != "hello" || got[0].title == "" {
+		t.Fatalf("notifications = %+v", got)
+	}
+	if s.tabs[0].alerts != 1 || s.tabs[1].alerts != 0 {
+		t.Fatalf("alerts = %d, %d", s.tabs[0].alerts, s.tabs[1].alerts)
+	}
+	a.update(click)
+	tt.Frame()
+	if a.activePane() != first {
+		t.Fatal("clicking the notification did not show the pane")
+	}
+}
+
+func TestNewTabStartsInTheShellsDirectory(t *testing.T) {
+	a, tt, s, p := sshPane(t)
+	p.term.Send([]byte("\x1b]7;file://host/srv/app\x07"))
+	waitFor(t, tt, func() bool { return p.dirNow() == "/srv/app" })
+	a.newTab(s)
+	if got := a.activePane().dir; got != "/srv/app" {
+		t.Fatalf("new tab starts in %q", got)
+	}
+	if saved := a.savedSessions(); !slices.Equal(saved[0].Tabs, []string{"/srv/app", "/srv/app"}) {
+		t.Fatalf("saved tab folders = %v", saved[0].Tabs)
+	}
+}

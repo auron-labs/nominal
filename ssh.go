@@ -1,0 +1,319 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"mygo-terminal/locales"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/agent"
+	"golang.org/x/crypto/ssh/knownhosts"
+)
+
+const (
+	dialTimeout       = 15 * time.Second
+	keepaliveInterval = 5 * time.Second
+	termType          = "xterm-256color"
+)
+
+var (
+	errHostKeyChanged  = errors.New("host key changed")
+	errHostKeyMismatch = errors.New("host key does not match known_hosts")
+	errKeyEncrypted    = errors.New("identity file is passphrase-protected")
+	errNoKeys          = errors.New("no SSH keys available")
+)
+
+// sshCredentials is how a remote signs in: its password, or its key file
+// with the agent's keys.
+type sshCredentials struct {
+	password string
+}
+
+// dialed is an SSH connection and what the interface shows about it.
+type dialed struct {
+	client *ssh.Client
+	// hostKey is the key the server presented, in authorized_keys form.
+	hostKey string
+	// fingerprint is the host key's SHA-256 fingerprint.
+	fingerprint string
+	// hostKeyType is the host key's algorithm, as "ed25519".
+	hostKeyType string
+	// authLabel names how the session signed in: the key's type, "agent"
+	// or "password".
+	authLabel string
+	elapsed   time.Duration
+}
+
+// dialRemote connects and signs in to r. A remote with a pinned host key
+// accepts only that key; a new remote (HostKey empty) accepts the server's key
+// unless ~/.ssh/known_hosts names another for the host.
+func dialRemote(ctx context.Context, r remote, creds sshCredentials) (*dialed, error) {
+	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	start := time.Now()
+	d := &dialed{}
+	auth, closeAuth, err := authMethods(r, creds, d)
+	if err != nil {
+		return nil, err
+	}
+	defer closeAuth()
+	config := &ssh.ClientConfig{
+		User:            r.User,
+		Auth:            auth,
+		HostKeyCallback: hostKeyCallback(r.HostKey, d),
+		Timeout:         dialTimeout,
+	}
+	addr := hostPort(r.Host, r.Port)
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("connect to %s: %w", addr, err)
+	}
+	// The handshake has no context of its own; the deadline bounds it.
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = conn.SetDeadline(deadline)
+	}
+	c, chans, reqs, err := ssh.NewClientConn(conn, addr, config)
+	if err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("sign in to %s: %w", addr, err)
+	}
+	_ = conn.SetDeadline(time.Time{})
+	d.client = ssh.NewClient(c, chans, reqs)
+	d.elapsed = time.Since(start)
+	return d, nil
+}
+
+func hostKeyCallback(pinned string, d *dialed) ssh.HostKeyCallback {
+	return func(hostname string, remoteAddr net.Addr, key ssh.PublicKey) error {
+		d.hostKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
+		d.fingerprint = ssh.FingerprintSHA256(key)
+		d.hostKeyType = keyTypeLabel(key.Type())
+		if pinned != "" {
+			want, _, _, _, err := ssh.ParseAuthorizedKey([]byte(pinned))
+			if err != nil || !bytes.Equal(want.Marshal(), key.Marshal()) {
+				return errHostKeyChanged
+			}
+			return nil
+		}
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil //nolint:nilerr // without a home there is no known_hosts to contradict the key
+		}
+		check, err := knownhosts.New(filepath.Join(home, ".ssh", "known_hosts"))
+		if err != nil {
+			return nil //nolint:nilerr // a missing or unreadable known_hosts names no other key
+		}
+		var keyErr *knownhosts.KeyError
+		if err := check(hostname, remoteAddr, key); errors.As(err, &keyErr) && len(keyErr.Want) > 0 {
+			return errHostKeyMismatch
+		}
+		return nil
+	}
+}
+
+// keyTypeLabel shortens an SSH key algorithm for display: "ssh-ed25519" is
+// "ed25519", "ecdsa-sha2-nistp256" is "ecdsa".
+func keyTypeLabel(algo string) string {
+	algo = strings.TrimPrefix(algo, "ssh-")
+	if i := strings.Index(algo, "-"); i > 0 {
+		algo = algo[:i]
+	}
+	return algo
+}
+
+// authMethods signs in with the remote's password, or with its identity file
+// and the agent's keys; without an identity file, the agent's keys and the
+// user's unencrypted default keys.
+func authMethods(r remote, creds sshCredentials, d *dialed) ([]ssh.AuthMethod, func(), error) {
+	if r.Auth == authPassword {
+		d.authLabel = "password"
+		answer := func(_, _ string, questions []string, _ []bool) ([]string, error) {
+			answers := make([]string, len(questions))
+			for i := range answers {
+				answers[i] = creds.password
+			}
+			return answers, nil
+		}
+		return []ssh.AuthMethod{ssh.Password(creds.password), ssh.KeyboardInteractive(answer)}, func() {}, nil
+	}
+	var signers []ssh.Signer
+	if r.IdentityFile != "" {
+		signer, err := loadKey(expandHome(r.IdentityFile))
+		if err != nil {
+			return nil, nil, err
+		}
+		signers = append(signers, signer)
+	} else if home, err := os.UserHomeDir(); err == nil {
+		for _, name := range []string{"id_ed25519", "id_ecdsa", "id_rsa"} {
+			if signer, err := loadKey(filepath.Join(home, ".ssh", name)); err == nil {
+				signers = append(signers, signer)
+			}
+		}
+	}
+	closeAgent := func() {}
+	var agentSigners func() ([]ssh.Signer, error)
+	if sock := os.Getenv("SSH_AUTH_SOCK"); sock != "" {
+		if conn, err := net.Dial("unix", sock); err == nil { //nolint:gosec,noctx // the user's own ssh-agent socket
+			closeAgent = func() { _ = conn.Close() }
+			agentSigners = agent.NewClient(conn).Signers
+		}
+	}
+	if len(signers) == 0 && agentSigners == nil {
+		return nil, nil, errNoKeys
+	}
+	if len(signers) > 0 {
+		d.authLabel = keyTypeLabel(signers[0].PublicKey().Type())
+	} else {
+		d.authLabel = "agent"
+	}
+	all := func() ([]ssh.Signer, error) {
+		out := signers
+		if agentSigners != nil {
+			if more, err := agentSigners(); err == nil {
+				out = append(out[:len(out):len(out)], more...)
+			}
+		}
+		return out, nil
+	}
+	return []ssh.AuthMethod{ssh.PublicKeysCallback(all)}, closeAgent, nil
+}
+
+func loadKey(path string) (ssh.Signer, error) {
+	pem, err := os.ReadFile(path) // #nosec G304 -- the user chose this identity file.
+	if err != nil {
+		return nil, fmt.Errorf("read identity file: %w", err)
+	}
+	signer, err := ssh.ParsePrivateKey(pem)
+	var missing *ssh.PassphraseMissingError
+	if errors.As(err, &missing) {
+		return nil, errKeyEncrypted
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read identity file: %w", err)
+	}
+	return signer, nil
+}
+
+func expandHome(path string) string {
+	if rest, ok := strings.CutPrefix(path, "~"); ok && (rest == "" || rest[0] == '/' || rest[0] == '\\') {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, rest)
+		}
+	}
+	return path
+}
+
+// shortFingerprint abbreviates a SHA-256 fingerprint as the design shows it:
+// SHA256:q4Zt…8mWk.
+func shortFingerprint(fp string) string {
+	hash, ok := strings.CutPrefix(fp, "SHA256:")
+	if !ok || len(hash) <= 10 {
+		return fp
+	}
+	return "SHA256:" + hash[:4] + "…" + hash[len(hash)-4:]
+}
+
+// sshPTY is a shell on a remote's pseudo-terminal: the terminal reads and
+// writes it as a Conn and tells it the size it shows.
+type sshPTY struct {
+	client  *ssh.Client
+	session *ssh.Session
+	stdin   io.WriteCloser
+	stdout  io.Reader
+}
+
+// openPTY starts a shell on a pseudo-terminal of client, in dir when given.
+func openPTY(client *ssh.Client, dir string) (*sshPTY, error) {
+	session, err := client.NewSession()
+	if err != nil {
+		return nil, fmt.Errorf("open session: %w", err)
+	}
+	p := &sshPTY{client: client, session: session}
+	if p.stdin, err = session.StdinPipe(); err == nil {
+		p.stdout, err = session.StdoutPipe()
+	}
+	if err == nil {
+		modes := ssh.TerminalModes{ssh.ECHO: 1, ssh.TTY_OP_ISPEED: 14400, ssh.TTY_OP_OSPEED: 14400}
+		err = session.RequestPty(termType, 24, 80, modes)
+	}
+	if err == nil {
+		if command := remoteStartCommand(dir); command != "" {
+			err = session.Start(command)
+		} else {
+			err = session.Shell()
+		}
+	}
+	if err != nil {
+		_ = session.Close()
+		return nil, fmt.Errorf("start shell: %w", err)
+	}
+	return p, nil
+}
+
+// Read and Write pass io.EOF and other stream errors on unchanged, as
+// io.Reader and io.Writer callers compare them.
+func (p *sshPTY) Read(b []byte) (int, error) { return p.stdout.Read(b) } //nolint:wrapcheck // see above
+
+func (p *sshPTY) Write(b []byte) (int, error) { return p.stdin.Write(b) } //nolint:wrapcheck // see above
+
+// Resize tells the remote the terminal's size.
+func (p *sshPTY) Resize(cols, rows int) error {
+	if err := p.session.WindowChange(rows, cols); err != nil {
+		return fmt.Errorf("resize the remote terminal: %w", err)
+	}
+	return nil
+}
+
+// Close ends the shell and the connection under it.
+func (p *sshPTY) Close() error {
+	_ = p.session.Close()
+	if err := p.client.Close(); err != nil {
+		return fmt.Errorf("close the ssh connection: %w", err)
+	}
+	return nil
+}
+
+// ping measures the round trip of a keepalive request, which also notices a
+// connection that died without closing.
+func ping(client *ssh.Client) (time.Duration, error) {
+	start := time.Now()
+	if _, _, err := client.SendRequest("keepalive@openssh.com", true, nil); err != nil {
+		return 0, fmt.Errorf("keepalive: %w", err)
+	}
+	return time.Since(start), nil
+}
+
+// connectError is the short reason the interface shows for a failed
+// connection.
+func connectError(err error) string {
+	var dnsErr *net.DNSError
+	var netErr net.Error
+	switch {
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return locales.ConnectionRefused()
+	case errors.As(err, &dnsErr):
+		return locales.HostNotFound()
+	case errors.Is(err, errHostKeyChanged), errors.Is(err, errHostKeyMismatch):
+		return locales.HostKeyChanged()
+	case errors.Is(err, errKeyEncrypted):
+		return locales.KeyEncrypted()
+	case errors.Is(err, errNoKeys):
+		return locales.NoKeys()
+	case strings.Contains(err.Error(), "unable to authenticate"):
+		return locales.AuthFailed()
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
+		return locales.TimedOut()
+	case errors.Is(err, os.ErrNotExist):
+		return locales.IdentityMissing()
+	}
+	return locales.ConnectionFailed()
+}

@@ -1,0 +1,480 @@
+package main
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"errors"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/auron-labs/mygo/framework/secrets"
+	"github.com/auron-labs/mygo/ui"
+	"golang.org/x/crypto/ssh"
+)
+
+// newTestApp runs the app's view in a Tester over a throwaway database.
+func newTestApp(t *testing.T) (*app, *ui.Tester) {
+	t.Helper()
+	a, view, cleanup, err := headlessApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cleanup)
+	a.load()
+	tt := ui.NewTester(view, 1280, 800)
+	tt.SetDark(true)
+	waitFor(t, tt, func() bool { return a.shellsLoaded })
+	return a, tt
+}
+
+// waitFor draws frames, which run the app's pending updates, until cond
+// holds. Background work (SQLite, SSH on loopback) finishes on its own; the
+// deadline only turns a hang into a failure.
+func waitFor(t *testing.T, tt *ui.Tester, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(time.Minute)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatal("condition not met")
+		}
+		time.Sleep(5 * time.Millisecond)
+		tt.Advance(50 * time.Millisecond)
+		tt.Frame()
+	}
+}
+
+func click(t *testing.T, tt *ui.Tester, label string) {
+	t.Helper()
+	if err := tt.Click(label); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(300 * time.Millisecond)
+}
+
+// fill types text into the text field named label.
+func fill(t *testing.T, tt *ui.Tester, label, text string) {
+	t.Helper()
+	field, ok := tt.AccessByRole(ui.RoleTextField, label)
+	if !ok {
+		t.Fatalf("no %q field", label)
+	}
+	tt.ClickAt(field.Bounds.X+field.Bounds.W/2, field.Bounds.Y+field.Bounds.H/2)
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type(text)
+}
+
+func TestAddConnectAndRemoveRemote(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	server := startSSHServer(t, "hunter2")
+	a, tt := newTestApp(t)
+
+	click(t, tt, "Settings")
+	click(t, tt, "Connections")
+	click(t, tt, "Add remote")
+	fill(t, tt, "Name", "staging-eu")
+	fill(t, tt, "Host", "127.0.0.1")
+	fill(t, tt, "Port", strconv.Itoa(server.addr.Port))
+	fill(t, tt, "User", "deploy")
+	click(t, tt, "Password")
+	fill(t, tt, "Password", "hunter2")
+
+	click(t, tt, "Test connection")
+	waitFor(t, tt, func() bool { return !a.addRemote.busy })
+	if !a.addRemote.ok || !strings.Contains(a.addRemote.result, "ed25519 SHA256:") {
+		t.Fatalf("test result = %q", a.addRemote.result)
+	}
+
+	add, ok := tt.AccessByRole(ui.RoleButton, "Add remote")
+	if !ok {
+		t.Fatal("no Add remote button")
+	}
+	tt.ClickAt(add.Bounds.X+add.Bounds.W/2, add.Bounds.Y+add.Bounds.H/2)
+	waitFor(t, tt, func() bool { return !a.addOpen })
+	if len(a.remotes) != 1 || a.remotes[0].HostKey == "" {
+		t.Fatalf("remotes = %+v", a.remotes)
+	}
+	saved := a.remotes[0]
+	if pw, err := a.store.password(context.Background(), saved.ID); err != nil || pw != "hunter2" {
+		t.Fatalf("saved password = %q, %v", pw, err)
+	}
+
+	click(t, tt, "New session")
+	click(t, tt, "staging-eu")
+	click(t, tt, "Open SSH shell on staging-eu")
+	pn := a.activePane()
+	waitFor(t, tt, func() bool { return pn.status != statusConnecting })
+	if pn.status != statusConnected {
+		t.Fatalf("status = %v: %s", pn.status, pn.failure)
+	}
+	waitFor(t, tt, func() bool { return strings.Contains(pn.term.Text(), "welcome to the test server") })
+	if status := a.placeStatus(place{kind: placeRemote, remote: &saved}); status != statusConnected {
+		t.Fatalf("the sidebar shows %v", status)
+	}
+
+	click(t, tt, "Settings")
+	click(t, tt, "Remove staging-eu")
+	click(t, tt, "Remove")
+	waitFor(t, tt, func() bool { return len(a.remotes) == 0 })
+	if _, err := a.store.password(context.Background(), saved.ID); !errors.Is(err, secrets.ErrNotFound) {
+		t.Fatalf("password after removal: %v", err)
+	}
+	if pn.status != statusConnected {
+		t.Fatal("removing the remote closed its open tab")
+	}
+}
+
+// addSavedRemote saves a password remote that points at server, with the
+// key the server presents pinned, or pinned when pinned is set.
+func addSavedRemote(t *testing.T, a *app, server sshServer, pinned string) remote {
+	t.Helper()
+	r := remote{Name: "api-01", Host: "127.0.0.1", Port: server.addr.Port, User: "deploy", Auth: authPassword}
+	if pinned == "" {
+		d, err := dialRemote(context.Background(), r, sshCredentials{password: "hunter2"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = d.client.Close()
+		pinned = d.hostKey
+	}
+	r.HostKey = pinned
+	r, err := a.store.addRemote(context.Background(), r, "hunter2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.remotes = append(a.remotes, r)
+	return r
+}
+
+func TestEditRemoteKeepsPinnedKeyAndPassword(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	server := startSSHServer(t, "hunter2")
+	a, tt := newTestApp(t)
+	r := addSavedRemote(t, a, server, "")
+	s := a.openSession(place{kind: placeRemote, remote: &r}, kindSSH, "~")
+	a.openSettings(pageConnections)
+	tt.Frame()
+
+	click(t, tt, "Edit api-01")
+	click(t, tt, "prod")
+	fill(t, tt, "Name", "api-prod")
+	click(t, tt, "Save")
+	waitFor(t, tt, func() bool { return !a.addOpen })
+
+	saved, err := a.store.remotes(context.Background())
+	if err != nil || len(saved) != 1 {
+		t.Fatalf("saved remotes: %+v, %v", saved, err)
+	}
+	if got := saved[0]; got.Name != "api-prod" || got.Label != labelProd || got.HostKey != r.HostKey {
+		t.Fatalf("saved %+v", got)
+	}
+	if pw, err := a.store.password(context.Background(), r.ID); err != nil || pw != "hunter2" {
+		t.Fatalf("password after editing = %q, %v", pw, err)
+	}
+	if s.place.remote.Name != "api-prod" || s.place.remote.Label != labelProd {
+		t.Fatalf("the open session still shows %+v", s.place.remote)
+	}
+	a.closeAll()
+}
+
+func TestEditRemoteRejectsChangedHostKey(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	server := startSSHServer(t, "hunter2")
+	a, tt := newTestApp(t)
+	_, other, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := ssh.NewSignerFromKey(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrong := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey())))
+	addSavedRemote(t, a, server, wrong)
+	a.openSettings(pageConnections)
+	tt.Frame()
+
+	click(t, tt, "Edit api-01")
+	click(t, tt, "prod")
+	click(t, tt, "Save")
+	waitFor(t, tt, func() bool { return !a.addRemote.busy })
+	saved, err := a.store.remotes(context.Background())
+	if err != nil || !a.addOpen || a.addRemote.result != "Host key changed" || saved[0].Label != "" {
+		t.Fatalf("a changed host key was accepted: open %v, %q, %+v, %v", a.addOpen, a.addRemote.result, saved, err)
+	}
+}
+
+func TestToggleHerdrSavesRemote(t *testing.T) {
+	a, tt := newTestApp(t)
+	r, err := a.store.addRemote(context.Background(), remote{Name: "api-01", Host: "10.0.0.1", Port: 22, User: "deploy", Auth: authKey}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.remotes = append(a.remotes, r)
+	a.openSettings(pageConnections)
+	tt.Frame()
+
+	toggle, ok := tt.AccessByRole(ui.RoleSwitch, "herdr on api-01")
+	if !ok {
+		t.Fatal("no herdr switch")
+	}
+	tt.ClickAt(toggle.Bounds.X+toggle.Bounds.W/2, toggle.Bounds.Y+toggle.Bounds.H/2)
+	waitFor(t, tt, func() bool { return a.remotes[0].Herdr })
+	saved, err := a.store.remotes(context.Background())
+	if err != nil || len(saved) != 1 || !saved[0].Herdr {
+		t.Fatalf("saved remotes after the herdr switch: %+v, %v", saved, err)
+	}
+}
+
+func TestHidingShellRemovesItFromNewSession(t *testing.T) {
+	a, tt := newTestApp(t)
+	if len(a.shells) == 0 {
+		t.Skip("no shells installed")
+	}
+	sh := a.shells[0]
+	a.openSettings(pageConnections)
+	tt.Frame()
+
+	toggle, ok := tt.AccessByRole(ui.RoleSwitch, "Show "+sh.Name)
+	if !ok {
+		t.Fatalf("no switch for %q", sh.Name)
+	}
+	tt.ClickAt(toggle.Bounds.X+toggle.Bounds.W/2, toggle.Bounds.Y+toggle.Bounds.H/2)
+	waitFor(t, tt, func() bool { return a.hiddenShells[sh.key()] })
+	if hidden, err := a.store.hiddenShells(context.Background()); err != nil || !hidden[sh.key()] {
+		t.Fatalf("saved hidden shells: %v, %v", hidden, err)
+	}
+	a.openNewSession()
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleRadio, sh.Name); ok {
+		t.Fatalf("hidden shell %q is offered", sh.Name)
+	}
+}
+
+func TestProdRemoteAsksBeforeConnecting(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	server := startSSHServer(t, "hunter2")
+	a, tt := newTestApp(t)
+	r, err := a.store.addRemote(context.Background(), remote{Name: "api-01", Host: "127.0.0.1", Port: server.addr.Port, User: "deploy", Auth: authPassword, Label: labelProd}, "hunter2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.remotes = append(a.remotes, r)
+
+	open := func() {
+		click(t, tt, "New session")
+		click(t, tt, "api-01")
+		click(t, tt, "Open SSH shell on api-01")
+	}
+	open()
+	if !a.prodOpen || len(a.sessions) != 1 || a.sessions[0].started {
+		t.Fatalf("opening a prod session did not ask first: asking %v, sessions %d", a.prodOpen, len(a.sessions))
+	}
+	click(t, tt, "Cancel")
+	if len(a.sessions) != 0 {
+		t.Fatal("declining kept the new session")
+	}
+
+	open()
+	click(t, tt, "Connect")
+	pn := a.activePane()
+	waitFor(t, tt, func() bool { return pn.status != statusConnecting })
+	if a.prodOpen || pn.status != statusConnected {
+		t.Fatalf("status = %v: %s", pn.status, pn.failure)
+	}
+}
+
+func TestNewSessionHidesHiddenShells(t *testing.T) {
+	a, tt := newTestApp(t)
+	if len(a.shells) == 0 {
+		t.Skip("no shells installed")
+	}
+	hidden := a.shells[0]
+	a.hiddenShells = map[string]bool{hidden.key(): true}
+	a.openNewSession()
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleRadio, hidden.Name); ok {
+		t.Fatalf("hidden shell %q is offered", hidden.Name)
+	}
+	if _, ok := tt.AccessByRole(ui.RoleRadio, kindHerdr); !ok {
+		t.Fatal("no herdr card")
+	}
+}
+
+func TestNewSessionEnterOpensAndEscapeCloses(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.openNewSession()
+	tt.Frame()
+	click(t, tt, "herdr")
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if len(a.sessions) != 1 || a.sessions[0].kind != kindHerdr || a.newSession.open {
+		t.Fatalf("Enter opened %d sessions", len(a.sessions))
+	}
+	a.openNewSession()
+	tt.Frame()
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(300 * time.Millisecond)
+	tt.Frame()
+	if a.newSession.open || len(a.sessions) != 1 {
+		t.Fatal("Escape did not close the dialog")
+	}
+	a.closeAll()
+}
+
+func TestAddRemoteValidates(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.openAddRemote()
+	tt.Frame()
+	fill(t, tt, "Name", "api")
+	click(t, tt, "Test connection")
+	if a.addRemote.result == "" || a.addRemote.ok {
+		t.Fatalf("an empty host passed: %q", a.addRemote.result)
+	}
+	fill(t, tt, "Host", "example.com")
+	fill(t, tt, "Port", "70000")
+	click(t, tt, "Test connection")
+	if !strings.Contains(a.addRemote.result, "65535") {
+		t.Fatalf("an out-of-range port passed: %q", a.addRemote.result)
+	}
+}
+
+func TestSessionsAndTabs(t *testing.T) {
+	a, tt := newTestApp(t)
+	local := place{kind: placeLocal}
+
+	first := a.openSession(local, "", "~/src/api")
+	second := a.openSession(local, "", "~")
+	if a.selected != second || len(a.sessions) != 2 {
+		t.Fatalf("sessions = %d, shown %v", len(a.sessions), a.selected == second)
+	}
+	if a.openSession(local, "", "~/src/api") != first || a.selected != first || len(a.sessions) != 2 {
+		t.Fatal("opening an open session did not show it")
+	}
+	if first.title() != "api" || second.title() != "~" {
+		t.Fatalf("titles %q, %q", first.title(), second.title())
+	}
+
+	a.newTab(first)
+	if len(first.tabs) != 2 || first.active != 1 || first.activeTab().active().dir != "~/src/api" {
+		t.Fatalf("tabs = %d, active %d", len(first.tabs), first.active)
+	}
+	bell := first.tabs[0].active()
+	a.alert(bell)
+	if first.alerts() != 1 {
+		t.Fatalf("a bell in a background tab counts %d", first.alerts())
+	}
+	a.selectTab(first, 0)
+	tt.Frame()
+	if first.alerts() != 0 {
+		t.Fatal("showing the tab kept its alert")
+	}
+
+	a.toggleSplit()
+	if len(first.tabs[0].panes) != 2 {
+		t.Fatal("split did not open a second pane")
+	}
+	a.closeTab(first, first.tabs[0])
+	if len(first.tabs) != 1 || !bell.closed {
+		t.Fatalf("closing a tab left %d tabs, closed %v", len(first.tabs), bell.closed)
+	}
+
+	last := first.tabs[0].active()
+	a.closeSession(first)
+	if len(a.sessions) != 1 || a.selected != second || !last.closed {
+		t.Fatalf("closing a session left %d, shown %v, closed %v", len(a.sessions), a.selected == second, last.closed)
+	}
+	a.closeTab(second, second.activeTab())
+	if len(a.sessions) != 0 || a.selected != nil {
+		t.Fatal("closing the last tab kept the session")
+	}
+}
+
+func TestSessionsRestore(t *testing.T) {
+	a, tt := newTestApp(t)
+	local := place{kind: placeLocal}
+	first := a.openSession(local, "", "~/src/api")
+	a.newTab(first)
+	second := a.openSession(local, "", "~")
+	a.newTab(second)
+	a.saveSessions()
+	waitFor(t, tt, func() bool {
+		saved, err := a.store.sessions(context.Background())
+		return err == nil && len(saved) == 2 && len(saved[0].Tabs) == 2 && len(saved[1].Tabs) == 2
+	})
+
+	b := newApp(a.store, a.prefs)
+	q := &updateQueue{}
+	b.update = q.add
+	b.load()
+	waitFor(t, tt, func() bool { q.run(); return b.shellsLoaded })
+	if len(b.sessions) != 2 || b.selected != b.sessions[0] {
+		t.Fatalf("restored %d sessions", len(b.sessions))
+	}
+	r := b.sessions[0]
+	if r.folder != "~/src/api" || len(r.tabs) != 2 || r.tabs[1].active().dir != "~/src/api" {
+		t.Fatalf("restored %q with %d tabs", r.folder, len(r.tabs))
+	}
+	if b.sessions[1].started {
+		t.Fatal("a session that was not shown started")
+	}
+	b.selectSession(b.sessions[1])
+	if !b.sessions[1].started {
+		t.Fatal("showing a session did not start it")
+	}
+}
+
+func TestSettingsChangePreferencesAndReturnToTerminal(t *testing.T) {
+	a, tt := newTestApp(t)
+	s := a.openSession(place{kind: placeLocal}, "", "~/src/api")
+	tt.Frame()
+
+	click(t, tt, "Settings")
+	if !a.settingsOpen {
+		t.Fatal("the gear did not open the settings")
+	}
+	click(t, tt, "Appearance")
+	if a.settingsPage != pageAppearance {
+		t.Fatalf("page = %v", a.settingsPage)
+	}
+	want := a.prefs.Get()
+	toggle, ok := tt.AccessByRole(ui.RoleSwitch, "Ligatures")
+	if !ok {
+		t.Fatal("no Ligatures switch")
+	}
+	tt.ClickAt(toggle.Bounds.X+toggle.Bounds.W/2, toggle.Bounds.Y+toggle.Bounds.H/2)
+	tt.Advance(300 * time.Millisecond)
+	click(t, tt, "Underline")
+	got := a.prefs.Get()
+	if got.Ligatures == want.Ligatures || got.Cursor != cursorUnderline {
+		t.Fatalf("ligatures %v, cursor %q", got.Ligatures, got.Cursor)
+	}
+	if a.preview == nil {
+		t.Fatal("the appearance page showed no preview")
+	}
+
+	click(t, tt, "api")
+	if a.settingsOpen || a.selected != s {
+		t.Fatal("choosing a session did not return to the terminal")
+	}
+	tt.Frame()
+	if a.preview != nil {
+		t.Fatal("the preview outlived the settings")
+	}
+}
+
+func TestAbbreviateHome(t *testing.T) {
+	for _, tc := range []struct{ path, home, want string }{
+		{"/home/dev/src/app", "/home/dev", "~/src/app"},
+		{"/home/dev", "/home/dev/", "~"},
+		{"/home/developer/src", "/home/dev", "/home/developer/src"},
+		{`C:\Users\sam\src`, `C:\Users\sam`, `~\src`},
+		{"/srv/app", "", "/srv/app"},
+	} {
+		if got := abbreviateHome(tc.path, tc.home); got != tc.want {
+			t.Errorf("abbreviateHome(%q, %q) = %q, want %q", tc.path, tc.home, got, tc.want)
+		}
+	}
+}

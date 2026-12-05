@@ -1,0 +1,10 @@
+{
+  "name": "Mygo Terminal",
+  "identifier": "com.example.mygoterminal",
+  "version": "0.1.0",
+  "out": "build",
+  "ios": { "minimumSystemVersion": "17.0" },
+  "android": { "minSdk": 26 },
+  "urlSchemes": ["mygo-terminal"],
+  "i18n": { "dir": "locales", "source": "en" }
+}

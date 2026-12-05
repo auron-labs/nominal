@@ -1,0 +1,282 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/auron-labs/mygo/framework/secrets"
+)
+
+type authKind string
+
+const (
+	authKey      authKind = "key"
+	authPassword authKind = "password"
+)
+
+// remote is a saved SSH server.
+// labelProd is the label of a remote whose sessions ask before connecting.
+const labelProd = "prod"
+
+type remote struct {
+	ID           int64
+	Name         string
+	Host         string
+	Port         int
+	User         string
+	Auth         authKind
+	IdentityFile string
+	// HostKey is the server's key in authorized_keys form, pinned when the
+	// remote was added.
+	HostKey string
+	// Label marks the environment: "", "dev", "staging" or labelProd.
+	Label string
+	// Herdr is whether herdr sessions are offered on this remote.
+	Herdr bool
+}
+
+// address is how the interface names the remote's account: user@host, with
+// the port when it isn't SSH's default.
+func (r remote) address() string {
+	if r.Port == defaultSSHPort {
+		return r.User + "@" + r.Host
+	}
+	return r.User + "@" + hostPort(r.Host, r.Port)
+}
+
+// defaultSSHPort is the port addresses leave out.
+const defaultSSHPort = 22
+
+func hostPort(host string, port int) string {
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	return host + ":" + strconv.Itoa(port)
+}
+
+// store persists remotes and sessions in SQLite, and remote passwords in the
+// operating system's credential store.
+type store struct {
+	db      *sql.DB
+	secrets secrets.SecretStore
+}
+
+func passwordKey(id int64) string { return "remote/" + strconv.FormatInt(id, 10) + "/password" }
+
+func (s *store) remotes(ctx context.Context) ([]remote, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, host, port, user, auth, identity_file, host_key, label, herdr_enabled FROM remotes ORDER BY name COLLATE NOCASE`)
+	if err != nil {
+		return nil, fmt.Errorf("list remotes: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var list []remote
+	for rows.Next() {
+		var r remote
+		if err := rows.Scan(&r.ID, &r.Name, &r.Host, &r.Port, &r.User, &r.Auth, &r.IdentityFile, &r.HostKey, &r.Label, &r.Herdr); err != nil {
+			return nil, fmt.Errorf("read remote: %w", err)
+		}
+		list = append(list, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list remotes: %w", err)
+	}
+	return list, nil
+}
+
+// addRemote saves r, and its password when it signs in with one.
+func (s *store) addRemote(ctx context.Context, r remote, password string) (remote, error) {
+	res, err := s.db.ExecContext(ctx, `INSERT INTO remotes (name, host, port, user, auth, identity_file, host_key, label, herdr_enabled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		r.Name, r.Host, r.Port, r.User, r.Auth, r.IdentityFile, r.HostKey, r.Label, r.Herdr)
+	if err != nil {
+		return remote{}, fmt.Errorf("save remote: %w", err)
+	}
+	if r.ID, err = res.LastInsertId(); err != nil {
+		return remote{}, fmt.Errorf("save remote: %w", err)
+	}
+	if r.Auth == authPassword {
+		if err := s.secrets.Set(ctx, passwordKey(r.ID), []byte(password)); err != nil {
+			_, delErr := s.db.ExecContext(ctx, `DELETE FROM remotes WHERE id = ?`, r.ID)
+			return remote{}, errors.Join(fmt.Errorf("save password: %w", err), delErr)
+		}
+	}
+	return r, nil
+}
+
+// updateRemote saves r's settings. A non-nil password replaces the saved one
+// for a password remote; a remote that no longer uses a password loses it.
+func (s *store) updateRemote(ctx context.Context, r remote, password *string) error {
+	var old authKind
+	if err := s.db.QueryRowContext(ctx, `SELECT auth FROM remotes WHERE id = ?`, r.ID).Scan(&old); err != nil {
+		return fmt.Errorf("save remote: %w", err)
+	}
+	// The password goes first so a keychain failure leaves the remote as it was.
+	if r.Auth == authPassword && password != nil {
+		if err := s.secrets.Set(ctx, passwordKey(r.ID), []byte(*password)); err != nil {
+			return fmt.Errorf("save password: %w", err)
+		}
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE remotes SET name = ?, host = ?, port = ?, user = ?, auth = ?, identity_file = ?, host_key = ?, label = ?, herdr_enabled = ? WHERE id = ?`,
+		r.Name, r.Host, r.Port, r.User, r.Auth, r.IdentityFile, r.HostKey, r.Label, r.Herdr, r.ID); err != nil {
+		return fmt.Errorf("save remote: %w", err)
+	}
+	if old == authPassword && r.Auth != authPassword {
+		if err := s.secrets.Delete(ctx, passwordKey(r.ID)); err != nil && !errors.Is(err, secrets.ErrNotFound) {
+			return fmt.Errorf("remove password: %w", err)
+		}
+	}
+	return nil
+}
+
+func (s *store) setRemoteHerdr(ctx context.Context, id int64, on bool) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE remotes SET herdr_enabled = ? WHERE id = ?`, on, id); err != nil {
+		return fmt.Errorf("save remote: %w", err)
+	}
+	return nil
+}
+
+// removeRemote deletes the remote and its saved password. Key files are the
+// user's and stay.
+func (s *store) removeRemote(ctx context.Context, r remote) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM remotes WHERE id = ?`, r.ID); err != nil {
+		return fmt.Errorf("remove remote: %w", err)
+	}
+	if r.Auth == authPassword {
+		if err := s.secrets.Delete(ctx, passwordKey(r.ID)); err != nil && !errors.Is(err, secrets.ErrNotFound) {
+			return fmt.Errorf("remove password: %w", err)
+		}
+	}
+	return nil
+}
+
+func (s *store) password(ctx context.Context, id int64) (string, error) {
+	b, err := s.secrets.Get(ctx, passwordKey(id))
+	if err != nil {
+		return "", fmt.Errorf("read password: %w", err)
+	}
+	return string(b), nil
+}
+
+// hiddenShells is the set of localShell keys the user hid from new sessions.
+func (s *store) hiddenShells(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT key FROM hidden_shells`)
+	if err != nil {
+		return nil, fmt.Errorf("list hidden shells: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	hidden := map[string]bool{}
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, fmt.Errorf("read hidden shell: %w", err)
+		}
+		hidden[key] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list hidden shells: %w", err)
+	}
+	return hidden, nil
+}
+
+func (s *store) setShellHidden(ctx context.Context, key string, hidden bool) error {
+	query := `DELETE FROM hidden_shells WHERE key = ?`
+	if hidden {
+		query = `INSERT OR IGNORE INTO hidden_shells (key) VALUES (?)`
+	}
+	if _, err := s.db.ExecContext(ctx, query, key); err != nil {
+		return fmt.Errorf("save hidden shell: %w", err)
+	}
+	return nil
+}
+
+// savedSession is a session as persisted: where it runs and the folder each
+// of its tabs was last in.
+type savedSession struct {
+	// Place is "local", "wsl:<distro>" or "remote:<id>".
+	Place string
+	// RemoteID is set for remote places and 0 otherwise.
+	RemoteID int64
+	// Kind is a localShell key, "ssh" or "herdr".
+	Kind   string
+	Folder string
+	Tabs   []string
+}
+
+// sessions returns the saved sessions in sidebar order.
+func (s *store) sessions(ctx context.Context) ([]savedSession, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT s.id, s.place, COALESCE(s.remote_id, 0), s.kind, s.folder, t.dir
+		FROM sessions s LEFT JOIN session_tabs t ON t.session_id = s.id
+		ORDER BY s.position, s.id, t.position, t.id`)
+	if err != nil {
+		return nil, fmt.Errorf("list sessions: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var list []savedSession
+	var lastID int64
+	for rows.Next() {
+		var id int64
+		var ss savedSession
+		var dir sql.NullString
+		if err := rows.Scan(&id, &ss.Place, &ss.RemoteID, &ss.Kind, &ss.Folder, &dir); err != nil {
+			return nil, fmt.Errorf("read session: %w", err)
+		}
+		if len(list) == 0 || id != lastID {
+			list = append(list, ss)
+			lastID = id
+		}
+		if dir.Valid {
+			last := &list[len(list)-1]
+			last.Tabs = append(last.Tabs, dir.String)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list sessions: %w", err)
+	}
+	return list, nil
+}
+
+// replaceSessions saves list as the whole set of sessions, atomically.
+func (s *store) replaceSessions(ctx context.Context, list []savedSession) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("save sessions: %w", err)
+	}
+	if err := insertSessions(ctx, tx, list); err != nil {
+		return errors.Join(fmt.Errorf("save sessions: %w", err), tx.Rollback())
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("save sessions: %w", err)
+	}
+	return nil
+}
+
+func insertSessions(ctx context.Context, tx *sql.Tx, list []savedSession) error {
+	// session_tabs rows go with their session (ON DELETE CASCADE).
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions`); err != nil {
+		return fmt.Errorf("clear sessions: %w", err)
+	}
+	for i, ss := range list {
+		var remoteID any
+		if ss.RemoteID != 0 {
+			remoteID = ss.RemoteID
+		}
+		res, err := tx.ExecContext(ctx, `INSERT INTO sessions (place, remote_id, kind, folder, position) VALUES (?, ?, ?, ?, ?)`,
+			ss.Place, remoteID, ss.Kind, ss.Folder, i)
+		if err != nil {
+			return fmt.Errorf("insert session: %w", err)
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return fmt.Errorf("insert session: %w", err)
+		}
+		for j, dir := range ss.Tabs {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO session_tabs (session_id, position, dir) VALUES (?, ?, ?)`, id, j, dir); err != nil {
+				return fmt.Errorf("insert tab: %w", err)
+			}
+		}
+	}
+	return nil
+}

@@ -5,6 +5,8 @@ go = "1.27.4"
 golangci-lint = "2.15.0"
 hk = "2.15.0"
 pkl = "0.33.1"
+tombi = "1.11.4"
+zizmor = "1.33.1"
 
 [env]
 BETTERLEAKS_CONFIG = "{{ config_root }}/.betterleaks.toml"

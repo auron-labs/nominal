@@ -1,0 +1,88 @@
+package main
+
+import (
+	"embed"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/ui"
+)
+
+// Shell logos from the simple-icons set, which are drawn in the text colour.
+//
+//go:embed icons/*.svg
+var logoFiles embed.FS
+
+func logo(name string) *ui.SVG {
+	data, err := logoFiles.ReadFile("icons/" + name + ".svg")
+	if err != nil {
+		panic(err) // the file list is fixed at build time
+	}
+	return ui.MustParseSVG(data)
+}
+
+var (
+	logoBash       = logo("gnubash")
+	logoGit        = logo("git")
+	logoPowerShell = logo("powershell")
+	logoUbuntu     = logo("ubuntu")
+	logoWindows    = logo("windows")
+	logoZsh        = logo("zsh")
+)
+
+// shellIcon is the logo of the shell a session runs, or the generic terminal.
+func shellIcon(sh *localShell) *ui.SVG {
+	if sh == nil {
+		return lucide.SquareTerminal()
+	}
+	if distro := sh.distro(); distro != "" {
+		return distroIcon(distro, lucide.SquareTerminal())
+	}
+	name := strings.ToLower(sh.Name)
+	switch base := strings.TrimSuffix(strings.ToLower(filepath.Base(sh.Path)), ".exe"); {
+	case strings.Contains(name, "git bash"):
+		return logoGit
+	case base == "zsh":
+		return logoZsh
+	case base == "bash":
+		return logoBash
+	case base == "pwsh" || base == "powershell":
+		return logoPowerShell
+	}
+	return lucide.SquareTerminal()
+}
+
+func distroIcon(distro string, fallback *ui.SVG) *ui.SVG {
+	if strings.HasPrefix(strings.ToLower(distro), "ubuntu") {
+		return logoUbuntu
+	}
+	return fallback
+}
+
+// sessionIcon is the icon of a session's row and tabs.
+func (a *app) sessionIcon(s *session) *ui.SVG {
+	switch {
+	case s.kind == kindHerdr:
+		return lucide.Bot()
+	case s.place.kind == placeRemote:
+		return lucide.Server()
+	}
+	return shellIcon(a.shellFor(s.kind))
+}
+
+// placeIcon is the icon of a place's header.
+func placeIcon(pl place) *ui.SVG {
+	switch pl.kind {
+	case placeRemote:
+		return lucide.Server()
+	case placeWSL:
+		return distroIcon(pl.distro, lucide.Terminal())
+	case placeLocal:
+	}
+	if runtime.GOOS == "windows" {
+		return logoWindows
+	}
+	return lucide.Monitor()
+}

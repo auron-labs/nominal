@@ -1,0 +1,181 @@
+{
+ "id": "cli:api:snapshot",
+ "result": {
+  "snapshot": {
+   "workspaces": [
+    {
+     "active_tab_id": "w6W:t6",
+     "agent_status": "unknown",
+     "focused": false,
+     "label": "app",
+     "number": 1,
+     "pane_count": 2,
+     "tab_count": 2,
+     "workspace_id": "w6W",
+     "worktree": {
+      "repo_key": "/home/dev/src/app/.git",
+      "repo_name": "app",
+      "repo_root": "/home/dev/src/app",
+      "checkout_path": "/home/dev/src/app",
+      "is_linked_worktree": false
+     }
+    },
+    {
+     "active_tab_id": "w94:t3",
+     "agent_status": "unknown",
+     "focused": false,
+     "label": "fix-login",
+     "number": 2,
+     "pane_count": 1,
+     "tab_count": 1,
+     "workspace_id": "w94",
+     "worktree": {
+      "repo_key": "/home/dev/src/app/.git",
+      "repo_name": "app",
+      "repo_root": "/home/dev/src/app",
+      "checkout_path": "/home/dev/src/app.worktrees/fix-login",
+      "is_linked_worktree": true
+     }
+    },
+    {
+     "active_tab_id": "w9K:t1",
+     "agent_status": "unknown",
+     "focused": false,
+     "label": "boat",
+     "number": 3,
+     "pane_count": 2,
+     "tab_count": 2,
+     "workspace_id": "w9K"
+    }
+   ],
+   "tabs": [
+    {
+     "agent_status": "unknown",
+     "focused": false,
+     "label": "t3code",
+     "number": 5,
+     "pane_count": 1,
+     "tab_id": "w6W:t5",
+     "workspace_id": "w6W"
+    },
+    {
+     "agent_status": "unknown",
+     "focused": false,
+     "label": "ubiquity",
+     "number": 6,
+     "pane_count": 1,
+     "tab_id": "w6W:t6",
+     "workspace_id": "w6W"
+    },
+    {
+     "agent_status": "unknown",
+     "focused": false,
+     "label": "git",
+     "number": 3,
+     "pane_count": 1,
+     "tab_id": "w94:t3",
+     "workspace_id": "w94"
+    },
+    {
+     "agent_status": "unknown",
+     "focused": false,
+     "label": "lazygit",
+     "number": 1,
+     "pane_count": 1,
+     "tab_id": "w9K:t1",
+     "workspace_id": "w9K"
+    },
+    {
+     "agent_status": "unknown",
+     "focused": false,
+     "label": "lazygit",
+     "number": 2,
+     "pane_count": 1,
+     "tab_id": "w9K:t2",
+     "workspace_id": "w9K"
+    }
+   ],
+   "panes": [
+    {
+     "agent_status": "working",
+     "cwd": "/home/dev/src/t3code",
+     "focused": false,
+     "foreground_cwd": "/home/dev/src/t3code",
+     "pane_id": "w6W:p5",
+     "revision": 1,
+     "tab_id": "w6W:t5",
+     "terminal_id": "term_66175d7e2c31a1",
+     "terminal_title": "~/src/t3code",
+     "terminal_title_stripped": "~/src/t3code",
+     "workspace_id": "w6W"
+    },
+    {
+     "agent_status": "unknown",
+     "cwd": "/home/dev/src/ubiquity",
+     "focused": false,
+     "foreground_cwd": "/home/dev/src/ubiquity",
+     "pane_id": "w6W:p6",
+     "revision": 1,
+     "tab_id": "w6W:t6",
+     "terminal_id": "term_66175d7e2c8ff2",
+     "terminal_title": "~/src/ubiquity",
+     "terminal_title_stripped": "~/src/ubiquity",
+     "workspace_id": "w6W"
+    },
+    {
+     "agent_status": "unknown",
+     "cwd": "/opt/git/local-projects",
+     "focused": false,
+     "foreground_cwd": "/opt/git/local-projects",
+     "pane_id": "w94:p3",
+     "revision": 90,
+     "tab_id": "w94:t3",
+     "terminal_id": "term_66175d7e2cf093",
+     "terminal_title": "/o/g/local-projects",
+     "terminal_title_stripped": "/o/g/local-projects",
+     "workspace_id": "w94"
+    },
+    {
+     "agent_status": "unknown",
+     "cwd": "/home/dev/src/notes",
+     "focused": false,
+     "foreground_cwd": "/home/dev/src/boat/provisioning/dev-base",
+     "pane_id": "w9K:p1",
+     "revision": 23,
+     "tab_id": "w9K:t1",
+     "terminal_id": "term_66175d7e3259f4",
+     "terminal_title": "~/src/b/p/dev-base",
+     "terminal_title_stripped": "~/src/b/p/dev-base",
+     "workspace_id": "w9K"
+    },
+    {
+     "agent_status": "unknown",
+     "cwd": "/home/dev/src/notes",
+     "focused": false,
+     "foreground_cwd": "/home/dev/src/harness-detect",
+     "pane_id": "w9K:p2",
+     "revision": 1,
+     "tab_id": "w9K:t2",
+     "terminal_id": "term_66175d7e32c9f5",
+     "terminal_title": "~/src/harness-detect",
+     "terminal_title_stripped": "~/src/harness-detect",
+     "workspace_id": "w9K"
+    }
+   ],
+   "agents": [
+    {
+     "pane_id": "w6W:p5",
+     "name": "claude",
+     "display_agent": "Claude Code",
+     "title": "Fix login",
+     "agent_status": "working",
+     "workspace_id": "w6W",
+     "tab_id": "w6W:t5",
+     "terminal_id": "term_66175d7e2c31a1",
+     "focused": false
+    }
+   ]
+  },
+  "type": "session_snapshot"
+ }
+}

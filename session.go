@@ -1,0 +1,510 @@
+package main
+
+import (
+	"context"
+	"mygo-terminal/locales"
+	"slices"
+	"strings"
+)
+
+// What a session runs besides a local shell, whose kind is its localShell.key().
+const (
+	kindSSH   = "ssh"
+	kindHerdr = "herdr"
+)
+
+// tab is one tab of a session: a terminal, or two side by side.
+type tab struct {
+	id    int
+	panes []*pane
+	focus int
+	// split is the first pane's share of a split tab's width, in percent.
+	split float32
+	// alerts counts bells and notifications while the tab was out of view.
+	alerts int
+}
+
+func (t *tab) active() *pane { return t.panes[t.focus] }
+
+// session is a sidebar entry: a shell, or a herdr project, at a place, with
+// its tabs, which last for the run.
+type session struct {
+	id     int
+	place  place
+	kind   string
+	folder string
+	tabs   []*tab
+	active int
+	// started is whether the tabs' terminals were started: a restored session
+	// starts them when it is first shown.
+	started bool
+	// restored marks a session of the last run, which declining the prod
+	// confirmation leaves open.
+	restored bool
+	// confirmed is whether the user agreed to connect to a prod remote.
+	confirmed bool
+	// workspace is the herdr workspace a herdr session shows, "" for the
+	// project's own. workspaceAsked is set once herdr was asked to open one for
+	// the folder.
+	workspace      string
+	workspaceAsked bool
+	// pendingWorkspace is a created worktree's workspace, shown once herdr
+	// lists it.
+	pendingWorkspace string
+}
+
+// activeTab is the shown tab, or nil for a herdr session that has none yet.
+func (s *session) activeTab() *tab {
+	if len(s.tabs) == 0 {
+		return nil
+	}
+	return s.tabs[s.active]
+}
+
+// status is the state of the shown tab's terminal.
+func (s *session) status() paneStatus {
+	if t := s.activeTab(); t != nil {
+		return t.active().status
+	}
+	return statusConnecting
+}
+
+// title is the folder's name, or ~ for the home folder.
+func (s *session) title() string {
+	name := strings.TrimRight(s.folder, `/\`)
+	if name == "" {
+		if s.folder == "" {
+			return "~"
+		}
+		return s.folder
+	}
+	return name[strings.LastIndexAny(name, `/\`)+1:]
+}
+
+func (s *session) alerts() int {
+	n := 0
+	for _, t := range s.tabs {
+		n += t.alerts
+	}
+	return n
+}
+
+// kindName is what the session runs, as the sidebar names it.
+func (a *app) kindName(s *session) string {
+	switch s.kind {
+	case kindSSH:
+		return locales.KindSSH()
+	case kindHerdr:
+		return kindHerdr
+	}
+	if sh := a.shellFor(s.kind); sh != nil {
+		return sh.Name
+	}
+	return locales.KindShell()
+}
+
+// activePane is the pane the status bar, find and files act on.
+func (a *app) activePane() *pane {
+	if a.selected == nil {
+		return nil
+	}
+	if t := a.selected.activeTab(); t != nil {
+		return t.active()
+	}
+	return nil
+}
+
+// openSession shows the session of kind in folder at pl, opening it when
+// there is none.
+func (a *app) openSession(pl place, kind, folder string) *session {
+	key := pl.key()
+	if i := slices.IndexFunc(a.sessions, func(s *session) bool {
+		return s.place.key() == key && s.kind == kind && s.folder == folder
+	}); i >= 0 {
+		a.selectSession(a.sessions[i])
+		return a.sessions[i]
+	}
+	s := a.addSession(pl, kind, folder)
+	if kind != kindHerdr { // herdr's panes are its tabs
+		a.addTab(s, folder)
+	}
+	a.selectSession(s)
+	a.saveSessions()
+	return s
+}
+
+func (a *app) addSession(pl place, kind, folder string) *session {
+	a.nextID++
+	s := &session{id: a.nextID, place: pl, kind: kind, folder: folder}
+	a.sessions = append(a.sessions, s)
+	return s
+}
+
+// addTab opens a tab in s that starts in dir, and shows it. Its terminal
+// starts with the session's.
+func (a *app) addTab(s *session, dir string) {
+	a.nextID++
+	t := &tab{id: a.nextID, panes: []*pane{a.newPane(s, dir)}, split: 50}
+	s.tabs = append(s.tabs, t)
+	s.active = len(s.tabs) - 1
+	if s.started {
+		a.start(t.panes[0])
+	}
+}
+
+func (a *app) newPane(s *session, dir string) *pane {
+	a.nextID++
+	return &pane{id: a.nextID, session: s, dir: dir}
+}
+
+// selectSession shows s, or nothing for nil.
+func (a *app) selectSession(s *session) {
+	a.settingsOpen = false
+	if s != nil {
+		a.command.remember(sessionItemID(s))
+	}
+	if s == a.selected {
+		return
+	}
+	a.endFind()
+	a.selected = s
+	if s != nil {
+		a.ensureStarted(s)
+		a.filesFollow(a.activePane())
+	}
+}
+
+// ensureStarted starts the terminals of a session the first time it is shown,
+// after the user confirms a session on a prod remote.
+func (a *app) ensureStarted(s *session) {
+	if s.started {
+		return
+	}
+	if r := s.place.remote; r != nil && r.Label == labelProd && !s.confirmed && a.prefs.Get().ConfirmProd {
+		a.prodAsk, a.prodOpen = s, true
+		return
+	}
+	s.started = true
+	if s.kind == kindHerdr {
+		a.watchHerdr(s.place)
+	}
+	for _, t := range s.tabs {
+		for _, p := range t.panes {
+			a.start(p)
+		}
+	}
+}
+
+// closeSession closes the session's terminals and forgets it, showing a
+// neighbour in its place.
+func (a *app) closeSession(s *session) {
+	i := slices.Index(a.sessions, s)
+	if i < 0 {
+		return
+	}
+	for _, t := range s.tabs {
+		for _, p := range t.panes {
+			p.close()
+		}
+	}
+	if s.started && s.kind == kindHerdr {
+		a.unwatchHerdr(s.place)
+	}
+	a.sessions = slices.Delete(a.sessions, i, i+1)
+	if s == a.selected {
+		a.endFind()
+		a.selected = nil
+		if len(a.sessions) > 0 {
+			a.selectSession(a.sessions[min(i, len(a.sessions)-1)])
+		}
+	}
+	a.saveSessions()
+}
+
+// newTab opens a tab in s, in the folder the shown tab is in.
+func (a *app) newTab(s *session) {
+	if s.kind == kindHerdr {
+		a.newHerdrTab(s, a.defaultAgent())
+		return
+	}
+	dir := s.folder
+	if p := s.activeTab().active(); p.dirNow() != "" {
+		dir = p.dirNow()
+	}
+	a.ensureStarted(s)
+	a.endFind()
+	a.addTab(s, dir)
+	a.filesFollow(a.activePane())
+	a.saveSessions()
+}
+
+func (a *app) selectTab(s *session, i int) {
+	if i < 0 || i >= len(s.tabs) {
+		return
+	}
+	if s.active != i {
+		a.endFind()
+	}
+	s.active = i
+	a.command.remember(tabItemID(s.tabs[i]))
+	if s == a.selected {
+		a.filesFollow(a.activePane())
+	}
+}
+
+// closeTab closes a tab and its terminals, and the session with its last tab.
+func (a *app) closeTab(s *session, t *tab) {
+	i := slices.Index(s.tabs, t)
+	if i < 0 {
+		return
+	}
+	if a.prefs.Get().WarnBusy && a.tabBusy(t) {
+		a.closeAsk.s, a.closeAsk.t, a.closeOpen = s, t, true
+		return
+	}
+	a.removeTab(s, t)
+}
+
+// requestCloseSession closes a session the user asked to close, after asking
+// when tabs of it are busy.
+func (a *app) requestCloseSession(s *session) {
+	if a.prefs.Get().WarnBusy && a.busyTabs(s) > 0 {
+		a.closeAsk.s, a.closeAsk.t, a.closeOpen = s, nil, true
+		return
+	}
+	a.closeSession(s)
+}
+
+// paneBusy is whether a command runs in a pane: in an SSH shell as far as its
+// OSC 133 markers tell, or an agent works in a herdr pane. A local shell is
+// never busy: the terminal does not report its foreground process.
+func (a *app) paneBusy(p *pane) bool {
+	if p.herdrPane != "" {
+		return a.agentWorking(p)
+	}
+	return p.busy
+}
+
+func (a *app) tabBusy(t *tab) bool { return slices.ContainsFunc(t.panes, a.paneBusy) }
+
+// busyTabs counts the tabs of s with a busy pane.
+func (a *app) busyTabs(s *session) int {
+	n := 0
+	for _, t := range s.tabs {
+		if a.tabBusy(t) {
+			n++
+		}
+	}
+	return n
+}
+
+// removeTab closes a tab without asking.
+func (a *app) removeTab(s *session, t *tab) {
+	i := slices.Index(s.tabs, t)
+	if i < 0 {
+		return
+	}
+	if s.kind == kindHerdr {
+		a.closeHerdrTab(s, t)
+	} else if len(s.tabs) == 1 {
+		a.closeSession(s)
+		return
+	}
+	if i == s.active {
+		a.endFind()
+	}
+	for _, p := range t.panes {
+		p.close()
+	}
+	s.tabs = slices.Delete(s.tabs, i, i+1)
+	if s.active >= len(s.tabs) || i < s.active {
+		s.active = max(0, s.active-1)
+	}
+	if s == a.selected {
+		a.filesFollow(a.activePane())
+	}
+	a.saveSessions()
+}
+
+// toggleSplit opens a second terminal beside the shown tab's, in the same
+// folder, or closes the second pane of a split tab.
+func (a *app) toggleSplit() {
+	if a.selected == nil {
+		return
+	}
+	if !a.selected.started || a.selected.kind == kindHerdr {
+		return
+	}
+	t := a.selected.activeTab()
+	if len(t.panes) > 1 {
+		t.panes[1].close()
+		t.panes, t.focus = t.panes[:1], 0
+		return
+	}
+	p := a.newPane(a.selected, t.panes[0].dirNow())
+	t.panes, t.focus = append(t.panes, p), 1
+	a.start(p)
+}
+
+// reconnect starts a failed or ended pane again in place.
+func (a *app) reconnect(p *pane) {
+	if p.term != nil {
+		_ = p.term.Close()
+		p.term = nil
+	}
+	p.client, p.files, p.sftp = nil, nil, nil
+	a.start(p)
+}
+
+// paneOnScreen is whether p is in the shown tab of the shown session.
+func (a *app) paneOnScreen(p *pane) bool {
+	s := p.session
+	t := s.activeTab()
+	return s == a.selected && t != nil && slices.Contains(t.panes, p)
+}
+
+// alert counts a bell or notification of p for its session's badge when its
+// tab is not in view.
+func (a *app) alert(p *pane) {
+	if a.paneOnScreen(p) {
+		return
+	}
+	for _, t := range p.session.tabs {
+		if slices.Contains(t.panes, p) {
+			t.alerts++
+		}
+	}
+}
+
+// terminalNotify handles a desktop notification a program asked for (OSC 9 or
+// 777): it badges the tab, and posts it when the user is not looking at the
+// pane.
+func (a *app) terminalNotify(p *pane, title, body string) {
+	a.alert(p)
+	if a.notify == nil || p.closed || a.paneOnScreen(p) && a.windowFocused() {
+		return
+	}
+	if title == "" {
+		title = a.paneTitle(p)
+	}
+	a.notify(title, body, func() { a.showPane(p) })
+}
+
+// windowFocused is whether the window has the keyboard focus; without a
+// window, as in tests, it is taken to have it.
+func (a *app) windowFocused() bool { return a.win == nil || a.win.IsFocused() }
+
+// showPane shows the session and tab of p, with p focused.
+func (a *app) showPane(p *pane) {
+	if p.closed {
+		return
+	}
+	s := p.session
+	for i, t := range s.tabs {
+		if j := slices.Index(t.panes, p); j >= 0 {
+			a.selectSession(s)
+			a.selectTab(s, i)
+			t.focus = j
+		}
+	}
+}
+
+// placeStatus is a place's state in the sidebar and the New session dialog:
+// that of its started panes, else failed after a connection failure, else
+// offline.
+func (a *app) placeStatus(pl place) paneStatus {
+	status := paneStatus(-1)
+	for _, s := range a.sessions {
+		if !s.started || s.place.key() != pl.key() {
+			continue
+		}
+		for _, t := range s.tabs {
+			for _, p := range t.panes {
+				if p.status == statusConnected || p.status == statusConnecting && status != statusConnected {
+					status = p.status
+				}
+			}
+		}
+	}
+	switch {
+	case status == statusConnected || status == statusConnecting:
+		return status
+	case pl.kind == placeRemote && a.remoteErr[pl.remote.ID] != "":
+		return statusFailed
+	}
+	return statusClosed
+}
+
+// savedSessions is what the next run restores. A remote that was removed
+// takes its sessions with it.
+func (a *app) savedSessions() []savedSession {
+	var saved []savedSession
+	for _, s := range a.sessions {
+		ss := savedSession{Place: s.place.key(), Kind: s.kind, Folder: s.folder}
+		if r := s.place.remote; r != nil {
+			if !slices.ContainsFunc(a.remotes, func(o remote) bool { return o.ID == r.ID }) {
+				continue
+			}
+			ss.RemoteID = r.ID
+		}
+		if s.kind != kindHerdr {
+			for _, t := range s.tabs {
+				ss.Tabs = append(ss.Tabs, t.active().dirNow())
+			}
+		}
+		saved = append(saved, ss)
+	}
+	return saved
+}
+
+// saveSessions stores the sessions and their tabs in the background.
+func (a *app) saveSessions() {
+	saved := a.savedSessions()
+	seq := a.nextSave()
+	a.background(func(ctx context.Context) error { return a.writeSessions(ctx, seq, saved) }, a.report)
+}
+
+// saveSessionsNow stores the sessions and waits, for when the window closes.
+func (a *app) saveSessionsNow(ctx context.Context) error {
+	return a.writeSessions(ctx, a.nextSave(), a.savedSessions())
+}
+
+func (a *app) nextSave() int {
+	a.saveSeq++
+	return a.saveSeq
+}
+
+// writeSessions stores the saved sessions unless a later save already did:
+// saves run on their own goroutines and may finish out of order.
+func (a *app) writeSessions(ctx context.Context, seq int, saved []savedSession) error {
+	a.saveMu.Lock()
+	defer a.saveMu.Unlock()
+	if seq < a.saveWritten {
+		return nil
+	}
+	a.saveWritten = seq
+	return a.store.replaceSessions(ctx, saved)
+}
+
+// restoreSessions opens the saved sessions and shows the first. Their
+// terminals start as each is shown.
+func (a *app) restoreSessions(saved []savedSession) {
+	for _, ss := range saved {
+		pl, ok := placeFromKey(ss.Place, a.remotes)
+		if !ok {
+			continue
+		}
+		s := a.addSession(pl, ss.Kind, ss.Folder)
+		s.restored = true
+		for _, dir := range ss.Tabs {
+			a.addTab(s, dir)
+		}
+		if len(s.tabs) == 0 && ss.Kind != kindHerdr {
+			a.addTab(s, ss.Folder)
+		}
+		s.active = 0
+	}
+	if len(a.sessions) > 0 {
+		a.selectSession(a.sessions[0])
+	}
+}

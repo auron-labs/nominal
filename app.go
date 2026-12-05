@@ -1,0 +1,228 @@
+package main
+
+import (
+	"context"
+	"log"
+	"sync"
+	"time"
+
+	"github.com/auron-labs/mygo/framework/errorreport"
+	"github.com/auron-labs/mygo/framework/state"
+	"github.com/auron-labs/mygo/plugins/terminal"
+
+	"github.com/auron-labs/mygo"
+)
+
+// storeTimeout bounds a single database or credential-store operation.
+const storeTimeout = 10 * time.Second
+
+// app is the window's state. Everything here is read and written on the main
+// thread; goroutines report through update.
+type app struct {
+	win   *mygo.Window
+	store *store
+	prefs *state.Cell[preferences]
+	// update runs fn on the main thread and redraws. Tests replace it.
+	update func(fn func())
+
+	// sessions are the sidebar's entries in the order they were opened;
+	// selected is the one shown, or nil.
+	sessions []*session
+	selected *session
+	// filter is the sidebar's segment: filterAll, filterHerdr, filterSSH or
+	// filterLocal.
+	filter        int
+	sidebarHidden bool
+	// settingsOpen shows the settings in place of the terminal.
+	settingsOpen bool
+	settingsPage settingsPage
+	// fonts are the installed font families, loaded when settings first open.
+	fonts        fontNames
+	fontsLoading bool
+	// preview is the Appearance page's sample terminal, open while it shows.
+	preview *preview
+	// appliedFont and appliedCopy are what the running terminals were last given.
+	appliedFont terminal.Font
+	appliedCopy terminal.CopyOnSelect
+	// shownTitle is the window title last set.
+	shownTitle string
+	newSession newSessionDialog
+	// shift finds the double tap of Shift that opens the command palette.
+	shift       shiftTap
+	paletteOpen bool
+	command     commandState
+	// recording is the action whose key the Keyboard page waits for, and
+	// recordError why the last key pressed was refused.
+	recording      action
+	recordError    string
+	shortcutFilter string
+	// prodAsk is the session waiting for the user to confirm connecting to its
+	// prod remote while prodOpen shows the question.
+	prodAsk  *session
+	prodOpen bool
+
+	shells       []localShell
+	shellsLoaded bool
+	// scanning is set while the shells are searched for again.
+	scanning bool
+	// hiddenShells are the keys of shells left out of the new session menu.
+	hiddenShells map[string]bool
+	remotes      []remote
+	// remoteErr is the last connection failure of each remote, for the sidebar.
+	remoteErr map[int64]string
+	// failure is an error of the last action, shown as a toast.
+	failure string
+
+	addRemote  addRemoteForm
+	addOpen    bool
+	removing   remote
+	removeOpen bool
+
+	finding bool
+	query   string
+	match   int
+	// searched is the query the active terminal searches for.
+	searched string
+	matches  int
+
+	filesOpen bool
+	files     filesPanel
+
+	// notify shows a desktop notification whose click calls click on the main
+	// thread; nil shows none. The window sets it.
+	notify func(title, body string, click func())
+	// closeAsk is the tab, or session, waiting for the user to confirm closing
+	// it while something runs in it, and closeOpen shows the question.
+	closeAsk struct {
+		s *session
+		t *tab // nil asks about the whole session
+	}
+	closeOpen    bool
+	worktree     worktreeForm
+	worktreeOpen bool
+
+	// herdr is the state of each place (by place key) with open herdr sessions.
+	herdr map[string]*herdrPlace
+	// herdrSetup is Settings → herdr; herdrHosts, when set, makes the hosts it
+	// runs herdr on, which tests replace.
+	herdrSetup herdrSetup
+	herdrHosts func(place) herdrHost
+
+	// about is Settings → About; updater is where updates come from.
+	about   aboutState
+	updater updateChecker
+
+	nextID int
+	// saveSeq numbers the session saves; saveWritten is the latest stored,
+	// under saveMu.
+	saveSeq     int
+	saveMu      sync.Mutex
+	saveWritten int
+}
+
+func newApp(st *store, prefs *state.Cell[preferences]) *app {
+	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}}
+}
+
+// load reads the saved remotes, hidden shells and sessions and finds the local
+// shells, then starts the session the launch preference asks for.
+func (a *app) load() {
+	go func() {
+		found := make(chan []localShell, 1)
+		go func() { found <- detectShells() }()
+		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+		defer cancel()
+		remotes, remotesErr := a.store.remotes(ctx)
+		hidden, hiddenErr := a.store.hiddenShells(ctx)
+		saved, savedErr := a.store.sessions(ctx)
+		shells := <-found
+		a.update(func() {
+			a.remotes, a.hiddenShells, a.shells, a.shellsLoaded = remotes, hidden, shells, true
+			a.report(remotesErr)
+			a.report(hiddenErr)
+			a.report(savedErr)
+			switch a.prefs.Get().Launch {
+			case launchRestore:
+				a.restoreSessions(saved)
+			case launchNew:
+				a.openNewSession()
+			}
+		})
+	}()
+}
+
+// report logs an action's error and shows it to the user.
+func (a *app) report(err error) {
+	if err == nil {
+		return
+	}
+	log.Print(err)
+	errorreport.Capture(err, "app", "ui")
+	a.failure = err.Error()
+}
+
+// background runs work off the main thread and done with its error on it.
+func (a *app) background(work func(ctx context.Context) error, done func(err error)) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+		defer cancel()
+		err := work(ctx)
+		a.update(func() { done(err) })
+	}()
+}
+
+// Find goes through the active terminal's search.
+
+func (a *app) startFind() {
+	if p := a.activePane(); p != nil && p.term != nil {
+		a.finding = true
+	}
+}
+
+func (a *app) endFind() {
+	if p := a.activePane(); p != nil && p.term != nil && a.searched != "" {
+		p.term.EndSearch()
+	}
+	a.finding, a.searched, a.matches, a.match = false, "", 0, 0
+}
+
+// searchStatus follows the active terminal's search, from its main-thread
+// callback.
+func (a *app) searchStatus(p *pane, st terminal.SearchStatus) {
+	if p != a.activePane() || !a.finding {
+		return
+	}
+	a.matches = st.Total
+	if st.Selected > 0 {
+		a.match = st.Selected - 1
+	}
+	a.win.Invalidate()
+}
+
+// applyFind sends the find bar's query and moves to the terminal.
+func (a *app) applyFind(previous int) {
+	p := a.activePane()
+	if p == nil || p.term == nil {
+		return
+	}
+	if !a.finding {
+		if a.searched != "" {
+			a.endFind()
+		}
+		return
+	}
+	if a.query != a.searched {
+		a.searched = a.query
+		p.term.Search(a.query)
+		return
+	}
+	if a.matches == 0 || a.match == previous {
+		return
+	}
+	// The terminal numbers matches from the newest; the bar's next is older.
+	if a.match == (previous+1)%a.matches {
+		p.term.SearchNext()
+	} else {
+		p.term.SearchPrevious()
+	}
+}
