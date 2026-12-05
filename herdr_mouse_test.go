@@ -1,0 +1,120 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/auron-labs/mygo/ui"
+)
+
+// terminalStream is a herdr terminal that sends one frame, stays open and
+// records what is written to it.
+type terminalStream struct {
+	out *io.PipeReader
+	in  *io.PipeWriter
+
+	mu      sync.Mutex
+	written bytes.Buffer
+}
+
+func newTerminalStream() *terminalStream {
+	r, w := io.Pipe()
+	s := &terminalStream{out: r, in: w}
+	go func() { _, _ = io.WriteString(w, frame(80, 24, "ready")) }()
+	return s
+}
+
+func (s *terminalStream) Read(b []byte) (int, error) { return s.out.Read(b) } //nolint:wrapcheck // test double
+func (s *terminalStream) Close() error               { return s.in.Close() }  //nolint:wrapcheck // test double
+func (s *terminalStream) Write(b []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.written.Write(b) //nolint:wrapcheck // test double
+}
+
+// messages are the written messages of a type.
+func (s *terminalStream) messages(kind string) []map[string]any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []map[string]any
+	for _, line := range strings.Split(s.written.String(), "\n") {
+		var m map[string]any
+		if json.Unmarshal([]byte(line), &m) == nil && m["type"] == kind {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// shownHerdrPane is the shown pane of the fixture's project, connected to a
+// recording stream and laid out.
+func shownHerdrPane(t *testing.T) (*app, *ui.Tester, *pane, *terminalStream) {
+	t.Helper()
+	a, tt, f, s := herdrFixtureApp(t, "~/src/app")
+	var mu sync.Mutex
+	var streams []*terminalStream
+	f.open = func() io.ReadWriteCloser {
+		mu.Lock()
+		defer mu.Unlock()
+		streams = append(streams, newTerminalStream())
+		return streams[len(streams)-1]
+	}
+	a.syncHerdr("local")
+	pn := s.activeTab().active()
+	waitFor(t, tt, func() bool {
+		if pn.herdr == nil {
+			return false
+		}
+		w, _ := pn.herdr.cellSize()
+		return w > 0
+	})
+	return a, tt, pn, pn.herdr.stream.(*terminalStream) //nolint:forcetypeassert // the fake's
+}
+
+func TestHerdrPaneTakesClicksAndDrags(t *testing.T) {
+	_, tt, _, stream := shownHerdrPane(t)
+	actions := func() []string {
+		msgs := stream.messages("terminal.mouse")
+		out := make([]string, 0, len(msgs))
+		for _, m := range msgs {
+			out = append(out, m["action"].(string)) //nolint:forcetypeassert // the app's own message
+		}
+		return out
+	}
+
+	tt.ClickAt(600, 300)
+	waitFor(t, tt, func() bool { return len(actions()) == 2 })
+	if got := strings.Join(actions(), " "); got != "down up" {
+		t.Fatalf("a click sent %q", got)
+	}
+	first := stream.messages("terminal.mouse")[0]
+
+	tt.Press(700, 360)
+	tt.Frame()
+	tt.Move(760, 360)
+	tt.Frame()
+	tt.Release(760, 360)
+	waitFor(t, tt, func() bool { return len(actions()) >= 5 })
+	if got := strings.Join(actions()[2:], " "); got != "down drag up" {
+		t.Fatalf("a drag sent %q", got)
+	}
+	msgs := stream.messages("terminal.mouse")
+	down, up := msgs[2], msgs[4]
+	column := func(m map[string]any, key string) float64 { return m[key].(float64) } //nolint:forcetypeassert // the app's own message
+	if column(down, "column") <= column(first, "column") || column(down, "row") <= column(first, "row") || column(up, "column") <= column(down, "column") {
+		t.Fatalf("cells do not follow the pointer: %v %v %v", first, down, up)
+	}
+
+	before := len(actions())
+	tt.ClickAtWith(ui.Shift, 600, 300)
+	tt.PressButton(1, 600, 300)
+	tt.ReleaseButton(1, 600, 300)
+	tt.Frame()
+	if len(actions()) != before {
+		t.Fatalf("Shift and the right button reached herdr: %v", actions()[before:])
+	}
+}

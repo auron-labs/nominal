@@ -349,6 +349,9 @@ func (a *app) pane(c *ui.Context, p *palette, t *tab, i int) {
 	pn := t.panes[i]
 	if pn.term != nil {
 		view := terminal.View(c, pn.term).Fill()
+		if pn.herdr != nil {
+			forwardHerdrMouse(c, view, pn)
+		}
 		if i == t.focus {
 			view.AutoFocus()
 			if a.focusTerminal {

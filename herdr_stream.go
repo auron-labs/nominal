@@ -9,6 +9,8 @@ import (
 	"io"
 	"strconv"
 	"sync"
+
+	"github.com/auron-labs/mygo/framework/errorreport"
 )
 
 // herdrScreen is the terminal a herdrConn resizes to the size herdr's frames
@@ -32,6 +34,15 @@ type herdrConn struct {
 	rows   int
 	reason string
 	once   sync.Once
+	// cellW and cellH are the view's cell size in device pixels, and point the
+	// cell under the pointer, once it was over the view.
+	cellW, cellH int
+	point        *[2]int
+
+	// mouseQueue keeps the pointer's messages in order without writing to the
+	// stream on the main thread; done ends its sender.
+	mouseQueue chan map[string]any
+	done       chan struct{}
 }
 
 // openHerdrConn takes control of a herdr terminal at the given size.
@@ -45,7 +56,43 @@ func openHerdrConn(ctx context.Context, h herdrHost, terminalID string, cols, ro
 }
 
 func newHerdrConn(s io.ReadWriteCloser) *herdrConn {
-	return &herdrConn{stream: s, in: bufio.NewReader(s)}
+	c := &herdrConn{stream: s, in: bufio.NewReader(s), mouseQueue: make(chan map[string]any, 64), done: make(chan struct{})}
+	go c.sendMouse()
+	return c
+}
+
+func (c *herdrConn) sendMouse() {
+	defer errorreport.RecoverAndRepanicWithTags("herdr.mouse", "herdr")
+	for {
+		select {
+		case m := <-c.mouseQueue:
+			_ = c.send(m) // a broken stream shows through the terminal ending
+		case <-c.done:
+			return
+		}
+	}
+}
+
+// mouse reports the pointer at a cell: action is "down", "drag" or "up". A
+// stream too stalled to take it drops it rather than block the caller.
+func (c *herdrConn) mouse(action, button string, col, row, modifiers int) {
+	select {
+	case c.mouseQueue <- map[string]any{"type": "terminal.mouse", "action": action, "button": button, "column": col, "row": row, "modifiers": modifiers}:
+	default:
+	}
+}
+
+// pointAt records the cell under the pointer, which the wheel scrolls at.
+func (c *herdrConn) pointAt(col, row int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.point = &[2]int{col, row}
+}
+
+func (c *herdrConn) cellSize() (width, height int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cellW, c.cellH
 }
 
 // setScreen sets the terminal to resize, right after it is created.
@@ -144,6 +191,9 @@ func (c *herdrConn) Write(b []byte) (int, error) {
 // ResizePixels tells herdr the size the view fits and of its cells, for the
 // programs that ask for the size in pixels.
 func (c *herdrConn) ResizePixels(cols, rows, cellWidth, cellHeight int) error {
+	c.mu.Lock()
+	c.cellW, c.cellH = cellWidth, cellHeight
+	c.mu.Unlock()
 	return c.send(map[string]any{
 		"type": "terminal.resize", "cols": cols, "rows": rows,
 		"cell_width_px": cellWidth, "cell_height_px": cellHeight,
@@ -160,13 +210,20 @@ func (c *herdrConn) scroll(rows int) bool {
 	if rows < 0 {
 		direction, rows = "up", -rows
 	}
-	return c.send(map[string]any{"type": "terminal.scroll", "direction": direction, "lines": rows}) == nil
+	m := map[string]any{"type": "terminal.scroll", "direction": direction, "lines": rows}
+	c.mu.Lock()
+	if c.point != nil {
+		m["column"], m["row"] = c.point[0], c.point[1]
+	}
+	c.mu.Unlock()
+	return c.send(m) == nil
 }
 
 // Close gives the pane back to herdr and ends the stream.
 func (c *herdrConn) Close() error {
 	var err error
 	c.once.Do(func() {
+		close(c.done)
 		_ = c.send(map[string]string{"type": "terminal.release"})
 		err = c.stream.Close()
 	})

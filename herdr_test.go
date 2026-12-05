@@ -123,6 +123,8 @@ type fakeHerdr struct {
 	snapshot string
 	calls    [][]string
 	started  int
+	// open, when set, is the stream of every terminal.
+	open func() io.ReadWriteCloser
 }
 
 func (f *fakeHerdr) run(_ context.Context, args ...string) ([]byte, error) {
@@ -158,6 +160,9 @@ func (f *fakeHerdr) called(verb, noun string) [][]string {
 }
 
 func (f *fakeHerdr) stream(context.Context, ...string) (io.ReadWriteCloser, error) {
+	if f.open != nil {
+		return f.open(), nil
+	}
 	return nil, errors.New("no stream")
 }
 

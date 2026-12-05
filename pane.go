@@ -16,6 +16,12 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
+// The room around a terminal's grid, in DIPs.
+const (
+	terminalPadX = 20
+	terminalPadY = 16
+)
+
 type paneStatus int
 
 const (
@@ -52,6 +58,10 @@ type pane struct {
 	// herdrPane the herdr pane it belongs to.
 	herdrTerminal string
 	herdrPane     string
+	// herdr is the stream of a connected herdr pane, and mouse the pointer's
+	// state over it.
+	herdr *herdrConn
+	mouse herdrMouse
 	// busy is whether a command runs in an SSH pane's shell, as its OSC 133
 	// markers say.
 	busy bool
@@ -182,7 +192,7 @@ func (a *app) startHerdrPane(p *pane) {
 				log.Printf("herdr pane on %s: %v", pl.label(), err)
 				return
 			}
-			p.term, p.status = term, statusConnected
+			p.term, p.herdr, p.status = term, conn, statusConnected
 		})
 	}()
 }
@@ -237,7 +247,7 @@ func (a *app) connectRemote(ctx context.Context, p *pane) (*terminal.Terminal, *
 func (a *app) termOptions(p *pane, o terminal.Options) terminal.Options {
 	o.Theme, o.DarkTheme = lightPalette.termTheme(), darkPalette.termTheme()
 	o = a.preferenceOptions(o)
-	o.Padding = terminal.Padding{X: 20, Y: 16}
+	o.Padding = terminal.Padding{X: terminalPadX, Y: terminalPadY}
 	o.OnExit = func(int) {
 		a.update(func() {
 			if p.status == statusConnected {
