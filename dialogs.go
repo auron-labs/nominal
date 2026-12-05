@@ -191,6 +191,7 @@ func (a *app) dialogs(c *ui.Context, p *palette) {
 	ui.Column(c.Key("new-session-sheet")).Children(func() { a.newSessionSheet(c, p) })
 	ui.Column(c.Key("command-palette")).Children(func() { a.paletteSheet(c, p) })
 	ui.Column(c.Key("worktree-sheet")).Children(func() { a.worktreeSheet(c, p) })
+	ui.Column(c.Key("herdr-question")).Children(func() { a.herdrQuestionSheet(c, p) })
 	ui.Column(c.Key("license-sheet")).Children(func() { a.licenseSheet(c, p) })
 	ui.Column(c.Key("close-busy")).Children(func() { a.confirmCloseBusy(c) })
 	ui.Column(c.Key("prod-confirm")).Children(func() { a.confirmProd(c) })

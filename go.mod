@@ -3,6 +3,7 @@ module mygo-terminal
 go 1.27.3
 
 require (
+	github.com/BurntSushi/toml v1.5.0
 	github.com/auron-labs/mygo v0.11.2-0.20261204042345-80d6eeec1fb1
 	github.com/pkg/sftp v1.13.13
 	github.com/sahilm/fuzzy v0.1.3

@@ -51,6 +51,8 @@ type session struct {
 	// pendingWorkspace is a created worktree's workspace, shown once herdr
 	// lists it.
 	pendingWorkspace string
+	// lastPane is the herdr pane shown before the current one.
+	lastPane string
 }
 
 // activeTab is the shown tab, or nil for a herdr session that has none yet.
@@ -250,6 +252,9 @@ func (a *app) selectTab(s *session, i int) {
 	}
 	if s.active != i {
 		a.endFind()
+		if s.kind == kindHerdr && s.active < len(s.tabs) {
+			s.lastPane = s.tabs[s.active].panes[0].herdrPane
+		}
 	}
 	s.active = i
 	a.focusTerminal = true

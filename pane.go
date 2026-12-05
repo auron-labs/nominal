@@ -62,6 +62,8 @@ type pane struct {
 	// state over it.
 	herdr *herdrConn
 	mouse herdrMouse
+	// prefixed is set while herdr's prefix waits for its key.
+	prefixed bool
 	// busy is whether a command runs in an SSH pane's shell, as its OSC 133
 	// markers say.
 	busy bool
@@ -153,6 +155,7 @@ func (a *app) startHerdrPane(p *pane) {
 		conn, err := openHerdrConn(ctx, hp.host, p.herdrTerminal, 80, 24)
 		var term *terminal.Terminal
 		if err == nil {
+			conn.keys = a.herdrKeyInput(p)                                                               //nolint:contextcheck // actions run on the main thread, apart from this dial
 			o := a.termOptions(p, terminal.Options{Conn: conn, ResizeByConn: true, NoExitMessage: true}) //nolint:contextcheck // the notification click runs on the main thread, not under this context
 			o.OnScroll = conn.scroll
 			// herdr has no clear message: the pane's shell clears itself on Ctrl+L,

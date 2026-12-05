@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/auron-labs/mygo/framework/errorreport"
@@ -107,6 +108,14 @@ type app struct {
 
 	// herdr is the state of each place (by place key) with open herdr sessions.
 	herdr map[string]*herdrPlace
+	// herdrConfig is the file herdr's keybindings are read from, and
+	// herdrKeymap what was read.
+	herdrConfig string
+	herdrKeymap atomic.Pointer[herdrKeymap]
+	// question is a herdr command waiting for the user while questionOpen
+	// shows it.
+	question     herdrQuestion
+	questionOpen bool
 	// herdrSetup is Settings → herdr; herdrHosts, when set, makes the hosts it
 	// runs herdr on, which tests replace.
 	herdrSetup herdrSetup
@@ -125,7 +134,7 @@ type app struct {
 }
 
 func newApp(st *store, prefs *state.Cell[preferences]) *app {
-	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}}
+	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, herdrConfig: herdrConfigFile()}
 }
 
 // load reads the saved remotes, hidden shells and sessions and finds the local

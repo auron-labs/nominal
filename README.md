@@ -28,6 +28,12 @@ Onevra from [auron-labs/mygo](https://github.com/auron-labs/mygo).
   - Clicks, drags and the wheel reach programs in herdr panes that ask for the
     mouse. The right button keeps the terminal's menu, and Shift+drag selects
     without sending anything.
+  - herdr's keybindings work in herdr panes, read from this computer's herdr
+    `config.toml` (`HERDR_CONFIG_PATH` if set): workspaces, tabs, panes,
+    splits, agents and detach. `reload_config` reads the file again. Help,
+    zoom, resize and copy modes, moving tabs, worktree open and remove, and
+    custom commands are not supported. App shortcuts come first when a direct
+    binding uses the same keys.
 - Press **Shift twice** to open the command palette and jump to any session,
   tab or herdr pane, or open a shell or SSH tab at any place. App shortcuts use Ctrl+Shift (Cmd on macOS) so plain Ctrl
   keys reach the shell; change them in Settings → Keyboard.

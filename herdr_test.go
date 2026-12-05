@@ -140,7 +140,9 @@ func (f *fakeHerdr) run(_ context.Context, args ...string) ([]byte, error) {
 		return []byte(`{"id":"x","result":{"tab":{"tab_id":"w6W:t9","workspace_id":"w6W"},"root_pane":{"pane_id":"w6W:p9","tab_id":"w6W:t9","workspace_id":"w6W","terminal_id":"term_9"}}}`), nil
 	case "worktree create":
 		return []byte(`{"id":"x","result":{"workspace":{"workspace_id":"w77","label":"feat/export"}}}`), nil
-	case "agent start", "pane close":
+	case "pane split":
+		return []byte(`{"id":"x","result":{"pane":{"pane_id":"w6W:p8","tab_id":"w6W:t6","workspace_id":"w6W","terminal_id":"term_8"}}}`), nil
+	case "agent start", "pane close", "tab rename":
 		return []byte(`{"id":"x","result":{}}`), nil
 	}
 	return nil, errors.New("unexpected " + strings.Join(args, " "))

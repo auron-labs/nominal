@@ -432,6 +432,9 @@ func (a *app) statusBar(c *ui.Context, p *palette, pn *pane) {
 				ui.Text(c, statusLabel(pn)).FontSize(textSize(c, 11)).FontWeight(500).TextColor(p.text).SingleLine().Shrink(0)
 			})
 			caption(where).Ellipsis("…").MinWidth(0)
+			if pn.prefixed {
+				caption(locales.HerdrPrefixMode()).Shrink(0)
+			}
 			if running, queued := a.queuedAgentOf(pn); queued {
 				caption(locales.AgentQueued(running))
 			}

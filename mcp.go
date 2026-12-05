@@ -54,7 +54,7 @@ func headlessApp() (a *app, view func(*ui.Context), cleanup func(), err error) {
 	cleanup = func() { _ = db.Close(); _ = os.RemoveAll(dir) }
 	q := &updateQueue{}
 	a = newApp(&store{db: db.SQL, secrets: memory.New()}, state.NewCell(defaultPreferences()))
-	a.update = q.add
+	a.update, a.herdrConfig = q.add, ""
 	view = func(c *ui.Context) {
 		q.run()
 		a.view(c)

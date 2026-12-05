@@ -27,6 +27,8 @@ type herdrConn struct {
 	pending []byte
 
 	writeMu sync.Mutex
+	// keys takes herdr's keybindings out of the input; nil sends all of it.
+	keys *herdrInput
 
 	mu     sync.Mutex
 	screen herdrScreen
@@ -179,13 +181,23 @@ func (c *herdrConn) send(v any) error {
 	return nil
 }
 
-// Write sends typed input to the pane.
+// Write takes the terminal's input.
 func (c *herdrConn) Write(b []byte) (int, error) {
-	err := c.send(map[string]any{"type": "terminal.input", "bytes": base64.StdEncoding.EncodeToString(b)})
-	if err != nil {
-		return 0, err
+	out := b
+	if c.keys != nil {
+		out = c.keys.filter(b)
+	}
+	if len(out) > 0 {
+		if err := c.input(out); err != nil {
+			return 0, err
+		}
 	}
 	return len(b), nil
+}
+
+// input sends typed input to the pane.
+func (c *herdrConn) input(b []byte) error {
+	return c.send(map[string]any{"type": "terminal.input", "bytes": base64.StdEncoding.EncodeToString(b)})
 }
 
 // ResizePixels tells herdr the size the view fits and of its cells, for the
@@ -201,7 +213,7 @@ func (c *herdrConn) ResizePixels(cols, rows, cellWidth, cellHeight int) error {
 }
 
 // clear asks the pane's shell to clear the screen, as Ctrl+L does.
-func (c *herdrConn) clear() { _, _ = c.Write([]byte{0x0c}) }
+func (c *herdrConn) clear() { _ = c.input([]byte{0x0c}) }
 
 // scroll scrolls the pane's view by rows, negative up, as the terminal's
 // OnScroll gives it. It reports whether it did.

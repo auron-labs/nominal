@@ -76,6 +76,7 @@ func (a *app) watchHerdr(pl place) {
 		a.herdr = map[string]*herdrPlace{}
 	}
 	a.herdr[key] = hp
+	a.loadHerdrKeys()
 	go a.pollHerdr(ctx, key, hp)
 }
 

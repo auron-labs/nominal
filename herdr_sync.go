@@ -144,17 +144,25 @@ func (a *app) newHerdrTab(s *session, kind string) {
 		if created.RootPane == nil || !slices.Contains(a.sessions, s) {
 			return
 		}
-		// A poll may have listed the pane before this reply arrived.
-		i := slices.IndexFunc(s.tabs, func(t *tab) bool { return t.panes[0].herdrPane == created.RootPane.ID })
-		if i < 0 {
-			s.tabs = append(s.tabs, a.newHerdrTabFor(s, *created.RootPane))
-			i = len(s.tabs) - 1
-		}
-		a.selectTab(s, i)
+		a.showCreatedPane(s, *created.RootPane)
 		if kind != "" {
 			a.startAgent(s.place, created.RootPane.ID, kind)
 		}
 	})
+}
+
+// showCreatedPane shows the tab of a pane herdr just made, adding it unless a
+// poll already listed it.
+func (a *app) showCreatedPane(s *session, hpane herdrPane) {
+	if !slices.Contains(a.sessions, s) {
+		return
+	}
+	i := slices.IndexFunc(s.tabs, func(t *tab) bool { return t.panes[0].herdrPane == hpane.ID })
+	if i < 0 {
+		s.tabs = append(s.tabs, a.newHerdrTabFor(s, hpane))
+		i = len(s.tabs) - 1
+	}
+	a.selectTab(s, i)
 }
 
 // closeHerdrTab closes the herdr pane of a tab.

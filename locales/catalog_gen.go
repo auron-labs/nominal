@@ -2622,6 +2622,86 @@ func (msgs Messages) HerdrChecking() string {
 	return Catalog.Format(msgs.locale, "herdrChecking", nil)
 }
 
+// HerdrPrefixMode says "Prefix…"
+// in the language the app shows.
+func HerdrPrefixMode() string { return In(i18n.Locale()).HerdrPrefixMode() }
+
+// HerdrPrefixMode says "Prefix…"
+// in the language of msgs.
+func (msgs Messages) HerdrPrefixMode() string {
+	return Catalog.Format(msgs.locale, "herdrPrefixMode", nil)
+}
+
+// RenameWorkspace says "Rename workspace"
+// in the language the app shows.
+func RenameWorkspace() string { return In(i18n.Locale()).RenameWorkspace() }
+
+// RenameWorkspace says "Rename workspace"
+// in the language of msgs.
+func (msgs Messages) RenameWorkspace() string {
+	return Catalog.Format(msgs.locale, "renameWorkspace", nil)
+}
+
+// RenameTab says "Rename tab"
+// in the language the app shows.
+func RenameTab() string { return In(i18n.Locale()).RenameTab() }
+
+// RenameTab says "Rename tab"
+// in the language of msgs.
+func (msgs Messages) RenameTab() string {
+	return Catalog.Format(msgs.locale, "renameTab", nil)
+}
+
+// RenamePane says "Rename pane"
+// in the language the app shows.
+func RenamePane() string { return In(i18n.Locale()).RenamePane() }
+
+// RenamePane says "Rename pane"
+// in the language of msgs.
+func (msgs Messages) RenamePane() string {
+	return Catalog.Format(msgs.locale, "renamePane", nil)
+}
+
+// CloseWorkspaceTitle says "Close {name}?"
+// in the language the app shows.
+func CloseWorkspaceTitle(name string) string { return In(i18n.Locale()).CloseWorkspaceTitle(name) }
+
+// CloseWorkspaceTitle says "Close {name}?"
+// in the language of msgs.
+func (msgs Messages) CloseWorkspaceTitle(name string) string {
+	return Catalog.Format(msgs.locale, "closeWorkspaceTitle", map[string]any{"name": name})
+}
+
+// CloseWorkspaceMessage says "Closing a workspace stops everything running in it."
+// in the language the app shows.
+func CloseWorkspaceMessage() string { return In(i18n.Locale()).CloseWorkspaceMessage() }
+
+// CloseWorkspaceMessage says "Closing a workspace stops everything running in it."
+// in the language of msgs.
+func (msgs Messages) CloseWorkspaceMessage() string {
+	return Catalog.Format(msgs.locale, "closeWorkspaceMessage", nil)
+}
+
+// CloseHerdrTabTitle says "Close this tab?"
+// in the language the app shows.
+func CloseHerdrTabTitle() string { return In(i18n.Locale()).CloseHerdrTabTitle() }
+
+// CloseHerdrTabTitle says "Close this tab?"
+// in the language of msgs.
+func (msgs Messages) CloseHerdrTabTitle() string {
+	return Catalog.Format(msgs.locale, "closeHerdrTabTitle", nil)
+}
+
+// CloseHerdrTabMessage says "Closing the tab stops everything running in its panes."
+// in the language the app shows.
+func CloseHerdrTabMessage() string { return In(i18n.Locale()).CloseHerdrTabMessage() }
+
+// CloseHerdrTabMessage says "Closing the tab stops everything running in its panes."
+// in the language of msgs.
+func (msgs Messages) CloseHerdrTabMessage() string {
+	return Catalog.Format(msgs.locale, "closeHerdrTabMessage", nil)
+}
+
 // WorktreeFolder says "Worktree folder"
 // in the language the app shows.
 func WorktreeFolder() string { return In(i18n.Locale()).WorktreeFolder() }

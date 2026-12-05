@@ -197,6 +197,7 @@ type herdrCreated struct {
 	Workspace *herdrWorkspace `json:"workspace"`
 	Tab       *herdrTab       `json:"tab"`
 	RootPane  *herdrPane      `json:"root_pane"`
+	Pane      *herdrPane      `json:"pane"`
 	Worktree  *struct {
 		Branch string `json:"branch"`
 		Path   string `json:"path"`
@@ -221,7 +222,7 @@ func createHerdrWorkspace(ctx context.Context, h herdrHost, folder string) (stri
 		return "", err
 	}
 	abs := resolveHerdrFolder(folder, home)
-	label := path.Base(abs)
+	label := path.Base(strings.ReplaceAll(abs, `\`, "/"))
 	c, err := herdrCreate(ctx, h, "workspace", "create", "--cwd", abs, "--label", label, "--no-focus")
 	if err != nil {
 		return "", err

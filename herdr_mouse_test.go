@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -116,5 +117,38 @@ func TestHerdrPaneTakesClicksAndDrags(t *testing.T) {
 	tt.Frame()
 	if len(actions()) != before {
 		t.Fatalf("Shift and the right button reached herdr: %v", actions()[before:])
+	}
+}
+
+func TestHerdrKeybindingsActOnTheShownPane(t *testing.T) {
+	a, tt, pn, stream := shownHerdrPane(t)
+	f := a.herdr["local"].host.(*fakeHerdr) //nolint:forcetypeassert // the fake's
+	press := func(keys ...string) {
+		for _, k := range keys {
+			pn.term.Send([]byte(k))
+		}
+	}
+
+	press("\x02", "T")
+	waitFor(t, tt, func() bool { return a.questionOpen })
+	tt.Frame()
+	tt.Type("-logs")
+	tt.Key(0, ui.KeyEnter)
+	waitFor(t, tt, func() bool { return len(f.called("tab", "rename")) == 1 })
+	if got := f.called("tab", "rename")[0]; !strings.HasSuffix(got[len(got)-1], "-logs") {
+		t.Fatalf("renamed with %v", got)
+	}
+
+	// The keys themselves, as the focused terminal encodes them.
+	tt.Frame()
+	tt.Key(ui.Ctrl, ui.KeyB)
+	waitFor(t, tt, func() bool { return pn.prefixed })
+	tt.Type("v")
+	waitFor(t, tt, func() bool { return a.selected.activeTab().panes[0].herdrPane == "w6W:p8" })
+	if got := f.called("pane", "split"); len(got) != 1 || !slices.Contains(got[0], "right") {
+		t.Fatalf("split with %v", got)
+	}
+	if msgs := stream.messages("terminal.input"); len(msgs) != 0 {
+		t.Fatalf("keybindings reached the pane: %v", msgs)
 	}
 }

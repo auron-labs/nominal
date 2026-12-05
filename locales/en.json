@@ -549,6 +549,14 @@
     }
   },
   "agentQueued": "Agent queued · {running} running",
+  "@closeWorkspaceTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "checkout-api"
+      }
+    }
+  },
   "@agentQueued": {
     "placeholders": {
       "running": {
@@ -633,6 +641,14 @@
   "herdrUpdate": "Update",
   "herdrUpdating": "Updating…",
   "herdrChecking": "Checking…",
+  "herdrPrefixMode": "Prefix…",
+  "renameWorkspace": "Rename workspace",
+  "renameTab": "Rename tab",
+  "renamePane": "Rename pane",
+  "closeWorkspaceTitle": "Close {name}?",
+  "closeWorkspaceMessage": "Closing a workspace stops everything running in it.",
+  "closeHerdrTabTitle": "Close this tab?",
+  "closeHerdrTabMessage": "Closing the tab stops everything running in its panes.",
   "worktreeFolder": "Worktree folder",
   "worktreeFolderCaption": "Where new worktrees are created, relative to the repository.",
   "agentsSection": "Agents",
