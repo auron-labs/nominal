@@ -24,10 +24,11 @@ const (
 // The parts of `herdr api snapshot` the app uses.
 
 type herdrSnapshot struct {
-	Workspaces []herdrWorkspace `json:"workspaces"`
-	Tabs       []herdrTab       `json:"tabs"`
-	Panes      []herdrPane      `json:"panes"`
-	Agents     []herdrAgent     `json:"agents"`
+	FocusedWorkspaceID string           `json:"focused_workspace_id"`
+	Workspaces         []herdrWorkspace `json:"workspaces"`
+	Tabs               []herdrTab       `json:"tabs"`
+	Panes              []herdrPane      `json:"panes"`
+	Agents             []herdrAgent     `json:"agents"`
 
 	// branches maps a worktree's checkout path to its branch, which herdr
 	// gives only through `worktree list`. The watcher fills it.
@@ -109,6 +110,16 @@ func fetchHerdrSnapshot(ctx context.Context, h herdrHost) (*herdrSnapshot, error
 	return parseHerdrSnapshot(out)
 }
 
+// workspace is the workspace with id, or nil.
+func (s *herdrSnapshot) workspace(id string) *herdrWorkspace {
+	for i := range s.Workspaces {
+		if s.Workspaces[i].ID == id {
+			return &s.Workspaces[i]
+		}
+	}
+	return nil
+}
+
 // tabsOf are a workspace's tabs in herdr's order.
 func (s *herdrSnapshot) tabsOf(workspaceID string) []herdrTab {
 	var tabs []herdrTab
@@ -152,40 +163,6 @@ func (s *herdrSnapshot) branch(w *herdrWorkspace) string {
 		return ""
 	}
 	return s.branches[w.Worktree.CheckoutPath]
-}
-
-// herdrProject is the workspaces herdr has open for one folder: the folder's
-// own, and those of the git worktrees linked to it.
-type herdrProject struct {
-	Main   *herdrWorkspace
-	Linked []*herdrWorkspace
-}
-
-// project finds the workspaces of the repository at folder, an absolute path.
-// A workspace belongs to it when herdr says its repository root is folder, or
-// without that information when its first pane is in folder.
-func (s *herdrSnapshot) project(folder string) herdrProject {
-	var pr herdrProject
-	for i := range s.Workspaces {
-		w := &s.Workspaces[i]
-		switch {
-		case w.Worktree != nil && w.Worktree.RepoRoot == folder:
-		case w.Worktree == nil && s.firstPaneIn(w.ID, folder):
-		default:
-			continue
-		}
-		if w.Worktree != nil && w.Worktree.IsLinkedWorktree {
-			pr.Linked = append(pr.Linked, w)
-		} else if pr.Main == nil {
-			pr.Main = w
-		}
-	}
-	return pr
-}
-
-func (s *herdrSnapshot) firstPaneIn(workspaceID, folder string) bool {
-	panes := s.panesOf(workspaceID)
-	return len(panes) > 0 && panes[0].Cwd == folder
 }
 
 // resolveHerdrFolder makes a session's folder an absolute path on a host whose
@@ -234,21 +211,14 @@ func herdrCreate(ctx context.Context, h herdrHost, args ...string) (herdrCreated
 	return c, err
 }
 
-// ensureHerdrWorkspace returns the id of the workspace for folder (as the
-// session names it), creating it when herdr has none.
-func ensureHerdrWorkspace(ctx context.Context, h herdrHost, folder string) (string, error) {
+// createHerdrWorkspace opens a workspace in folder (as the session names it)
+// and returns its id.
+func createHerdrWorkspace(ctx context.Context, h herdrHost, folder string) (string, error) {
 	home, err := h.home(ctx)
 	if err != nil {
 		return "", err
 	}
 	abs := resolveHerdrFolder(folder, home)
-	snap, err := fetchHerdrSnapshot(ctx, h)
-	if err != nil {
-		return "", err
-	}
-	if w := snap.project(abs).Main; w != nil {
-		return w.ID, nil
-	}
 	label := path.Base(abs)
 	c, err := herdrCreate(ctx, h, "workspace", "create", "--cwd", abs, "--label", label, "--no-focus")
 	if err != nil {

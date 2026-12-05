@@ -105,8 +105,8 @@ func (a *app) worktreeSheet(c *ui.Context, p *palette) {
 	f := &a.worktree
 	repo := ""
 	if f.session != nil {
-		if _, pr := a.herdrView(f.session); pr.Main != nil && pr.Main.Worktree != nil {
-			root := pr.Main.Worktree.RepoRoot
+		if _, w := a.herdrView(f.session); w != nil && w.Worktree != nil {
+			root := w.Worktree.RepoRoot
 			repo = root[strings.LastIndexAny(root, `/\`)+1:]
 		}
 	}

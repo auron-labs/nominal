@@ -201,13 +201,3 @@ func (a *app) herdrAsync(pl place, work func(ctx context.Context, h herdrHost) e
 		a.update(func() { done(err) })
 	}()
 }
-
-// ensureHerdrWorkspace finds or creates the workspace of a herdr session's
-// folder and passes its id to done on the main thread.
-func (a *app) ensureHerdrWorkspace(s *session, done func(workspaceID string, err error)) {
-	var id string
-	a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) (err error) {
-		id, err = ensureHerdrWorkspace(ctx, h, s.folder)
-		return err
-	}, func(err error) { done(id, err) })
-}

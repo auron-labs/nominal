@@ -262,11 +262,11 @@ func (msgs Messages) RemoveRemote(name string) string {
 	return Catalog.Format(msgs.locale, "removeRemote", map[string]any{"name": name})
 }
 
-// RemoveTitle says "Remove "{name}"?"
+// RemoveTitle says "Remove \"{name}\"?"
 // in the language the app shows.
 func RemoveTitle(name string) string { return In(i18n.Locale()).RemoveTitle(name) }
 
-// RemoveTitle says "Remove "{name}"?"
+// RemoveTitle says "Remove \"{name}\"?"
 // in the language of msgs.
 func (msgs Messages) RemoveTitle(name string) string {
 	return Catalog.Format(msgs.locale, "removeTitle", map[string]any{"name": name})
@@ -2022,11 +2022,11 @@ func (msgs Messages) ShortcutTaken(action string) string {
 	return Catalog.Format(msgs.locale, "shortcutTaken", map[string]any{"action": action})
 }
 
-// PaletteSearch says "Switch to a session, tab or herdr pane"
+// PaletteSearch says "Switch to a session, tab or herdr pane, or open one"
 // in the language the app shows.
 func PaletteSearch() string { return In(i18n.Locale()).PaletteSearch() }
 
-// PaletteSearch says "Switch to a session, tab or herdr pane"
+// PaletteSearch says "Switch to a session, tab or herdr pane, or open one"
 // in the language of msgs.
 func (msgs Messages) PaletteSearch() string {
 	return Catalog.Format(msgs.locale, "paletteSearch", nil)
@@ -2070,6 +2070,16 @@ func PaletteRecent() string { return In(i18n.Locale()).PaletteRecent() }
 // in the language of msgs.
 func (msgs Messages) PaletteRecent() string {
 	return Catalog.Format(msgs.locale, "paletteRecent", nil)
+}
+
+// PaletteOpen says "Open"
+// in the language the app shows.
+func PaletteOpen() string { return In(i18n.Locale()).PaletteOpen() }
+
+// PaletteOpen says "Open"
+// in the language of msgs.
+func (msgs Messages) PaletteOpen() string {
+	return Catalog.Format(msgs.locale, "paletteOpen", nil)
 }
 
 // PaletteNoResults says "No results"
@@ -2204,6 +2214,16 @@ func Retry() string { return In(i18n.Locale()).Retry() }
 // in the language of msgs.
 func (msgs Messages) Retry() string {
 	return Catalog.Format(msgs.locale, "retry", nil)
+}
+
+// WorkspaceCount says "{count, plural, one {# workspace} other {# workspaces}}"
+// in the language the app shows.
+func WorkspaceCount(count int) string { return In(i18n.Locale()).WorkspaceCount(count) }
+
+// WorkspaceCount says "{count, plural, one {# workspace} other {# workspaces}}"
+// in the language of msgs.
+func (msgs Messages) WorkspaceCount(count int) string {
+	return Catalog.Format(msgs.locale, "workspaceCount", map[string]any{"count": count})
 }
 
 // AgentCount says "{count, plural, one {# agent} other {# agents}}"

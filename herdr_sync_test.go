@@ -70,27 +70,34 @@ func TestHerdrTabsFollowSnapshot(t *testing.T) {
 	}
 }
 
-func TestHerdrChildRowShowsWorktree(t *testing.T) {
-	a, tt, _, s := herdrFixtureApp(t, "~/src/app")
+func TestHerdrListsEveryWorkspace(t *testing.T) {
+	a, tt, _, s := herdrFixtureApp(t, "~")
 	a.syncHerdr("local")
 	tt.Frame()
+	for _, label := range []string{"app", "fix-login", "boat"} {
+		if !hasButton(tt, label) {
+			t.Fatalf("no sidebar row for workspace %q", label)
+		}
+	}
 
-	click(t, tt, "fix-login")
-	if s.workspace != "w94" || len(s.tabs) != 1 || a.paneTitle(s.tabs[0].panes[0]) != "git" {
+	click(t, tt, "boat")
+	if s.workspace != "w9K" || len(s.tabs) != 2 {
 		t.Fatalf("workspace %q, tabs %v", s.workspace, tabLabels(a, s))
 	}
 
-	// When the worktree goes away the session falls back to the project's own.
+	// When the shown workspace goes away the session shows herdr's focused one.
 	hp := a.herdr["local"]
-	hp.snap.Workspaces = slices.DeleteFunc(hp.snap.Workspaces, func(w herdrWorkspace) bool { return w.ID == "w94" })
+	hp.snap.FocusedWorkspaceID = "w94"
+	hp.snap.Workspaces = slices.DeleteFunc(hp.snap.Workspaces, func(w herdrWorkspace) bool { return w.ID == "w9K" })
 	a.syncHerdr("local")
-	if s.workspace != "" || len(s.tabs) != 2 {
+	if s.workspace != "w94" || len(s.tabs) != 1 || a.paneTitle(s.tabs[0].panes[0]) != "git" {
 		t.Fatalf("workspace %q, tabs %v", s.workspace, tabLabels(a, s))
 	}
 }
 
-func TestHerdrCreatesMissingWorkspaceOnce(t *testing.T) {
+func TestHerdrCreatesWorkspaceWhenThereIsNone(t *testing.T) {
 	a, tt, f, s := herdrFixtureApp(t, "~/src/new")
+	a.herdr["local"].snap.Workspaces = nil
 	creates := func() int {
 		f.mu.Lock()
 		defer f.mu.Unlock()

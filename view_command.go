@@ -24,13 +24,14 @@ const (
 )
 
 // paletteKind is what a palette item is. Sections list them in the order
-// the search shows: herdr panes, tabs, then sessions.
+// the search shows: herdr panes, tabs, sessions, then places to open one at.
 type paletteKind int
 
 const (
 	paletteHerdrPane paletteKind = iota
 	paletteTab
 	paletteSession
+	paletteOpen
 )
 
 // The palette's scope chips.
@@ -45,7 +46,7 @@ const (
 func (k paletteKind) inScope(scope int) bool {
 	switch scope {
 	case scopeSessions:
-		return k == paletteSession
+		return k == paletteSession || k == paletteOpen
 	case scopeTabs:
 		return k == paletteTab
 	case scopeHerdr:
@@ -106,7 +107,7 @@ func sessionItemID(s *session) string { return "session:" + strconv.Itoa(s.id) }
 func tabItemID(t *tab) string         { return "tab:" + strconv.Itoa(t.id) }
 
 // paletteItems are the things the palette can switch to: every session and
-// every tab. Other kinds of item are added here.
+// every tab, and the shells and SSH of each place to open.
 func (a *app) paletteItems() []paletteItem {
 	var items []paletteItem
 	for _, s := range a.sessions {
@@ -142,7 +143,53 @@ func (a *app) paletteItems() []paletteItem {
 			})
 		}
 	}
+	places := []place{{kind: placeLocal}}
+	for _, sh := range a.shells {
+		if distro := sh.distro(); distro != "" && !a.hiddenShells[sh.key()] {
+			places = append(places, place{kind: placeWSL, distro: distro})
+		}
+	}
+	for _, r := range a.remotes {
+		places = append(places, place{kind: placeRemote, remote: &r})
+	}
+	for _, pl := range places {
+		for _, o := range a.kindOptions(pl) {
+			if o.kind == kindHerdr {
+				continue
+			}
+			items = append(items, paletteItem{
+				id: "open:" + pl.key() + ":" + o.kind, kind: paletteOpen, title: o.action, detail: o.caption,
+				place: pl, status: a.placeStatus(pl), icon: o.icon,
+				switchTo: func() { a.openTabAt(pl, o.kind) },
+			})
+		}
+	}
 	return items
+}
+
+// openTabAt opens a tab in a session of kind at pl, the shown one first, or a
+// new session in the place's default folder when none is open.
+func (a *app) openTabAt(pl place, kind string) {
+	runs := func(s *session) bool {
+		if s.place.key() != pl.key() {
+			return false
+		}
+		if s.kind == kindSSH || s.kind == kindHerdr || kind == kindSSH {
+			return s.kind == kind
+		}
+		return a.shellFor(s.kind).key() == kind // "" is the default shell
+	}
+	s := a.selected
+	if s == nil || !runs(s) {
+		i := slices.IndexFunc(a.sessions, runs)
+		if i < 0 {
+			a.openSession(pl, kind, a.defaultFolder(pl))
+			return
+		}
+		s = a.sessions[i]
+	}
+	a.selectSession(s)
+	a.newTab(s)
 }
 
 // herdrPaneItem is the palette item of a pane in a herdr project.
@@ -201,7 +248,7 @@ func (a *app) paletteSections() []paletteSection {
 	for _, g := range []struct {
 		kind  paletteKind
 		title string
-	}{{paletteHerdrPane, locales.PaletteHerdrPanes()}, {paletteTab, locales.PaletteTabs()}, {paletteSession, locales.PaletteSessions()}} {
+	}{{paletteHerdrPane, locales.PaletteHerdrPanes()}, {paletteTab, locales.PaletteTabs()}, {paletteSession, locales.PaletteSessions()}, {paletteOpen, locales.PaletteOpen()}} {
 		sec := paletteSection{title: g.title, counted: true}
 		for _, r := range rows {
 			if r.item.kind == g.kind {

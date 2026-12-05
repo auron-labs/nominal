@@ -4,24 +4,32 @@ import (
 	"context"
 	"errors"
 	"mygo-terminal/locales"
-	"path"
-	"strings"
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/ui"
 )
 
-// herdrState is how herdr's state of a session or worktree shows in the
-// sidebar: the main workspace's agent status, and whether herdr can be
-// reached.
+// herdrState is how herdr at a session's place shows on its sidebar row: an
+// agent waiting for the user in any workspace, else one working, and whether
+// herdr can be reached.
 func (a *app) herdrState(s *session) (status agentStatus, failed bool) {
-	hp, pr := a.herdrView(s)
-	failed = hp != nil && hp.err != nil
-	if pr.Main != nil {
-		status = pr.Main.AgentStatus
+	hp := a.herdr[s.place.key()]
+	if hp == nil {
+		return status, false
 	}
-	return status, failed
+	if hp.snap != nil {
+		for _, w := range hp.snap.Workspaces {
+			switch w.AgentStatus {
+			case agentBlocked:
+				return agentBlocked, hp.err != nil
+			case agentWorking:
+				status = agentWorking
+			case agentIdle, agentDone, agentUnknown:
+			}
+		}
+	}
+	return status, hp.err != nil
 }
 
 // herdrStateMark draws a state in the slot the rows share: a question mark
@@ -42,78 +50,44 @@ func herdrStateMark(c *ui.Context, p *palette, status agentStatus, failed bool) 
 	}
 }
 
-// herdrSubtitle is what a herdr session's row says under its name: where its
-// folder is and its branch, else how many agents it has.
+// herdrSubtitle is what a herdr session's row says under its name: how many
+// workspaces and agents herdr has at its place.
 func (a *app) herdrSubtitle(s *session) string {
-	hp, pr := a.herdrView(s)
-	folder, home := s.folder, ""
-	if folder == "" {
-		folder = homeFolder
+	hp := a.herdr[s.place.key()]
+	if hp == nil || hp.snap == nil {
+		return kindHerdr
 	}
-	if hp != nil && hp.home != "" {
-		home = hp.home
-		folder = resolveHerdrFolder(folder, home)
-	}
-	parent := path.Dir(folder)
-	if parent == "." {
-		parent = folder
-	}
-	if rest, ok := strings.CutPrefix(parent, home+"/"); home != "" && ok {
-		parent = "~/" + rest
-	} else if home != "" && parent == home {
-		parent = homeFolder
-	}
-	caption := locales.SessionCaption(kindHerdr, parent)
-	if pr.Main == nil {
-		return caption
-	}
-	if branch := hp.snap.branch(pr.Main); branch != "" {
-		return locales.SessionCaption(caption, branch)
-	}
-	if n := hp.snap.agentCount(pr); n > 0 {
+	caption := locales.WorkspaceCount(len(hp.snap.Workspaces))
+	if n := len(hp.snap.Agents); n > 0 {
 		return locales.SessionCaption(caption, locales.AgentCount(n))
 	}
 	return caption
 }
 
-// agentCount is how many agents run in the workspaces of a project.
-func (s *herdrSnapshot) agentCount(pr herdrProject) int {
-	ids := map[string]bool{}
-	if pr.Main != nil {
-		ids[pr.Main.ID] = true
-	}
-	for _, w := range pr.Linked {
-		ids[w.ID] = true
-	}
-	n := 0
-	for _, ag := range s.Agents {
-		for _, p := range s.Panes {
-			if p.ID == ag.PaneID && ids[p.WorkspaceID] {
-				n++
-			}
-		}
-	}
-	return n
-}
-
-// herdrCaption is the title bar's line of a herdr session: place, kind and
-// the branch of the shown workspace.
+// herdrCaption is the title bar's line of a herdr session: place, and the
+// shown workspace with its branch.
 func (a *app) herdrCaption(s *session) string {
-	caption := locales.SessionCaption(s.place.label(), kindHerdr)
-	hp, pr := a.herdrView(s)
-	if w := s.shown(pr); w != nil {
-		if branch := hp.snap.branch(w); branch != "" {
-			return locales.SessionCaption(caption, branch)
-		}
+	caption := s.place.label()
+	hp, w := a.herdrView(s)
+	if w == nil {
+		return locales.SessionCaption(caption, kindHerdr)
+	}
+	caption = locales.SessionCaption(caption, w.Label)
+	if branch := hp.snap.branch(w); branch != "" {
+		return locales.SessionCaption(caption, branch)
 	}
 	return caption
 }
 
-// herdrChildren lists the git worktrees of a herdr session's project under
-// its row.
+// herdrChildren lists herdr's workspaces at the session's place under its
+// row.
 func (a *app) herdrChildren(c *ui.Context, p *palette, s *session) {
-	hp, pr := a.herdrView(s)
-	for _, w := range pr.Linked {
+	hp := a.herdr[s.place.key()]
+	if hp == nil || hp.snap == nil {
+		return
+	}
+	for i := range hp.snap.Workspaces {
+		w := &hp.snap.Workspaces[i]
 		selected := s == a.selected && !a.settingsOpen && s.workspace == w.ID
 		row := ui.ButtonBase(c.Key("ws:"+s.place.key()+":"+w.ID)).Height(30).Shrink(0).Padding(0, 8, 0, 16).Gap(8).
 			AlignItems(ui.Center).Radius(radiusSm).Label(w.Label).AccessSelected(selected)
@@ -130,7 +104,7 @@ func (a *app) herdrChildren(c *ui.Context, p *palette, s *session) {
 			ui.Box(c).Size(1, 30).Shrink(0).Background(p.border)
 			ui.Box(c).Size(6, 1).Shrink(0)
 			ui.Row(c).Size(18, 18).Shrink(0).Radius(radiusXs).Background(p.raised).Center().Children(func() {
-				ui.Icon(c, lucide.Bot()).Size(12, 12).TextColor(p.textMuted)
+				ui.Icon(c, lucide.Folder()).Size(12, 12).TextColor(p.textMuted)
 			})
 			ui.Row(c).Grow(1).MinWidth(0).Gap(6).AlignItems(ui.Center).Clip().Children(func() {
 				ui.Text(c, w.Label).FontSize(textSize(c, 13)).TextColor(p.text).SingleLine().Shrink(0)
@@ -143,7 +117,7 @@ func (a *app) herdrChildren(c *ui.Context, p *palette, s *session) {
 	}
 }
 
-// showHerdrWorkspace shows the session with the workspace id of its project.
+// showHerdrWorkspace shows the session with the workspace id.
 func (a *app) showHerdrWorkspace(s *session, id string) {
 	a.selectSession(s)
 	s.workspace = id

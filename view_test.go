@@ -132,7 +132,7 @@ func addSavedRemote(t *testing.T, a *app, server sshServer, pinned string) remot
 	t.Helper()
 	r := remote{Name: "api-01", Host: "127.0.0.1", Port: server.addr.Port, User: "deploy", Auth: authPassword}
 	if pinned == "" {
-		d, err := dialRemote(context.Background(), r, sshCredentials{password: "hunter2"})
+		d, err := dialRemote(context.Background(), r, sshCredentials{password: "hunter2"}) // betterleaks:allow the in-process test server's password
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -476,5 +476,31 @@ func TestAbbreviateHome(t *testing.T) {
 		if got := abbreviateHome(tc.path, tc.home); got != tc.want {
 			t.Errorf("abbreviateHome(%q, %q) = %q, want %q", tc.path, tc.home, got, tc.want)
 		}
+	}
+}
+
+// waitForTerminalFocus draws frames until the shown terminal has the keyboard
+// focus.
+func waitForTerminalFocus(t *testing.T, tt *ui.Tester) {
+	t.Helper()
+	waitFor(t, tt, func() bool { return tt.Focused("Terminal") })
+}
+
+func TestNewSessionFocusesTerminal(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.openNewSession()
+	tt.Frame()
+	click(t, tt, a.kindOptions(a.newSession.place)[0].action)
+	waitForTerminalFocus(t, tt)
+}
+
+func TestNewTabFocusesTerminal(t *testing.T) {
+	a, tt := newTestApp(t)
+	s := a.openSession(place{kind: placeLocal}, "", "~")
+	waitFor(t, tt, func() bool { return s.tabs[0].active().term != nil })
+	click(t, tt, "New tab")
+	waitForTerminalFocus(t, tt)
+	if len(s.tabs) != 2 {
+		t.Fatalf("%d tabs", len(s.tabs))
 	}
 }

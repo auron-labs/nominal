@@ -69,8 +69,12 @@ func (s *session) status() paneStatus {
 	return statusConnecting
 }
 
-// title is the folder's name, or ~ for the home folder.
+// title is the folder's name, or ~ for the home folder. A herdr session
+// stands for all of herdr at its place, so it is named herdr.
 func (s *session) title() string {
+	if s.kind == kindHerdr {
+		return kindHerdr
+	}
 	name := strings.TrimRight(s.folder, `/\`)
 	if name == "" {
 		if s.folder == "" {
@@ -115,11 +119,11 @@ func (a *app) activePane() *pane {
 }
 
 // openSession shows the session of kind in folder at pl, opening it when
-// there is none.
+// there is none. A place has one herdr session, whatever its folder.
 func (a *app) openSession(pl place, kind, folder string) *session {
 	key := pl.key()
 	if i := slices.IndexFunc(a.sessions, func(s *session) bool {
-		return s.place.key() == key && s.kind == kind && s.folder == folder
+		return s.place.key() == key && s.kind == kind && (s.folder == folder || kind == kindHerdr)
 	}); i >= 0 {
 		a.selectSession(a.sessions[i])
 		return a.sessions[i]
@@ -147,6 +151,7 @@ func (a *app) addTab(s *session, dir string) {
 	t := &tab{id: a.nextID, panes: []*pane{a.newPane(s, dir)}, split: 50}
 	s.tabs = append(s.tabs, t)
 	s.active = len(s.tabs) - 1
+	a.focusTerminal = true
 	if s.started {
 		a.start(t.panes[0])
 	}
@@ -162,6 +167,7 @@ func (a *app) selectSession(s *session) {
 	a.settingsOpen = false
 	if s != nil {
 		a.command.remember(sessionItemID(s))
+		a.focusTerminal = true
 	}
 	if s == a.selected {
 		return
@@ -246,6 +252,7 @@ func (a *app) selectTab(s *session, i int) {
 		a.endFind()
 	}
 	s.active = i
+	a.focusTerminal = true
 	a.command.remember(tabItemID(s.tabs[i]))
 	if s == a.selected {
 		a.filesFollow(a.activePane())

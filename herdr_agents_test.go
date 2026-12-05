@@ -224,7 +224,7 @@ func TestPaletteListsHerdrPanes(t *testing.T) {
 	a.command.query = "git"
 	var worktreePane paletteItem
 	for _, r := range flatRows(a.paletteSections()) {
-		if r.item.kind == paletteHerdrPane {
+		if r.item.id == "pane:local:w94:p3" {
 			worktreePane = r.item
 		}
 	}

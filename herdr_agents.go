@@ -34,7 +34,7 @@ func agentTitle(ag *herdrAgent) string {
 	return ag.Name
 }
 
-// projectPane is a pane of a workspace in the project of an open herdr
+// projectPane is a pane of a workspace at the place of an open herdr
 // session, with its agent when it has one.
 type projectPane struct {
 	session   *session
@@ -45,23 +45,20 @@ type projectPane struct {
 
 func (pp projectPane) blocked() bool { return pp.agent != nil && pp.agent.AgentStatus == agentBlocked }
 
-// projectPanes lists the panes of every workspace, the main one and the linked
-// worktrees', of the projects of the started herdr sessions.
+// projectPanes lists the panes of every workspace at the places of the
+// started herdr sessions.
 func (a *app) projectPanes() []projectPane {
 	var out []projectPane
 	for _, s := range a.sessions {
 		if s.kind != kindHerdr || !s.started {
 			continue
 		}
-		hp, pr := a.herdrView(s)
+		hp := a.herdr[s.place.key()]
 		if hp == nil || hp.snap == nil {
 			continue
 		}
-		workspaces := pr.Linked
-		if pr.Main != nil {
-			workspaces = append([]*herdrWorkspace{pr.Main}, workspaces...)
-		}
-		for _, w := range workspaces {
+		for i := range hp.snap.Workspaces {
+			w := &hp.snap.Workspaces[i]
 			for _, p := range hp.snap.panesOf(w.ID) {
 				out = append(out, projectPane{session: s, workspace: w, pane: p, agent: hp.snap.agentOf(p.ID)})
 			}
@@ -70,9 +67,9 @@ func (a *app) projectPanes() []projectPane {
 	return out
 }
 
-// showHerdrPane shows the tab of a herdr pane of the session's project.
+// showHerdrPane shows the tab of a herdr pane at the session's place.
 func (a *app) showHerdrPane(s *session, paneID string) {
-	hp, pr := a.herdrView(s)
+	hp := a.herdr[s.place.key()]
 	if hp == nil || hp.snap == nil {
 		return
 	}
@@ -80,11 +77,7 @@ func (a *app) showHerdrPane(s *session, paneID string) {
 	if i < 0 {
 		return
 	}
-	id := hp.snap.Panes[i].WorkspaceID
-	if pr.Main != nil && pr.Main.ID == id {
-		id = ""
-	}
-	a.showHerdrWorkspace(s, id)
+	a.showHerdrWorkspace(s, hp.snap.Panes[i].WorkspaceID)
 	a.selectTab(s, slices.IndexFunc(s.tabs, func(t *tab) bool { return t.panes[0].herdrPane == paneID }))
 }
 
@@ -217,10 +210,10 @@ func (a *app) agentWorking(p *pane) bool {
 	return ag != nil && ag.AgentStatus == agentWorking
 }
 
-// canCreateWorktree is whether the session's project is a git repository.
+// canCreateWorktree is whether the shown workspace is in a git repository.
 func (a *app) canCreateWorktree(s *session) bool {
-	_, pr := a.herdrView(s)
-	return pr.Main != nil && pr.Main.Worktree != nil
+	_, w := a.herdrView(s)
+	return w != nil && w.Worktree != nil
 }
 
 // worktreePath is where a worktree of a repository for branch goes: the
@@ -243,14 +236,14 @@ func worktreePath(pattern, repoRoot, home, branch string, native bool) string {
 	return join(dir, strings.ReplaceAll(branch, "/", "-"))
 }
 
-// createWorktree adds a worktree on a new branch to the session's project and
-// shows it once herdr lists it.
+// createWorktree adds a worktree on a new branch to the repository of the
+// shown workspace and shows it once herdr lists it.
 func (a *app) createWorktree(s *session, branch string) {
-	hp, pr := a.herdrView(s)
-	if pr.Main == nil || pr.Main.Worktree == nil {
+	hp, w := a.herdrView(s)
+	if w == nil || w.Worktree == nil {
 		return
 	}
-	root := pr.Main.Worktree.RepoRoot
+	root := w.Worktree.RepoRoot
 	target := worktreePath(a.prefs.Get().HerdrWorktreePattern, root, hp.home, branch, s.place.kind == placeLocal)
 	var created herdrCreated
 	a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) (err error) {

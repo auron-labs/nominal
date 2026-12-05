@@ -104,3 +104,36 @@ func TestPaletteArrowsMoveHighlight(t *testing.T) {
 		t.Fatalf("Down then Enter switched to %q, not %q", a.command.recent[0], first)
 	}
 }
+
+// openItem is the palette's item that opens kind at the place with key.
+func openItem(t *testing.T, a *app, key, kind string) paletteItem {
+	t.Helper()
+	for _, it := range a.paletteItems() {
+		if it.kind == paletteOpen && it.id == "open:"+key+":"+kind {
+			return it
+		}
+	}
+	t.Fatalf("no item opens %s at %s", kind, key)
+	return paletteItem{}
+}
+
+func TestPaletteOpenAddsTabToOpenSession(t *testing.T) {
+	a, tt, back, front := paletteApp(t)
+	sh := a.shellFor("")
+	a.switchToItem(openItem(t, a, "local", sh.key()))
+	tt.Frame()
+	if len(a.sessions) != 2 || a.selected != front || len(front.tabs) != 2 || front.active != 1 || len(back.tabs) != 2 {
+		t.Fatalf("%d sessions, shown front %v, front tabs %d active %d", len(a.sessions), a.selected == front, len(front.tabs), front.active)
+	}
+}
+
+func TestPaletteOpenStartsSessionAtPlace(t *testing.T) {
+	a, tt := newTestApp(t)
+	r := remote{ID: 7, Name: "api-01", Host: "127.0.0.1", Port: 1, User: "deploy"}
+	a.remotes = append(a.remotes, r)
+	a.switchToItem(openItem(t, a, "remote:7", kindSSH))
+	tt.Frame()
+	if len(a.sessions) != 1 || a.selected.kind != kindSSH || a.selected.place.remote.ID != 7 || len(a.selected.tabs) != 1 {
+		t.Fatalf("%d sessions, shown %+v", len(a.sessions), a.selected)
+	}
+}

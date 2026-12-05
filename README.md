@@ -15,13 +15,13 @@ Onevra from [auron-labs/mygo](https://github.com/auron-labs/mygo).
   - Open the files panel to browse the local disk or the remote over SFTP.
     Click a file to paste its quoted path.
 - Sessions and their tabs come back the next time you start the app.
-- **herdr** sessions show a [herdr](https://herdr.dev) project's panes as tabs,
-  on this computer, in WSL, or on a remote with herdr turned on. Linked
-  worktrees appear under the session, agents waiting for you are listed under
-  Needs attention and can notify you, and new tabs can start an agent. Settings
-  → herdr finds, installs and updates herdr.
+- **herdr** sessions list every [herdr](https://herdr.dev) workspace under
+  the session and show the chosen workspace's panes as tabs, on this computer,
+  in WSL, or on a remote with herdr turned on. Agents waiting for you are
+  listed under Needs attention and can notify you, and new tabs can start an
+  agent. Settings → herdr finds, installs and updates herdr.
 - Press **Shift twice** to open the command palette and jump to any session,
-  tab or herdr pane. App shortcuts use Ctrl+Shift (Cmd on macOS) so plain Ctrl
+  tab or herdr pane, or open a shell or SSH tab at any place. App shortcuts use Ctrl+Shift (Cmd on macOS) so plain Ctrl
   keys reach the shell; change them in Settings → Keyboard.
 - Terminals follow the shell's title (OSC 0/2) and folder (OSC 7), show program
   notifications (OSC 9/777), ask before a program reads the clipboard (OSC 52),

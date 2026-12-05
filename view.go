@@ -351,6 +351,13 @@ func (a *app) pane(c *ui.Context, p *palette, t *tab, i int) {
 		view := terminal.View(c, pn.term).Fill()
 		if i == t.focus {
 			view.AutoFocus()
+			if a.focusTerminal {
+				if view.Focused() {
+					a.focusTerminal = false
+				} else {
+					view.Focus()
+				}
+			}
 		}
 		if view.Focused() || view.Clicked() {
 			if t.focus != i {

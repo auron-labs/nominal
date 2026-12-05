@@ -29,6 +29,10 @@ type app struct {
 	// selected is the one shown, or nil.
 	sessions []*session
 	selected *session
+	// focusTerminal asks the shown terminal to take the keyboard focus, which
+	// it keeps asking for until it has it: a dialog closing over it takes the
+	// focus first.
+	focusTerminal bool
 	// filter is the sidebar's segment: filterAll, filterHerdr, filterSSH or
 	// filterLocal.
 	filter        int

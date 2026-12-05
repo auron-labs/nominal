@@ -32,30 +32,21 @@ func loadSnapshot(t *testing.T) *herdrSnapshot {
 	return snap
 }
 
-func TestSnapshotProjects(t *testing.T) {
+func TestSnapshot(t *testing.T) {
 	snap := loadSnapshot(t)
 	snap.branches = map[string]string{"/home/dev/src/app.worktrees/fix-login": "fix/login"}
 
-	pr := snap.project("/home/dev/src/app")
-	if pr.Main == nil || pr.Main.Label != "app" || len(pr.Linked) != 1 || pr.Linked[0].Label != "fix-login" {
-		t.Fatalf("project = %+v", pr)
+	w := snap.workspace("w94")
+	if w == nil || w.Label != "fix-login" || snap.workspace("nope") != nil {
+		t.Fatalf("workspace = %+v", w)
 	}
-	if got := snap.branch(pr.Linked[0]); got != "fix/login" {
+	if got := snap.branch(w); got != "fix/login" {
 		t.Errorf("branch = %q", got)
 	}
-
-	// A workspace without worktree info belongs to the folder its first pane is in.
-	if pr := snap.project("/home/dev/src/notes"); pr.Main == nil || pr.Main.Label != "boat" {
-		t.Errorf("cwd match = %+v", pr)
-	}
-	if pr := snap.project("/home/dev/src/other"); pr.Main != nil || len(pr.Linked) != 0 {
-		t.Errorf("unmatched folder = %+v", pr)
+	if got := snap.branch(snap.workspace("w9K")); got != "" {
+		t.Errorf("branch outside git = %q", got)
 	}
 
-	panes := snap.panesOf(pr.Main.ID)
-	if len(panes) == 0 {
-		t.Fatal("no panes")
-	}
 	tabs := snap.tabsOf("w6W")
 	if len(tabs) != 2 || tabs[0].Number > tabs[1].Number {
 		t.Errorf("tabs not in order: %+v", tabs)
@@ -179,17 +170,9 @@ func (f *fakeHerdr) startServer(context.Context) error {
 func (f *fakeHerdr) home(context.Context) (string, error) { return "/home/dev", nil }
 func (f *fakeHerdr) release()                             {}
 
-func TestEnsureHerdrWorkspace(t *testing.T) {
-	raw, err := os.ReadFile("testdata/herdr_snapshot.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f := &fakeHerdr{snapshot: string(raw)}
-	id, err := ensureHerdrWorkspace(context.Background(), f, "~/src/app")
-	if err != nil || id != "w6W" || len(f.calls) != 1 {
-		t.Fatalf("existing: %q, %v, calls %v", id, err, f.calls)
-	}
-	id, err = ensureHerdrWorkspace(context.Background(), f, "~/src/new")
+func TestCreateHerdrWorkspace(t *testing.T) {
+	f := &fakeHerdr{}
+	id, err := createHerdrWorkspace(context.Background(), f, "~/src/new")
 	if err != nil || id != "w9" {
 		t.Fatalf("created: %q, %v", id, err)
 	}

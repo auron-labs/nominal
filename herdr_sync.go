@@ -7,32 +7,19 @@ import (
 )
 
 // herdrView is what a herdr session shows of its place: the last snapshot and
-// the project it finds in it for the session's folder.
-func (a *app) herdrView(s *session) (hp *herdrPlace, pr herdrProject) {
+// the workspace the session shows, or nil.
+func (a *app) herdrView(s *session) (hp *herdrPlace, w *herdrWorkspace) {
 	hp = a.herdr[s.place.key()]
 	if hp == nil || hp.snap == nil {
-		return hp, herdrProject{}
+		return hp, nil
 	}
-	return hp, hp.snap.project(resolveHerdrFolder(s.folder, hp.home))
-}
-
-// shown is the workspace a herdr session shows: the linked worktree it was
-// pointed at, else the project's own.
-func (s *session) shown(pr herdrProject) *herdrWorkspace {
-	if s.workspace != "" {
-		for _, w := range pr.Linked {
-			if w.ID == s.workspace {
-				return w
-			}
-		}
-	}
-	return pr.Main
+	return hp, hp.snap.workspace(s.workspace)
 }
 
 // shownWorkspace is the workspace the session shows now, or nil.
 func (a *app) shownWorkspace(s *session) *herdrWorkspace {
-	_, pr := a.herdrView(s)
-	return s.shown(pr)
+	_, w := a.herdrView(s)
+	return w
 }
 
 // syncHerdr brings the herdr sessions at a place in line with its latest
@@ -49,25 +36,37 @@ func (a *app) syncHerdr(key string) {
 
 // syncHerdrSession makes the session's tabs the panes of the workspace it
 // shows, keeping the tabs (and their streams) of panes that are still there.
+// A session that shows none, or one that is gone, shows herdr's focused
+// workspace, else its first.
 func (a *app) syncHerdrSession(s *session) {
-	hp, pr := a.herdrView(s)
+	hp, _ := a.herdrView(s)
 	if hp == nil || hp.snap == nil {
 		return
 	}
-	if i := slices.IndexFunc(pr.Linked, func(w *herdrWorkspace) bool { return w.ID == s.pendingWorkspace }); i >= 0 {
+	snap := hp.snap
+	if s.pendingWorkspace != "" && snap.workspace(s.pendingWorkspace) != nil {
 		s.workspace, s.pendingWorkspace = s.pendingWorkspace, ""
 	}
-	w := s.shown(pr)
-	if s.workspace != "" && (w == nil || w.ID != s.workspace) {
-		s.workspace = "" // the worktree is gone
+	if snap.workspace(s.workspace) == nil {
+		s.workspace = snap.FocusedWorkspaceID
+		if snap.workspace(s.workspace) == nil && len(snap.Workspaces) > 0 {
+			s.workspace = snap.Workspaces[0].ID
+		}
 	}
-	if pr.Main == nil && !s.workspaceAsked {
+	if len(snap.Workspaces) == 0 && !s.workspaceAsked {
 		s.workspaceAsked = true
-		a.ensureHerdrWorkspace(s, func(_ string, err error) { a.report(err) })
+		a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) error {
+			_, err := createHerdrWorkspace(ctx, h, s.folder)
+			return err
+		}, func(err error) {
+			a.report(err)
+			a.pollHerdrNow(s.place)
+		})
 	}
+	w := snap.workspace(s.workspace)
 	var panes []herdrPane
 	if w != nil {
-		panes = hp.snap.panesOf(w.ID)
+		panes = snap.panesOf(w.ID)
 	}
 	a.reconcileHerdrTabs(s, panes, w)
 }

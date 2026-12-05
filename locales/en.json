@@ -31,7 +31,7 @@
       }
     }
   },
-  "removeTitle": "Remove "{name}"?",
+  "removeTitle": "Remove \"{name}\"?",
   "@removeTitle": {
     "placeholders": {
       "name": {
@@ -442,11 +442,12 @@
       }
     }
   },
-  "paletteSearch": "Switch to a session, tab or herdr pane",
+  "paletteSearch": "Switch to a session, tab or herdr pane, or open one",
   "paletteSessions": "Sessions",
   "paletteTabs": "Tabs",
   "paletteHerdrPanes": "herdr panes",
   "paletteRecent": "Recent",
+  "paletteOpen": "Open",
   "paletteNoResults": "No results",
   "paletteSessionDetail": "Session · {kind} · {folder}",
   "@paletteSessionDetail": {
@@ -492,6 +493,15 @@
   "startHerdrServer": "Start herdr",
   "openHerdrSettings": "Open herdr settings",
   "retry": "Retry",
+  "workspaceCount": "{count, plural, one {# workspace} other {# workspaces}}",
+  "@workspaceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
   "agentCount": "{count, plural, one {# agent} other {# agents}}",
   "@agentCount": {
     "placeholders": {
