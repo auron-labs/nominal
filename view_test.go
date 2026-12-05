@@ -5,6 +5,9 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
+	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -250,6 +253,38 @@ func TestHidingShellRemovesItFromNewSession(t *testing.T) {
 	tt.Frame()
 	if _, ok := tt.AccessByRole(ui.RoleRadio, sh.Name); ok {
 		t.Fatalf("hidden shell %q is offered", sh.Name)
+	}
+}
+
+func TestCustomShellIsAddedOfferedAndRemoved(t *testing.T) {
+	a, tt := newTestApp(t)
+	path := filepath.Join(t.TempDir(), "mysh")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"), 0o700); err != nil { //nolint:gosec // an executable test shell
+		t.Fatal(err)
+	}
+	plain := filepath.Join(filepath.Dir(path), "missing")
+	if checkShellProgram(plain) == nil {
+		t.Fatal("a missing program was accepted")
+	}
+
+	a.addCustomShell(path)
+	waitFor(t, tt, func() bool { return a.shellFor(path).Path == path })
+	if saved, err := a.store.customShells(context.Background()); err != nil || !slices.Equal(saved, []string{path}) {
+		t.Fatalf("saved shells = %v, %v", saved, err)
+	}
+	a.openNewSession()
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleRadio, "mysh"); !ok {
+		t.Fatal("the added shell is not offered")
+	}
+	a.newSession.open = false
+
+	a.openSettings(pageConnections)
+	tt.Frame()
+	a.removeCustomShell(path)
+	waitFor(t, tt, func() bool { return !slices.ContainsFunc(a.shells, func(s localShell) bool { return s.Custom }) })
+	if saved, err := a.store.customShells(context.Background()); err != nil || len(saved) != 0 {
+		t.Fatalf("saved shells after removing = %v, %v", saved, err)
 	}
 }
 

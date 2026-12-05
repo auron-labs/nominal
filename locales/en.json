@@ -362,7 +362,7 @@
   },
   "herdrNoPane": "This pane isn't linked to a herdr terminal.",
   "localShells": "Local shells",
-  "localShellsCaption": "Detected on {place}. Hidden shells stay out of the sidebar and New session.",
+  "localShellsCaption": "Shells on {place}. Hidden shells stay out of the sidebar and New session.",
   "@localShellsCaption": {
     "placeholders": {
       "place": {
@@ -371,6 +371,10 @@
       }
     }
   },
+  "addShell": "Add shell…",
+  "addShellTitle": "Choose a shell program",
+  "removeShell": "Remove {name}",
+  "shellNotProgram": "{path} is not a program",
   "rescan": "Rescan",
   "shellShown": "Shown",
   "shellHidden": "Hidden",

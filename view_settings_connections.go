@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/ui"
@@ -28,9 +29,14 @@ var remoteLabels = []string{"", "dev", "staging", labelProd}
 func (a *app) connectionsPage(c *ui.Context, p *palette) {
 	here := place{kind: placeLocal}.label()
 	settingsSection(c, p, locales.LocalShells(), locales.LocalShellsCaption(here), func() {
-		if raisedButton(c, p, "rescan", nil, locales.Rescan()).Disabled(a.scanning).Clicked() {
-			a.rescanShells()
-		}
+		ui.Row(c).Gap(8).Shrink(0).Children(func() {
+			if raisedButton(c, p, "add-shell", nil, locales.AddShell()).Clicked() {
+				go a.chooseShell()
+			}
+			if raisedButton(c, p, "rescan", nil, locales.Rescan()).Disabled(a.scanning).Clicked() {
+				a.rescanShells()
+			}
+		})
 	}, func() {
 		rows := make([]func(), len(a.shells))
 		for i, sh := range a.shells {
@@ -59,9 +65,59 @@ func (a *app) connectionsPage(c *ui.Context, p *palette) {
 func (a *app) rescanShells() {
 	a.scanning = true
 	go func() {
-		shells := detectShells()
-		a.update(func() { a.shells, a.scanning = shells, false })
+		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+		defer cancel()
+		custom, err := a.store.customShells(ctx)
+		shells := withCustomShells(detectShells(), custom)
+		a.update(func() {
+			a.shells, a.scanning = shells, false
+			a.report(err)
+		})
 	}()
+}
+
+// chooseShell asks for a shell program; it blocks, so it runs off the main
+// thread.
+func (a *app) chooseShell() {
+	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: locales.AddShellTitle(), ShowHiddenFiles: true})
+	a.update(func() {
+		if err != nil {
+			a.report(err)
+			return
+		}
+		if len(paths) > 0 {
+			a.addCustomShell(paths[0])
+		}
+	})
+}
+
+// addCustomShell saves the program at path as a local shell.
+func (a *app) addCustomShell(path string) {
+	a.background(func(ctx context.Context) error {
+		if err := checkShellProgram(path); err != nil {
+			return err
+		}
+		return a.store.addCustomShell(ctx, path)
+	}, func(err error) {
+		if err != nil {
+			a.report(err)
+			return
+		}
+		a.shells = withCustomShells(a.shells, []string{path})
+	})
+}
+
+// removeCustomShell forgets a shell the user added. Sessions already open keep
+// running.
+func (a *app) removeCustomShell(path string) {
+	a.background(func(ctx context.Context) error { return a.store.removeCustomShell(ctx, path) }, func(err error) {
+		if err != nil {
+			a.report(err)
+			return
+		}
+		a.shells = slices.DeleteFunc(a.shells, func(s localShell) bool { return s.Custom && s.Path == path })
+		delete(a.hiddenShells, path)
+	})
 }
 
 // setShellHidden saves whether the shell stays out of new sessions. Sessions
@@ -111,6 +167,9 @@ func (a *app) shellRow(c *ui.Context, p *palette, sh localShell) {
 		settingsSwitch(c, p, &shown, locales.ShowShell(sh.Name))
 		if shown == hidden {
 			a.setShellHidden(sh.key(), !shown)
+		}
+		if sh.Custom && components.IconButton(c.Key("remove-shell"), lucide.Trash(), locales.RemoveShell(sh.Name), components.IconButtonPlain).Size(28, 28).Clicked() {
+			a.removeCustomShell(sh.Path)
 		}
 	})
 }

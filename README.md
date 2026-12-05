@@ -10,6 +10,8 @@ Onevra from [auron-labs/mygo](https://github.com/auron-labs/mygo).
   shell started in a folder; filter the list by All, herdr, SSH or Local.
   - On Linux and macOS, local shells come from `/etc/shells` and `$SHELL`.
   - On Windows, they are PowerShell, cmd, Git Bash and WSL distributions.
+  - Add any other shell in Settings → Connections by choosing its program,
+    such as an `.exe` on Windows.
 - **Tabs** are the terminals of the selected session, each starting in the
   folder of the tab it was opened from.
   - Split a tab to open a second terminal beside it.

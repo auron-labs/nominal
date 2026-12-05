@@ -1702,14 +1702,54 @@ func (msgs Messages) LocalShells() string {
 	return Catalog.Format(msgs.locale, "localShells", nil)
 }
 
-// LocalShellsCaption says "Detected on {place}. Hidden shells stay out of the sidebar and New session."
+// LocalShellsCaption says "Shells on {place}. Hidden shells stay out of the sidebar and New session."
 // in the language the app shows.
 func LocalShellsCaption(place string) string { return In(i18n.Locale()).LocalShellsCaption(place) }
 
-// LocalShellsCaption says "Detected on {place}. Hidden shells stay out of the sidebar and New session."
+// LocalShellsCaption says "Shells on {place}. Hidden shells stay out of the sidebar and New session."
 // in the language of msgs.
 func (msgs Messages) LocalShellsCaption(place string) string {
 	return Catalog.Format(msgs.locale, "localShellsCaption", map[string]any{"place": place})
+}
+
+// AddShell says "Add shell…"
+// in the language the app shows.
+func AddShell() string { return In(i18n.Locale()).AddShell() }
+
+// AddShell says "Add shell…"
+// in the language of msgs.
+func (msgs Messages) AddShell() string {
+	return Catalog.Format(msgs.locale, "addShell", nil)
+}
+
+// AddShellTitle says "Choose a shell program"
+// in the language the app shows.
+func AddShellTitle() string { return In(i18n.Locale()).AddShellTitle() }
+
+// AddShellTitle says "Choose a shell program"
+// in the language of msgs.
+func (msgs Messages) AddShellTitle() string {
+	return Catalog.Format(msgs.locale, "addShellTitle", nil)
+}
+
+// RemoveShell says "Remove {name}"
+// in the language the app shows.
+func RemoveShell(name string) string { return In(i18n.Locale()).RemoveShell(name) }
+
+// RemoveShell says "Remove {name}"
+// in the language of msgs.
+func (msgs Messages) RemoveShell(name string) string {
+	return Catalog.Format(msgs.locale, "removeShell", map[string]any{"name": name})
+}
+
+// ShellNotProgram says "{path} is not a program"
+// in the language the app shows.
+func ShellNotProgram(path string) string { return In(i18n.Locale()).ShellNotProgram(path) }
+
+// ShellNotProgram says "{path} is not a program"
+// in the language of msgs.
+func (msgs Messages) ShellNotProgram(path string) string {
+	return Catalog.Format(msgs.locale, "shellNotProgram", map[string]any{"path": path})
 }
 
 // Rescan says "Rescan"

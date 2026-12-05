@@ -3,6 +3,9 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
+	"fmt"
+	"mygo-terminal/locales"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,6 +24,8 @@ type localShell struct {
 	// Default is the user's login shell (PowerShell on Windows), which the
 	// terminal starts as a login shell, as terminal apps do.
 	Default bool
+	// Custom marks a shell the user added.
+	Custom bool
 }
 
 // command is what the terminal runs: nil for the default shell, so that the
@@ -70,6 +75,39 @@ func detectShells() []localShell {
 	}
 	data, _ := os.ReadFile("/etc/shells") // a system without it lists $SHELL alone
 	return unixShells(string(data), os.Getenv("SHELL"), resolveFile)
+}
+
+// customShell is the shell of a program the user added.
+func customShell(path string) localShell {
+	base := filepath.Base(path)
+	if ext := filepath.Ext(base); strings.EqualFold(ext, ".exe") {
+		base = strings.TrimSuffix(base, ext)
+	}
+	return localShell{Name: shellName(base), Path: path, Custom: true}
+}
+
+// withCustomShells adds the user's shells after the detected ones, leaving out
+// those already detected.
+func withCustomShells(shells []localShell, paths []string) []localShell {
+	for _, path := range paths {
+		if !slices.ContainsFunc(shells, func(s localShell) bool { return s.key() == path }) {
+			shells = append(shells, customShell(path))
+		}
+	}
+	return shells
+}
+
+// checkShellProgram reports why path cannot run as a shell, or nil.
+func checkShellProgram(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("add shell: %w", err)
+	}
+	// Windows has no executable bit.
+	if !info.Mode().IsRegular() || runtime.GOOS != "windows" && info.Mode()&0o111 == 0 {
+		return errors.New(locales.ShellNotProgram(path))
+	}
+	return nil
 }
 
 // resolveFile returns the real path of an existing regular file.

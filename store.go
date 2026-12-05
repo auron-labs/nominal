@@ -192,6 +192,43 @@ func (s *store) setShellHidden(ctx context.Context, key string, hidden bool) err
 	return nil
 }
 
+// customShells are the paths of the shells the user added.
+func (s *store) customShells(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT path FROM custom_shells ORDER BY path`)
+	if err != nil {
+		return nil, fmt.Errorf("list custom shells: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var paths []string
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, fmt.Errorf("read custom shell: %w", err)
+		}
+		paths = append(paths, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list custom shells: %w", err)
+	}
+	return paths, nil
+}
+
+func (s *store) addCustomShell(ctx context.Context, path string) error {
+	if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO custom_shells (path) VALUES (?)`, path); err != nil {
+		return fmt.Errorf("save shell: %w", err)
+	}
+	return nil
+}
+
+// removeCustomShell forgets the shell, and that it was hidden, so that adding
+// it again shows it.
+func (s *store) removeCustomShell(ctx context.Context, path string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM custom_shells WHERE path = ?`, path); err != nil {
+		return fmt.Errorf("remove shell: %w", err)
+	}
+	return s.setShellHidden(ctx, path, false)
+}
+
 // savedSession is a session as persisted: where it runs and the folder each
 // of its tabs was last in.
 type savedSession struct {

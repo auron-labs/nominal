@@ -139,12 +139,14 @@ func (a *app) load() {
 		remotes, remotesErr := a.store.remotes(ctx)
 		hidden, hiddenErr := a.store.hiddenShells(ctx)
 		saved, savedErr := a.store.sessions(ctx)
-		shells := <-found
+		custom, customErr := a.store.customShells(ctx)
+		shells := withCustomShells(<-found, custom)
 		a.update(func() {
 			a.remotes, a.hiddenShells, a.shells, a.shellsLoaded = remotes, hidden, shells, true
 			a.report(remotesErr)
 			a.report(hiddenErr)
 			a.report(savedErr)
+			a.report(customErr)
 			switch a.prefs.Get().Launch {
 			case launchRestore:
 				a.restoreSessions(saved)
