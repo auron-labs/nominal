@@ -44,9 +44,11 @@ type herdrHost interface {
 	release()
 }
 
-// herdrError is a failure herdr reported as JSON: {"error":{"code","message"}}.
+// herdrError is a failure herdr reported as JSON: {"error":{"code","message"}},
+// or herdr-core's {"error":{"kind","message"}}.
 type herdrError struct {
 	Code    string `json:"code"`
+	Kind    string `json:"kind"`
 	Message string `json:"message"`
 }
 

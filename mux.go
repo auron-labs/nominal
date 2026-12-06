@@ -168,6 +168,13 @@ func createMux(ctx context.Context, h herdrHost, kind, dir string, items []muxIt
 		args = append(args, "--label", l)
 	}
 	out, err := h.run(ctx, args...)
+	if staleCore(err) {
+		// Programs keep running through a planned restart.
+		if _, rerr := h.run(ctx, "server", "restart", "--json"); rerr != nil {
+			return "", fmt.Errorf("restart herdr-core: %w", rerr)
+		}
+		out, err = h.run(ctx, args...)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -178,6 +185,14 @@ func createMux(ctx context.Context, h herdrHost, kind, dir string, items []muxIt
 		return "", fmt.Errorf("read the started herdr-core terminal %q: %w", out, err)
 	}
 	return t.Address, nil
+}
+
+// staleCore reports whether err is herdr-core refusing to start a terminal
+// because its executable was replaced while it ran: its holder is another
+// build, which only a restart of the core cures.
+func staleCore(err error) bool {
+	var he *herdrError
+	return errors.As(err, &he) && he.Kind == "unavailable" && strings.Contains(he.Message, "holder build")
 }
 
 // muxPlace is what the app knows of a multiplexer at a place with open

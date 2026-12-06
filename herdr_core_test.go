@@ -153,10 +153,14 @@ type fakeCore struct {
 	mu    sync.Mutex
 	terms []coreTerminal
 	// repos are the git directories of folders, as git prints them.
-	repos   map[string]string
-	execs   int
-	runs    [][]string
-	started int
+	repos map[string]string
+	execs int
+	runs  [][]string
+	// stale makes starts fail as a core does after its executable was replaced,
+	// until it restarts, which restarts counts.
+	stale    bool
+	restarts int
+	started  int
 	// seq numbers the events, which go to subs.
 	seq  uint64
 	subs []*fakeCoreConn
@@ -271,8 +275,15 @@ func (f *fakeCore) run(_ context.Context, args ...string) ([]byte, error) {
 		f.emit("removed", args[1], map[string]any{})
 	case "run":
 		f.runs = append(f.runs, args)
+	case "server":
+		f.restarts++
+		f.stale = false
 	}
+	stale := args[0] == "run" && f.stale
 	f.mu.Unlock()
+	if stale {
+		return nil, &herdrError{Kind: "unavailable", Message: "holder build 1 is not current for core build 2"}
+	}
 	if args[0] != "run" {
 		return nil, nil
 	}
@@ -376,4 +387,32 @@ func (c *fakeCoreConn) Close() error {
 	c.cond.Broadcast()
 	c.mu.Unlock()
 	return nil
+}
+
+func TestCreateMuxRestartsAStaleCoreOnce(t *testing.T) {
+	f := &fakeCore{stale: true}
+	id, err := createMux(context.Background(), f, kindHerdrCore, "/home/dev", nil)
+	if err != nil || id != "t1" || f.restarts != 1 || len(f.runs) != 2 {
+		t.Fatalf("id %q, err %v, %d restarts, %d starts", id, err, f.restarts, len(f.runs))
+	}
+}
+
+func TestCreateMuxReportsOtherRefusalsWithoutRestart(t *testing.T) {
+	f := &refusingCore{fakeCore: &fakeCore{}, err: &herdrError{Kind: "spawn_failed", Message: "cannot start"}}
+	if _, err := createMux(context.Background(), f, kindHerdrCore, "/home/dev", nil); err == nil || !strings.Contains(err.Error(), "cannot start") || f.restarts != 0 {
+		t.Fatalf("err %v, %d restarts", err, f.restarts)
+	}
+}
+
+// refusingCore refuses every start with err.
+type refusingCore struct {
+	*fakeCore
+	err error
+}
+
+func (r *refusingCore) run(ctx context.Context, args ...string) ([]byte, error) {
+	if args[0] == "run" {
+		return nil, r.err
+	}
+	return r.fakeCore.run(ctx, args...)
 }
