@@ -80,6 +80,7 @@ var (
 	herdrWorktreePatternKey = settings.NewKey("herdr.worktree_pattern", defaultWorktreePattern, nonEmpty)
 	herdrDefaultAgentKey    = settings.NewKey("herdr.default_agent", agentAsk, nonEmpty)
 	herdrNotifyKey          = settings.NewKey("herdr.notify", true, nil)
+	herdrNotifyDoneKey      = settings.NewKey("herdr.notify_done", true, nil)
 	herdrShowAttentionKey   = settings.NewKey("herdr.show_attention", true, nil)
 	herdrAgentsPerHostKey   = settings.NewKey("herdr.agents_per_host", defaultAgentsPerHost, between(minAgentsPerHost, maxAgentsPerHost))
 
@@ -93,7 +94,7 @@ var preferenceKeys = []settings.Definition{
 	confirmProdKey, warnBusyKey, copyOnSelectKey, autoUpdateChecksKey, lastUpdateCheckKey,
 	uiFontKey, uiFontSizeKey, terminalFontKey, terminalFontSizeKey, lineHeightKey, ligaturesKey,
 	cursorKey, cursorBlinkKey, scrollbackKey,
-	herdrPathKey, herdrWorktreePatternKey, herdrDefaultAgentKey, herdrNotifyKey, herdrShowAttentionKey,
+	herdrPathKey, herdrWorktreePatternKey, herdrDefaultAgentKey, herdrNotifyKey, herdrNotifyDoneKey, herdrShowAttentionKey,
 	herdrAgentsPerHostKey, shortcutsKey,
 }
 
@@ -126,6 +127,7 @@ type preferences struct {
 	HerdrWorktreePattern string
 	HerdrDefaultAgent    string
 	HerdrNotify          bool
+	HerdrNotifyDone      bool
 	HerdrShowAttention   bool
 	HerdrAgentsPerHost   int
 
@@ -142,7 +144,7 @@ func defaultPreferences() preferences {
 		LineHeight: defaultLineHeight, Ligatures: true, Cursor: cursorBlock, CursorBlink: true,
 		Scrollback:           defaultScrollback,
 		HerdrWorktreePattern: defaultWorktreePattern, HerdrDefaultAgent: agentAsk,
-		HerdrNotify: true, HerdrShowAttention: true, HerdrAgentsPerHost: defaultAgentsPerHost,
+		HerdrNotify: true, HerdrNotifyDone: true, HerdrShowAttention: true, HerdrAgentsPerHost: defaultAgentsPerHost,
 		Shortcuts: map[string]string{},
 	}
 }
@@ -200,6 +202,8 @@ func loadPreferences(ctx context.Context, values *settings.Values) (preferences,
 	load(err)
 	p.HerdrNotify, err = settings.Get(ctx, values, herdrNotifyKey)
 	load(err)
+	p.HerdrNotifyDone, err = settings.Get(ctx, values, herdrNotifyDoneKey)
+	load(err)
 	p.HerdrShowAttention, err = settings.Get(ctx, values, herdrShowAttentionKey)
 	load(err)
 	p.HerdrAgentsPerHost, err = settings.Get(ctx, values, herdrAgentsPerHostKey)
@@ -235,6 +239,7 @@ func (p preferences) save(ctx context.Context, values *settings.Values) error {
 		settings.Set(ctx, values, herdrWorktreePatternKey, p.HerdrWorktreePattern),
 		settings.Set(ctx, values, herdrDefaultAgentKey, p.HerdrDefaultAgent),
 		settings.Set(ctx, values, herdrNotifyKey, p.HerdrNotify),
+		settings.Set(ctx, values, herdrNotifyDoneKey, p.HerdrNotifyDone),
 		settings.Set(ctx, values, herdrShowAttentionKey, p.HerdrShowAttention),
 		settings.Set(ctx, values, herdrAgentsPerHostKey, p.HerdrAgentsPerHost),
 		settings.Set(ctx, values, shortcutsKey, p.Shortcuts),

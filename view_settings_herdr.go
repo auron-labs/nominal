@@ -42,6 +42,8 @@ func (a *app) herdrPage(c *ui.Context, p *palette) {
 				func(p *preferences, v string) { p.HerdrDefaultAgent = v }),
 			a.switchRow(c, p, "notify", locales.NotifyAgent(), notifyCaption(), prefs.HerdrNotify,
 				func(p *preferences, v bool) { p.HerdrNotify = v }),
+			a.switchRow(c, p, "notify-done", locales.NotifyAgentDone(), notifyDoneCaption(), prefs.HerdrNotifyDone,
+				func(p *preferences, v bool) { p.HerdrNotifyDone = v }),
 			a.switchRow(c, p, "attention", locales.ShowAgents(), "", prefs.HerdrShowAttention,
 				func(p *preferences, v bool) { p.HerdrShowAttention = v }),
 			func() {
@@ -66,6 +68,16 @@ func notifyCaption() string {
 		return locales.NotifyAgentMac()
 	}
 	return locales.NotifyAgentOther()
+}
+
+func notifyDoneCaption() string {
+	switch runtime.GOOS {
+	case "windows":
+		return locales.NotifyAgentDoneWindows()
+	case "darwin":
+		return locales.NotifyAgentDoneMac()
+	}
+	return locales.NotifyAgentDoneOther()
 }
 
 // presetOptions are the presets, and the current value when it is none of them.

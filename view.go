@@ -152,6 +152,9 @@ func (a *app) tabView(c *ui.Context, p *palette, s *session, i int, t *tab) {
 		if m.Item(locales.Reconnect()).Disabled(pn.status == statusConnecting || pn.status == statusConnected).Chosen() {
 			a.reconnect(pn)
 		}
+		if hasWorkspaces(s.kind) && m.Item(muteLabel(s.tabMuted(t))).Chosen() {
+			a.toggleTabMute(s, t)
+		}
 		if m.Item(locales.CloseTab()).Chosen() {
 			a.closeTab(s, t)
 		}
@@ -170,6 +173,9 @@ func (a *app) tabView(c *ui.Context, p *palette, s *session, i int, t *tab) {
 			label.FontWeight(600).TextColor(p.text)
 		} else {
 			label.FontWeight(500).TextColor(p.textMuted)
+		}
+		if s.tabMuted(t) {
+			mutedMark(c, p)
 		}
 		closeColor := p.iconFaint
 		closeBtn := ui.ButtonBase(c.Key("close")).Size(18, 18).Radius(4).Center().Label(locales.CloseTab()).Shrink(0)

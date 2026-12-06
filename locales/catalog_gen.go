@@ -2380,6 +2380,38 @@ func (msgs Messages) AgentWaiting(workspace string, place string) string {
 	return Catalog.Format(msgs.locale, "agentWaiting", map[string]any{"workspace": workspace, "place": place})
 }
 
+// AgentFinished says "{workspace} · {place} · finished"
+// in the language the app shows.
+func AgentFinished(workspace string, place string) string {
+	return In(i18n.Locale()).AgentFinished(workspace, place)
+}
+
+// AgentFinished says "{workspace} · {place} · finished"
+// in the language of msgs.
+func (msgs Messages) AgentFinished(workspace string, place string) string {
+	return Catalog.Format(msgs.locale, "agentFinished", map[string]any{"workspace": workspace, "place": place})
+}
+
+// MuteNotifications says "Mute notifications"
+// in the language the app shows.
+func MuteNotifications() string { return In(i18n.Locale()).MuteNotifications() }
+
+// MuteNotifications says "Mute notifications"
+// in the language of msgs.
+func (msgs Messages) MuteNotifications() string {
+	return Catalog.Format(msgs.locale, "muteNotifications", nil)
+}
+
+// UnmuteNotifications says "Unmute notifications"
+// in the language the app shows.
+func UnmuteNotifications() string { return In(i18n.Locale()).UnmuteNotifications() }
+
+// UnmuteNotifications says "Unmute notifications"
+// in the language of msgs.
+func (msgs Messages) UnmuteNotifications() string {
+	return Catalog.Format(msgs.locale, "unmuteNotifications", nil)
+}
+
 // AgentQueued says "Agent queued · {running} running"
 // in the language the app shows.
 func AgentQueued(running int) string { return In(i18n.Locale()).AgentQueued(running) }
@@ -2820,6 +2852,46 @@ func NotifyAgentOther() string { return In(i18n.Locale()).NotifyAgentOther() }
 // in the language of msgs.
 func (msgs Messages) NotifyAgentOther() string {
 	return Catalog.Format(msgs.locale, "notifyAgentOther", nil)
+}
+
+// NotifyAgentDone says "Notify when an agent finishes"
+// in the language the app shows.
+func NotifyAgentDone() string { return In(i18n.Locale()).NotifyAgentDone() }
+
+// NotifyAgentDone says "Notify when an agent finishes"
+// in the language of msgs.
+func (msgs Messages) NotifyAgentDone() string {
+	return Catalog.Format(msgs.locale, "notifyAgentDone", nil)
+}
+
+// NotifyAgentDoneWindows says "Windows notification when an agent finishes, unless you are looking at it."
+// in the language the app shows.
+func NotifyAgentDoneWindows() string { return In(i18n.Locale()).NotifyAgentDoneWindows() }
+
+// NotifyAgentDoneWindows says "Windows notification when an agent finishes, unless you are looking at it."
+// in the language of msgs.
+func (msgs Messages) NotifyAgentDoneWindows() string {
+	return Catalog.Format(msgs.locale, "notifyAgentDoneWindows", nil)
+}
+
+// NotifyAgentDoneMac says "macOS notification when an agent finishes, unless you are looking at it."
+// in the language the app shows.
+func NotifyAgentDoneMac() string { return In(i18n.Locale()).NotifyAgentDoneMac() }
+
+// NotifyAgentDoneMac says "macOS notification when an agent finishes, unless you are looking at it."
+// in the language of msgs.
+func (msgs Messages) NotifyAgentDoneMac() string {
+	return Catalog.Format(msgs.locale, "notifyAgentDoneMac", nil)
+}
+
+// NotifyAgentDoneOther says "Desktop notification when an agent finishes, unless you are looking at it."
+// in the language the app shows.
+func NotifyAgentDoneOther() string { return In(i18n.Locale()).NotifyAgentDoneOther() }
+
+// NotifyAgentDoneOther says "Desktop notification when an agent finishes, unless you are looking at it."
+// in the language of msgs.
+func (msgs Messages) NotifyAgentDoneOther() string {
+	return Catalog.Format(msgs.locale, "notifyAgentDoneOther", nil)
 }
 
 // ShowAgents says "Show agents in the sidebar"

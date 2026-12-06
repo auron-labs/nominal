@@ -141,6 +141,11 @@ type app struct {
 	about   aboutState
 	updater updateChecker
 
+	// focused, when set, says whether the window has the focus; tests set it.
+	focused func() bool
+	// notifyHold is how long a notification waits for the agent to settle.
+	notifyHold time.Duration
+
 	nextID int
 	// saveSeq numbers the session saves; saveWritten is the latest stored,
 	// under saveMu.
@@ -150,7 +155,7 @@ type app struct {
 }
 
 func newApp(st *store, prefs *state.Cell[preferences]) *app {
-	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, herdrConfig: herdrConfigFile()}
+	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, notifyHold: notifyHold, herdrConfig: herdrConfigFile()}
 }
 
 // load reads the saved remotes, hidden shells and sessions and finds the local

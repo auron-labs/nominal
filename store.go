@@ -243,11 +243,15 @@ type savedSession struct {
 	Kind   string
 	Folder string
 	Tabs   []string
+	// Muted is whether its agents send no desktop notifications, and
+	// MutedPanes the panes of a herdr or herdr-core session whose agents don't.
+	Muted      bool
+	MutedPanes []string
 }
 
 // sessions returns the saved sessions in sidebar order.
 func (s *store) sessions(ctx context.Context) ([]savedSession, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT s.id, s.place, COALESCE(s.remote_id, 0), s.kind, s.folder, t.dir
+	rows, err := s.db.QueryContext(ctx, `SELECT s.id, s.place, COALESCE(s.remote_id, 0), s.kind, s.folder, s.muted, t.dir
 		FROM sessions s LEFT JOIN session_tabs t ON t.session_id = s.id
 		ORDER BY s.position, s.id, t.position, t.id`)
 	if err != nil {
@@ -260,7 +264,7 @@ func (s *store) sessions(ctx context.Context) ([]savedSession, error) {
 		var id int64
 		var ss savedSession
 		var dir sql.NullString
-		if err := rows.Scan(&id, &ss.Place, &ss.RemoteID, &ss.Kind, &ss.Folder, &dir); err != nil {
+		if err := rows.Scan(&id, &ss.Place, &ss.RemoteID, &ss.Kind, &ss.Folder, &ss.Muted, &dir); err != nil {
 			return nil, fmt.Errorf("read session: %w", err)
 		}
 		if len(list) == 0 || id != lastID {
@@ -275,7 +279,31 @@ func (s *store) sessions(ctx context.Context) ([]savedSession, error) {
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("list sessions: %w", err)
 	}
-	return list, nil
+	return list, s.loadMutedPanes(ctx, list)
+}
+
+// loadMutedPanes fills in the muted panes of the sessions, in the order
+// sessions listed them.
+func (s *store) loadMutedPanes(ctx context.Context, list []savedSession) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT m.pane, s.position FROM session_muted_panes m JOIN sessions s ON s.id = m.session_id ORDER BY s.position`)
+	if err != nil {
+		return fmt.Errorf("list muted panes: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var pane string
+		var position int
+		if err := rows.Scan(&pane, &position); err != nil {
+			return fmt.Errorf("read muted pane: %w", err)
+		}
+		if position < len(list) {
+			list[position].MutedPanes = append(list[position].MutedPanes, pane)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("list muted panes: %w", err)
+	}
+	return nil
 }
 
 // replaceSessions saves list as the whole set of sessions, atomically.
@@ -303,8 +331,8 @@ func insertSessions(ctx context.Context, tx *sql.Tx, list []savedSession) error 
 		if ss.RemoteID != 0 {
 			remoteID = ss.RemoteID
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO sessions (place, remote_id, kind, folder, position) VALUES (?, ?, ?, ?, ?)`,
-			ss.Place, remoteID, ss.Kind, ss.Folder, i)
+		res, err := tx.ExecContext(ctx, `INSERT INTO sessions (place, remote_id, kind, folder, muted, position) VALUES (?, ?, ?, ?, ?, ?)`,
+			ss.Place, remoteID, ss.Kind, ss.Folder, ss.Muted, i)
 		if err != nil {
 			return fmt.Errorf("insert session: %w", err)
 		}
@@ -315,6 +343,11 @@ func insertSessions(ctx context.Context, tx *sql.Tx, list []savedSession) error 
 		for j, dir := range ss.Tabs {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO session_tabs (session_id, position, dir) VALUES (?, ?, ?)`, id, j, dir); err != nil {
 				return fmt.Errorf("insert tab: %w", err)
+			}
+		}
+		for _, pane := range ss.MutedPanes {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO session_muted_panes (session_id, pane) VALUES (?, ?)`, id, pane); err != nil {
+				return fmt.Errorf("insert muted pane: %w", err)
 			}
 		}
 	}

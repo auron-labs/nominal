@@ -49,6 +49,7 @@ func TestSidebarListsAgents(t *testing.T) {
 
 func TestNotifiesWhenAgentStartsWaiting(t *testing.T) {
 	a, tt, _, s := herdrFixtureApp(t, "~/src/app")
+	a.notifyHold = testHold
 	type note struct{ title, body string }
 	var got []note
 	var click func()
@@ -57,6 +58,7 @@ func TestNotifiesWhenAgentStartsWaiting(t *testing.T) {
 	setStatus := func(st agentStatus) {
 		snap.Agents[0].AgentStatus = st
 		a.syncHerdr("local")
+		settle(a, tt)
 	}
 
 	setStatus(agentBlocked) // already waiting when the app first looks

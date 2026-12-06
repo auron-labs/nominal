@@ -549,6 +549,21 @@
       }
     }
   },
+  "agentFinished": "{workspace} · {place} · finished",
+  "@agentFinished": {
+    "placeholders": {
+      "workspace": {
+        "type": "String",
+        "example": "export-guard"
+      },
+      "place": {
+        "type": "String",
+        "example": "This PC"
+      }
+    }
+  },
+  "muteNotifications": "Mute notifications",
+  "unmuteNotifications": "Unmute notifications",
   "agentQueued": "Agent queued · {running} running",
   "@closeWorkspaceTitle": {
     "placeholders": {
@@ -661,6 +676,10 @@
   "notifyAgentWindows": "Windows notification when an agent waits for input.",
   "notifyAgentMac": "macOS notification when an agent waits for input.",
   "notifyAgentOther": "Desktop notification when an agent waits for input.",
+  "notifyAgentDone": "Notify when an agent finishes",
+  "notifyAgentDoneWindows": "Windows notification when an agent finishes, unless you are looking at it.",
+  "notifyAgentDoneMac": "macOS notification when an agent finishes, unless you are looking at it.",
+  "notifyAgentDoneOther": "Desktop notification when an agent finishes, unless you are looking at it.",
   "showAgents": "Show agents in the sidebar",
   "agentsPerHost": "Running agents per host",
   "agentsPerHostCaption": "Extra agents wait in a queue.",

@@ -343,7 +343,7 @@ func (a *app) muxListed(key, kind string, mp *muxPlace, home string, items []mux
 			}
 		}
 		if kind == kindHerdrCore {
-			a.notifyBlocked(&mp.attention, func(s *session) bool { return muxKey(s) == key })
+			a.notifyAgents(&mp.attention, func(s *session) bool { return muxKey(s) == key })
 		}
 	})
 }

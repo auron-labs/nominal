@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 // herdrAgentKinds are the agents the New tab menu offers, by herdr's kind. The
@@ -160,49 +161,128 @@ func (a *app) showHerdrPane(s *session, paneID string) {
 	a.selectTab(s, slices.IndexFunc(s.tabs, func(t *tab) bool { return t.panes[0].herdrPane == paneID }))
 }
 
-// attentionState is what notifyBlocked remembers of a place: the panes whose
-// agent waited for the user at the last sync, and whether a sync recorded
-// them yet.
+// attentionState is what notifyAgents remembers of a place: each agent's
+// status at the last sync, whether a sync recorded them yet, and the
+// notifications held back, by pane.
 type attentionState struct {
-	blocked map[string]bool
+	status  map[string]agentStatus
 	synced  bool
+	pending map[string]*time.Timer
 }
 
-// notifyBlocked tells the user of agents in the sessions match picks, which
-// share a place, that started waiting for them since the last sync. The first
-// sync only records who is waiting.
-func (a *app) notifyBlocked(st *attentionState, match func(*session) bool) {
-	seen, blocked := false, map[string]bool{}
-	var fresh []projectPane
+// noticeKind is what a notification tells of an agent.
+type noticeKind int
+
+const (
+	noticeWaiting noticeKind = iota
+	noticeFinished
+)
+
+// notifyHold is how long a notification waits for the agent's status to settle.
+const notifyHold = time.Second
+
+// noticeFor is what a change of an agent's status from old to now tells the
+// user, if anything.
+func noticeFor(old, now agentStatus) (noticeKind, bool) {
+	switch {
+	case now == agentBlocked && old != agentBlocked:
+		return noticeWaiting, true
+	case old == agentWorking && (now == agentDone || now == agentIdle):
+		return noticeFinished, true
+	}
+	return 0, false
+}
+
+// noticeHolds is whether an agent in status still warrants a notification.
+func noticeHolds(kind noticeKind, status agentStatus) bool {
+	if kind == noticeWaiting {
+		return status == agentBlocked
+	}
+	return status == agentDone || status == agentIdle
+}
+
+// notifyAgents tells the user of agents in the sessions match picks, which
+// share a place, that started waiting for them or finished since the last
+// sync. A notification is held for notifyHold and dropped if the agent's
+// status moved on; the first sync only records the statuses.
+func (a *app) notifyAgents(st *attentionState, match func(*session) bool) {
+	seen, status := false, map[string]agentStatus{}
 	for _, pp := range a.projectPanes() {
 		if !match(pp.session) {
 			continue
 		}
 		seen = true
-		if pp.blocked() {
-			blocked[pp.pane.ID] = true
-			if st.synced && !st.blocked[pp.pane.ID] {
-				fresh = append(fresh, pp)
-			}
+		if pp.agent == nil {
+			continue
+		}
+		id, now := pp.pane.ID, pp.agent.AgentStatus
+		status[id] = now
+		old, known := st.status[id]
+		if !st.synced || known && old == now {
+			continue
+		}
+		if t := st.pending[id]; t != nil {
+			t.Stop()
+			delete(st.pending, id)
+		}
+		if kind, ok := noticeFor(old, now); ok {
+			a.holdNotice(st, pp, kind)
 		}
 	}
-	if !seen {
+	if seen {
+		st.status, st.synced = status, true
+	}
+}
+
+// holdNotice posts the notification of pp's agent once notifyHold has passed
+// without a newer status change of the pane.
+func (a *app) holdNotice(st *attentionState, pp projectPane, kind noticeKind) {
+	if st.pending == nil {
+		st.pending = map[string]*time.Timer{}
+	}
+	id := pp.pane.ID
+	var timer *time.Timer
+	timer = time.AfterFunc(a.notifyHold, func() {
+		a.update(func() {
+			if st.pending[id] != timer {
+				return
+			}
+			delete(st.pending, id)
+			for _, now := range a.projectPanes() {
+				if now.session == pp.session && now.pane.ID == id && now.agent != nil && noticeHolds(kind, now.agent.AgentStatus) {
+					a.postNotice(now, kind)
+				}
+			}
+		})
+	})
+	st.pending[id] = timer
+}
+
+// postNotice tells the user that the agent of pp waits for them or finished,
+// unless they muted it or switched it off. A finished agent they are looking
+// at needs no word.
+func (a *app) postNotice(pp projectPane, kind noticeKind) {
+	prefs := a.prefs.Get()
+	if kind == noticeWaiting && !prefs.HerdrNotify || kind == noticeFinished && !prefs.HerdrNotifyDone {
 		return
 	}
-	st.blocked, st.synced = blocked, true
-	if !a.prefs.Get().HerdrNotify {
+	s := pp.session
+	p, t := s.paneByKey(pp.pane.ID)
+	if s.muted || t != nil && s.tabMuted(t) {
 		return
 	}
-	for _, pp := range fresh {
-		s := pp.session
-		if a.notify != nil {
-			a.notify(agentTitle(pp.agent), locales.AgentWaiting(pp.workspace.Label, s.place.label()), func() { a.showProjectPane(pp) })
+	if kind == noticeFinished && p != nil && a.paneOnScreen(p) && a.windowFocused() {
+		return
+	}
+	if a.notify != nil {
+		body := locales.AgentWaiting(pp.workspace.Label, s.place.label())
+		if kind == noticeFinished {
+			body = locales.AgentFinished(pp.workspace.Label, s.place.label())
 		}
-		for _, t := range s.tabs {
-			if slices.ContainsFunc(t.panes, func(p *pane) bool { return cmp.Or(p.herdrPane, p.muxID) == pp.pane.ID }) {
-				a.alert(t.panes[0])
-			}
-		}
+		a.notify(agentTitle(pp.agent), body, func() { a.showProjectPane(pp) })
+	}
+	if p != nil {
+		a.alert(p)
 	}
 }
 

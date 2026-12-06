@@ -10,6 +10,7 @@ func TestHerdrCoreAgents(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
 	a, tt := newTestApp(t)
+	a.notifyHold = testHold
 	f := &fakeCore{}
 	f.add("/home/dev/src/foo", "")
 	f.exec("t1", "claude")
@@ -39,6 +40,7 @@ func TestHerdrCoreAgents(t *testing.T) {
 		a.pollMuxNow(s)
 		want := map[string]agentStatus{"working": agentWorking, "blocked": agentBlocked, "error": agentBlocked}[state]
 		waitFor(t, tt, func() bool { return a.paneAgent(s.tabs[0].panes[0]).AgentStatus == want })
+		settle(a, tt)
 	}
 	setState("working")
 	if !a.paneBusy(s.tabs[0].panes[0]) {

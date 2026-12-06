@@ -206,6 +206,9 @@ func (a *app) sessionRow(c *ui.Context, p *palette, s *session) {
 			a.selectSession(s)
 			a.openWorktree(s)
 		}
+		if hasWorkspaces(s.kind) && m.Item(muteLabel(s.muted)).Chosen() {
+			a.toggleSessionMute(s)
+		}
 		if m.Item(locales.CloseSession()).Chosen() {
 			a.requestCloseSession(s)
 		}
@@ -224,6 +227,9 @@ func (a *app) sessionRow(c *ui.Context, p *palette, s *session) {
 		})
 		if selected {
 			components.IconButton(c.Key("session-menu"), lucide.Ellipsis(), locales.More(), components.IconButtonPlain).Size(28, 28).Shrink(0).PopoverMenuButton(menu)
+		}
+		if s.muted {
+			mutedMark(c, p)
 		}
 		if n := s.alerts(); n > 0 {
 			label := strconv.Itoa(n)
@@ -247,6 +253,18 @@ func (a *app) sessionRow(c *ui.Context, p *palette, s *session) {
 		}
 		stateDot(c, statusColor(p, s.status()))
 	})
+}
+
+// mutedMark shows that the notifications of a session's or tab's agents are off.
+func mutedMark(c *ui.Context, p *palette) {
+	ui.Icon(c, lucide.BellOff()).Size(12, 12).TextColor(p.textSubtle).Shrink(0)
+}
+
+func muteLabel(muted bool) string {
+	if muted {
+		return locales.UnmuteNotifications()
+	}
+	return locales.MuteNotifications()
 }
 
 // sessionSubtitle is what the session runs and where, or how many terminals

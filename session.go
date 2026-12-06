@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"mygo-terminal/locales"
 	"slices"
@@ -64,6 +65,47 @@ type session struct {
 	pendingProject string
 	// lastPane is the herdr pane shown before the current one.
 	lastPane string
+	// muted is whether the session's agents send no desktop notifications,
+	// and mutedPanes the herdr or herdr-core panes whose agents don't, by
+	// paneKey.
+	muted      bool
+	mutedPanes map[string]bool
+}
+
+// paneKey is the id the pane has in herdr or herdr-core, "" for any other.
+func paneKey(p *pane) string { return cmp.Or(p.herdrPane, p.muxID) }
+
+// paneByKey is the pane of s with the herdr or herdr-core id key, and its tab.
+func (s *session) paneByKey(key string) (*pane, *tab) {
+	for _, t := range s.tabs {
+		if i := slices.IndexFunc(t.panes, func(p *pane) bool { return paneKey(p) == key }); i >= 0 {
+			return t.panes[i], t
+		}
+	}
+	return nil, nil
+}
+
+// tabMuted is whether the agents of the tab send no notifications.
+func (s *session) tabMuted(t *tab) bool { return s.mutedPanes[paneKey(t.panes[0])] }
+
+// toggleSessionMute mutes or unmutes the notifications of the session's agents.
+func (a *app) toggleSessionMute(s *session) {
+	s.muted = !s.muted
+	a.saveSessions()
+}
+
+// toggleTabMute mutes or unmutes the notifications of a tab's agents.
+func (a *app) toggleTabMute(s *session, t *tab) {
+	key := paneKey(t.panes[0])
+	if s.mutedPanes == nil {
+		s.mutedPanes = map[string]bool{}
+	}
+	if s.mutedPanes[key] {
+		delete(s.mutedPanes, key)
+	} else {
+		s.mutedPanes[key] = true
+	}
+	a.saveSessions()
 }
 
 // activeTab is the shown tab, or nil for a herdr session that has none yet.
@@ -440,7 +482,12 @@ func (a *app) terminalNotify(p *pane, title, body string) {
 
 // windowFocused is whether the window has the keyboard focus; without a
 // window, as in tests, it is taken to have it.
-func (a *app) windowFocused() bool { return a.win == nil || a.win.IsFocused() }
+func (a *app) windowFocused() bool {
+	if a.focused != nil {
+		return a.focused()
+	}
+	return a.win == nil || a.win.IsFocused()
+}
 
 // showPane shows the session and tab of p, with p focused.
 func (a *app) showPane(p *pane) {
@@ -495,6 +542,11 @@ func (a *app) savedSessions() []savedSession {
 			}
 			ss.RemoteID = r.ID
 		}
+		ss.Muted = s.muted
+		for key := range s.mutedPanes {
+			ss.MutedPanes = append(ss.MutedPanes, key)
+		}
+		slices.Sort(ss.MutedPanes)
 		if !mirrored(s.kind) {
 			for _, t := range s.tabs {
 				ss.Tabs = append(ss.Tabs, t.active().dirNow())
@@ -544,6 +596,13 @@ func (a *app) restoreSessions(saved []savedSession) {
 		}
 		s := a.addSession(pl, ss.Kind, ss.Folder)
 		s.restored = true
+		s.muted = ss.Muted
+		if len(ss.MutedPanes) > 0 {
+			s.mutedPanes = map[string]bool{}
+			for _, key := range ss.MutedPanes {
+				s.mutedPanes[key] = true
+			}
+		}
 		for _, dir := range ss.Tabs {
 			a.addTab(s, dir)
 		}
