@@ -434,6 +434,14 @@ func (a *app) syncMuxSession(s *session) {
 	}
 	s.tabs = tabs
 	s.active = max(0, slices.IndexFunc(tabs, func(t *tab) bool { return t.panes[0].muxID == shownID }))
+	if s.pendingPane != "" {
+		for i, t := range tabs {
+			if j := slices.IndexFunc(t.panes, func(p *pane) bool { return p.muxID == s.pendingPane }); j >= 0 {
+				t.focus, s.pendingPane = j, ""
+				a.selectTab(s, i)
+			}
+		}
+	}
 	if s == a.selected && (s.activeTab() == nil || s.activeTab().panes[0].muxID != shownID) {
 		a.endFind()
 		a.filesFollow(a.activePane())
@@ -534,10 +542,16 @@ var coreSplitDelay = 500 * time.Millisecond
 // writeCoreSplit writes the split of a tab of s once it was left alone for
 // coreSplitDelay, so a drag is one write.
 func (a *app) writeCoreSplit(s *session, t *tab) {
+	// Called every frame while the split differs, so only a change restarts
+	// the wait; otherwise a window that keeps redrawing would never write.
 	if t.splitTimer != nil {
-		t.splitTimer.Reset(coreSplitDelay)
+		if p := splitPercent(t); p != t.splitWait {
+			t.splitWait = p
+			t.splitTimer.Reset(coreSplitDelay)
+		}
 		return
 	}
+	t.splitWait = splitPercent(t)
 	t.splitTimer = time.AfterFunc(coreSplitDelay, func() {
 		a.update(func() {
 			t.splitTimer = nil
@@ -609,6 +623,12 @@ func (a *app) newMuxTab(s *session, dir, workspace string) {
 			s.workspace, s.pendingWorkspace = it.id, it.id
 		}
 		i := slices.IndexFunc(s.tabs, func(t *tab) bool { return t.panes[0].muxID == it.id })
+		if i < 0 && s.kind == kindHerdrCore && workspace != "" {
+			// A list built before the layout was written can still come and
+			// would take a tab added here away again.
+			s.pendingPane = it.id
+			return
+		}
 		if i < 0 {
 			s.tabs = append(s.tabs, a.newMuxTabFor(s, it))
 			i = len(s.tabs) - 1
@@ -639,13 +659,12 @@ func (a *app) splitMuxTab(s *session, t *tab) {
 		if !slices.Contains(a.sessions, s) || !slices.Contains(s.tabs, t) {
 			return
 		}
-		// The terminal's event may have added its pane already.
-		i := slices.IndexFunc(t.panes, func(p *pane) bool { return p.muxID == it.id })
-		if i < 0 && len(t.panes) == 1 {
-			t.panes, i = append(t.panes, a.newMuxPane(s, it)), 1
-		}
-		if i >= 0 {
+		// The layout may have placed its pane already; else it is focused
+		// once it does, as a list built before can still take it away.
+		if i := slices.IndexFunc(t.panes, func(p *pane) bool { return p.muxID == it.id }); i >= 0 {
 			t.focus = i
+		} else {
+			s.pendingPane = it.id
 		}
 	})
 }

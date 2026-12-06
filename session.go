@@ -23,9 +23,11 @@ type tab struct {
 	// split is the first pane's share of a split tab's width, in percent.
 	split float32
 	// docSplit is the split, in percent, the layout document of a herdr-core
-	// tab last had; splitTimer waits to write a split that differs.
+	// tab last had; splitTimer waits to write a split that differs, and
+	// splitWait is the split it has waited on since it last changed.
 	docSplit   int
 	splitTimer *time.Timer
+	splitWait  int
 	// alerts counts bells and notifications while the tab was out of view.
 	alerts int
 }
@@ -60,6 +62,9 @@ type session struct {
 	// pendingWorkspace is a created workspace or worktree's, shown once herdr
 	// or herdr-core lists it.
 	pendingWorkspace string
+	// pendingPane is a herdr-core terminal the app started in a tab or split
+	// of the shown workspace, shown once the layout puts it there.
+	pendingPane string
 	// pendingProject is a project folder whose workspace is shown once herdr
 	// lists its workspaces.
 	pendingProject string
