@@ -769,5 +769,80 @@
   "fieldProjects": "Projects folder",
   "paletteProjects": "Projects",
   "newWorkspace": "New workspace",
-  "keyboardShortcuts": "Keyboard shortcuts"
+  "keyboardShortcuts": "Keyboard shortcuts",
+  "muxCaption": "Sessions on {place}.",
+  "@muxCaption": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "herdrCoreCaption": "Terminals that stay alive on {place}.",
+  "@herdrCoreCaption": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "openMux": "Open {name} on {place}",
+  "@openMux": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "tmux"
+      },
+      "place": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "muxMissing": "{name} isn't installed on {place}.",
+  "@muxMissing": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "tmux"
+      },
+      "place": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "muxStarting": "Starting {name}…",
+  "@muxStarting": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "tmux"
+      }
+    }
+  },
+  "muxNone": "Nothing is open in {name} on {place}.",
+  "@muxNone": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "tmux"
+      },
+      "place": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "closeMuxMessage": "Closing it ends this tab in {name}, with everything running in it.",
+  "@closeMuxMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "tmux"
+      }
+    }
+  }
 }

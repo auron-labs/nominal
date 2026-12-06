@@ -191,7 +191,7 @@ func (a *app) openTabAt(pl place, kind string) {
 		if s.place.key() != pl.key() {
 			return false
 		}
-		if s.kind == kindSSH || s.kind == kindHerdr || kind == kindSSH {
+		if s.kind == kindSSH || kind == kindSSH || mirrored(s.kind) || mirrored(kind) {
 			return s.kind == kind
 		}
 		return a.shellFor(s.kind).key() == kind // "" is the default shell

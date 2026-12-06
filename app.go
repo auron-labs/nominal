@@ -128,6 +128,15 @@ type app struct {
 	herdrSetup herdrSetup
 	herdrHosts func(place) herdrHost
 
+	// mux is the state of each multiplexer (by muxKey) with open sessions;
+	// programHosts, when set, makes the hosts it runs on, which tests replace.
+	mux          map[string]*muxPlace
+	programHosts func(pl place, program string) herdrHost
+	// muxFound are the multiplexers installed at each place (by place key),
+	// once looked for, and muxDetecting the places being looked at.
+	muxFound     map[string][]string
+	muxDetecting map[string]bool
+
 	// about is Settings → About; updater is where updates come from.
 	about   aboutState
 	updater updateChecker

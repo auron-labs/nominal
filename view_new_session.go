@@ -81,8 +81,10 @@ func (a *app) defaultTarget(target string) (place, string) {
 	return here, ""
 }
 
-// selectPlace chooses pl in the dialog, with its default kind and folder.
+// selectPlace chooses pl in the dialog, with its default kind and folder, and
+// looks for the multiplexers installed there.
 func (a *app) selectPlace(pl place) {
+	a.detectMux(pl)
 	d := &a.newSession
 	d.place, d.folder = pl, a.defaultFolder(pl)
 	options := a.kindOptions(pl)
@@ -105,12 +107,14 @@ func (a *app) defaultFolder(pl place) string {
 	return prefs.DefaultFolder
 }
 
-// kindOptions are the cards of a place: its shells, and herdr where offered.
+// kindOptions are the cards of a place: its shells, the multiplexers
+// installed there, and herdr where offered.
 func (a *app) kindOptions(pl place) []kindOption {
 	var options []kindOption
 	herdr := kindOption{kind: kindHerdr, icon: lucide.Bot(), title: kindHerdr, action: locales.StartHerdr(pl.label())}
 	if r := pl.remote; r != nil {
 		options = append(options, kindOption{kind: kindSSH, icon: lucide.Server(), title: locales.SshShell(), caption: locales.SshShellCaption(), action: locales.OpenSSHShell(r.Name)})
+		options = append(options, a.muxOptions(pl)...)
 		if !r.Herdr {
 			return options
 		}
@@ -122,6 +126,7 @@ func (a *app) kindOptions(pl place) []kindOption {
 			options = append(options, kindOption{kind: sh.key(), icon: shellIcon(&sh), title: sh.Name, caption: filepath.Base(sh.Path), isDefault: sh.Default, action: locales.OpenShell(sh.Name)})
 		}
 	}
+	options = append(options, a.muxOptions(pl)...)
 	herdr.caption = locales.HerdrCaptionHere(pl.label())
 	return append(options, herdr)
 }
@@ -275,7 +280,7 @@ func (a *app) placeCaption(pl place, options []kindOption) string {
 		}
 		return strings.Join(parts, " · ")
 	}
-	return locales.LocalCaption(osName(), len(options)-1)
+	return locales.LocalCaption(osName(), len(options)-1-len(a.muxFound[pl.key()]))
 }
 
 func osName() string {

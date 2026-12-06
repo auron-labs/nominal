@@ -1,0 +1,39 @@
+package main
+
+import (
+	"errors"
+	"mygo-terminal/locales"
+
+	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/ui"
+)
+
+// muxEmpty is the panel of a multiplexer session that has no tab: what it
+// waits for, or why it can't list.
+func (a *app) muxEmpty(c *ui.Context, p *palette, s *session) {
+	place := s.place.label()
+	mp := a.mux[muxKey(s)]
+	ui.Column(c).Grow(1).Center().Gap(12).Padding(24).Children(func() {
+		switch {
+		case !s.started:
+			ui.Text(c, locales.ConnectToTitle(place)).FontWeight(600).TextColor(p.text)
+			if primaryButton(c, "connect", locales.Connect(), nil).Clicked() {
+				a.ensureStarted(s)
+			}
+		case mp != nil && errors.Is(mp.err, errHerdrMissing):
+			ui.Text(c, locales.MuxMissing(s.kind, place)).FontWeight(600).TextColor(p.text)
+		case mp != nil && mp.err != nil:
+			ui.Text(c, mp.err.Error()).FontSize(textSize(c, 12)).TextColor(p.textMuted)
+			if components.Button(c.Key("retry-mux"), locales.Retry(), components.ButtonSecondary).Clicked() {
+				a.pollMuxNow(s)
+			}
+		case mp == nil || !mp.loaded:
+			ui.Text(c, locales.MuxStarting(s.kind)).FontSize(textSize(c, 12)).TextColor(p.textMuted)
+		default:
+			ui.Text(c, locales.MuxNone(s.kind, place)).FontWeight(600).TextColor(p.text)
+			if primaryButton(c, "new-mux", locales.NewTab(), nil).Clicked() {
+				a.newTab(s)
+			}
+		}
+	})
+}

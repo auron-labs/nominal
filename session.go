@@ -44,8 +44,8 @@ type session struct {
 	// confirmed is whether the user agreed to connect to a prod remote.
 	confirmed bool
 	// workspace is the herdr workspace a herdr session shows, "" for the
-	// project's own. workspaceAsked is set once herdr was asked to open one for
-	// the folder.
+	// project's own. workspaceAsked is set once herdr, or a multiplexer, was
+	// asked to open one for the folder.
 	workspace      string
 	workspaceAsked bool
 	// pendingWorkspace is a created worktree's workspace, shown once herdr
@@ -74,11 +74,12 @@ func (s *session) status() paneStatus {
 	return statusConnecting
 }
 
-// title is the folder's name, or ~ for the home folder. A herdr session
-// stands for all of herdr at its place, so it is named herdr.
+// title is the folder's name, or ~ for the home folder. A herdr or
+// multiplexer session stands for all of it at its place, so it is named after
+// it.
 func (s *session) title() string {
-	if s.kind == kindHerdr {
-		return kindHerdr
+	if mirrored(s.kind) {
+		return s.kind
 	}
 	name := strings.TrimRight(s.folder, `/\`)
 	if name == "" {
@@ -103,8 +104,8 @@ func (a *app) kindName(s *session) string {
 	switch s.kind {
 	case kindSSH:
 		return locales.KindSSH()
-	case kindHerdr:
-		return kindHerdr
+	case kindHerdr, kindTmux, kindZellij, kindHerdrCore:
+		return s.kind
 	}
 	if sh := a.shellFor(s.kind); sh != nil {
 		return sh.Name
@@ -124,17 +125,18 @@ func (a *app) activePane() *pane {
 }
 
 // openSession opens and shows a session of kind in folder at pl. A place has
-// one herdr session, whatever its folder, which is shown when it is open.
+// one herdr session, and one of each multiplexer, whatever its folder, which
+// is shown when it is open.
 func (a *app) openSession(pl place, kind, folder string) *session {
 	key := pl.key()
 	if i := slices.IndexFunc(a.sessions, func(s *session) bool {
-		return kind == kindHerdr && s.kind == kindHerdr && s.place.key() == key
+		return mirrored(kind) && s.kind == kind && s.place.key() == key
 	}); i >= 0 {
 		a.selectSession(a.sessions[i])
 		return a.sessions[i]
 	}
 	s := a.addSession(pl, kind, folder)
-	if kind != kindHerdr { // herdr's panes are its tabs
+	if !mirrored(kind) { // herdr's panes, and a multiplexer's sessions, are its tabs
 		a.addTab(s, folder)
 	}
 	a.selectSession(s)
@@ -196,8 +198,11 @@ func (a *app) ensureStarted(s *session) {
 		return
 	}
 	s.started = true
-	if s.kind == kindHerdr {
+	switch {
+	case s.kind == kindHerdr:
 		a.watchHerdr(s.place)
+	case isMux(s.kind):
+		a.watchMux(s)
 	}
 	for _, t := range s.tabs {
 		for _, p := range t.panes {
@@ -221,6 +226,9 @@ func (a *app) closeSession(s *session) {
 	if s.started && s.kind == kindHerdr {
 		a.unwatchHerdr(s.place)
 	}
+	if s.started && isMux(s.kind) {
+		a.unwatchMux(s)
+	}
 	a.sessions = slices.Delete(a.sessions, i, i+1)
 	if s == a.selected {
 		a.endFind()
@@ -239,10 +247,14 @@ func (a *app) newTab(s *session) {
 		return
 	}
 	dir := s.folder
-	if p := s.activeTab().active(); p.dirNow() != "" {
-		dir = p.dirNow()
+	if t := s.activeTab(); t != nil && t.active().dirNow() != "" {
+		dir = t.active().dirNow()
 	}
 	a.ensureStarted(s)
+	if isMux(s.kind) {
+		a.newMuxTab(s, dir)
+		return
+	}
 	a.endFind()
 	a.addTab(s, dir)
 	a.filesFollow(a.activePane())
@@ -273,7 +285,9 @@ func (a *app) closeTab(s *session, t *tab) {
 	if i < 0 {
 		return
 	}
-	if a.prefs.Get().WarnBusy && a.tabBusy(t) {
+	// Closing a multiplexer's tab ends its session there, with whatever runs
+	// in it, which the app can't see.
+	if a.prefs.Get().WarnBusy && (a.tabBusy(t) || isMux(s.kind)) {
 		a.closeAsk.s, a.closeAsk.t, a.closeOpen = s, t, true
 		return
 	}
@@ -319,9 +333,12 @@ func (a *app) removeTab(s *session, t *tab) {
 	if i < 0 {
 		return
 	}
-	if s.kind == kindHerdr {
+	switch {
+	case s.kind == kindHerdr:
 		a.closeHerdrTab(s, t)
-	} else if len(s.tabs) == 1 {
+	case isMux(s.kind):
+		a.closeMuxTab(s, t)
+	case len(s.tabs) == 1:
 		a.closeSession(s)
 		return
 	}
@@ -347,7 +364,7 @@ func (a *app) toggleSplit() {
 	if a.selected == nil {
 		return
 	}
-	if !a.selected.started || a.selected.kind == kindHerdr {
+	if !a.selected.started || mirrored(a.selected.kind) {
 		return
 	}
 	t := a.selected.activeTab()
@@ -462,7 +479,7 @@ func (a *app) savedSessions() []savedSession {
 			}
 			ss.RemoteID = r.ID
 		}
-		if s.kind != kindHerdr {
+		if !mirrored(s.kind) {
 			for _, t := range s.tabs {
 				ss.Tabs = append(ss.Tabs, t.active().dirNow())
 			}
@@ -514,7 +531,7 @@ func (a *app) restoreSessions(saved []savedSession) {
 		for _, dir := range ss.Tabs {
 			a.addTab(s, dir)
 		}
-		if len(s.tabs) == 0 && ss.Kind != kindHerdr {
+		if len(s.tabs) == 0 && !mirrored(ss.Kind) {
 			a.addTab(s, ss.Folder)
 		}
 		s.active = 0

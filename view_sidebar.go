@@ -247,7 +247,7 @@ func (a *app) sessionSubtitle(s *session) string {
 	if s.kind == kindHerdr {
 		return a.herdrSubtitle(s)
 	}
-	if n := len(s.tabs); n > 1 {
+	if n := len(s.tabs); n > 1 || isMux(s.kind) {
 		return locales.SessionTerminals(a.kindName(s), n)
 	}
 	folder := s.folder

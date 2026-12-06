@@ -3159,3 +3159,73 @@ func KeyboardShortcuts() string { return In(i18n.Locale()).KeyboardShortcuts() }
 func (msgs Messages) KeyboardShortcuts() string {
 	return Catalog.Format(msgs.locale, "keyboardShortcuts", nil)
 }
+
+// MuxCaption says "Sessions on {place}."
+// in the language the app shows.
+func MuxCaption(place string) string { return In(i18n.Locale()).MuxCaption(place) }
+
+// MuxCaption says "Sessions on {place}."
+// in the language of msgs.
+func (msgs Messages) MuxCaption(place string) string {
+	return Catalog.Format(msgs.locale, "muxCaption", map[string]any{"place": place})
+}
+
+// HerdrCoreCaption says "Terminals that stay alive on {place}."
+// in the language the app shows.
+func HerdrCoreCaption(place string) string { return In(i18n.Locale()).HerdrCoreCaption(place) }
+
+// HerdrCoreCaption says "Terminals that stay alive on {place}."
+// in the language of msgs.
+func (msgs Messages) HerdrCoreCaption(place string) string {
+	return Catalog.Format(msgs.locale, "herdrCoreCaption", map[string]any{"place": place})
+}
+
+// OpenMux says "Open {name} on {place}"
+// in the language the app shows.
+func OpenMux(name string, place string) string { return In(i18n.Locale()).OpenMux(name, place) }
+
+// OpenMux says "Open {name} on {place}"
+// in the language of msgs.
+func (msgs Messages) OpenMux(name string, place string) string {
+	return Catalog.Format(msgs.locale, "openMux", map[string]any{"name": name, "place": place})
+}
+
+// MuxMissing says "{name} isn't installed on {place}."
+// in the language the app shows.
+func MuxMissing(name string, place string) string { return In(i18n.Locale()).MuxMissing(name, place) }
+
+// MuxMissing says "{name} isn't installed on {place}."
+// in the language of msgs.
+func (msgs Messages) MuxMissing(name string, place string) string {
+	return Catalog.Format(msgs.locale, "muxMissing", map[string]any{"name": name, "place": place})
+}
+
+// MuxStarting says "Starting {name}…"
+// in the language the app shows.
+func MuxStarting(name string) string { return In(i18n.Locale()).MuxStarting(name) }
+
+// MuxStarting says "Starting {name}…"
+// in the language of msgs.
+func (msgs Messages) MuxStarting(name string) string {
+	return Catalog.Format(msgs.locale, "muxStarting", map[string]any{"name": name})
+}
+
+// MuxNone says "Nothing is open in {name} on {place}."
+// in the language the app shows.
+func MuxNone(name string, place string) string { return In(i18n.Locale()).MuxNone(name, place) }
+
+// MuxNone says "Nothing is open in {name} on {place}."
+// in the language of msgs.
+func (msgs Messages) MuxNone(name string, place string) string {
+	return Catalog.Format(msgs.locale, "muxNone", map[string]any{"name": name, "place": place})
+}
+
+// CloseMuxMessage says "Closing it ends this tab in {name}, with everything running in it."
+// in the language the app shows.
+func CloseMuxMessage(name string) string { return In(i18n.Locale()).CloseMuxMessage(name) }
+
+// CloseMuxMessage says "Closing it ends this tab in {name}, with everything running in it."
+// in the language of msgs.
+func (msgs Messages) CloseMuxMessage(name string) string {
+	return Catalog.Format(msgs.locale, "closeMuxMessage", map[string]any{"name": name})
+}

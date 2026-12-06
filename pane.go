@@ -62,6 +62,9 @@ type pane struct {
 	// state over it.
 	herdr *herdrConn
 	mouse herdrMouse
+	// muxID is the tmux or zellij session, or herdr-core terminal, a pane of
+	// a multiplexer session attaches to.
+	muxID string
 	// prefixed is set while herdr's prefix waits for its key.
 	prefixed bool
 	// busy is whether a command runs in an SSH pane's shell, as its OSC 133
@@ -102,9 +105,15 @@ func (a *app) start(p *pane) {
 			d    *dialed
 			err  error
 		)
-		if p.remote() != nil {
+		switch {
+		case p.remote() != nil:
 			term, d, err = a.connectRemote(ctx, p)
-		} else {
+		case p.muxID != "" && p.session.place.kind == placeLocal:
+			// Found here, off the main thread: it looks on the disk.
+			if local.Command[0], err = findProgram(local.Command[0]); err == nil {
+				term, err = terminal.New(a.termOptions(p, local)) //nolint:contextcheck // the notification click runs on the main thread, not under this context
+			}
+		default:
 			term, err = terminal.New(a.termOptions(p, local)) //nolint:contextcheck // the notification click runs on the main thread, not under this context
 		}
 		a.update(func() {
@@ -117,6 +126,9 @@ func (a *app) start(p *pane) {
 			label := p.session.place.label()
 			if err != nil {
 				p.status, p.failure = statusFailed, connectError(err)
+				if errors.Is(err, errHerdrMissing) {
+					p.failure = locales.MuxMissing(p.session.kind, label)
+				}
 				if r := p.remote(); r != nil {
 					a.remoteErr[r.ID] = p.failure
 				}
@@ -209,7 +221,14 @@ func (a *app) localOptions(p *pane) terminal.Options {
 		if p.dir != "" {
 			command = append(command, "--cd", p.dir)
 		}
+		if p.muxID != "" {
+			command = append(command, "--", "sh", "-c", programScript)
+			command = append(command, muxCommand(p)...)
+		}
 		return terminal.Options{Command: command}
+	}
+	if p.muxID != "" {
+		return terminal.Options{Command: muxCommand(p), Dir: expandHome(p.dir)}
 	}
 	o := terminal.Options{Dir: expandHome(p.dir), ShellIntegration: true}
 	if sh := a.shellFor(s.kind); sh != nil {
@@ -232,7 +251,12 @@ func (a *app) connectRemote(ctx context.Context, p *pane) (*terminal.Terminal, *
 	if err != nil {
 		return nil, nil, err
 	}
-	pty, err := openPTY(d.client, p.dir)
+	command := remoteStartCommand(p.dir)
+	if p.muxID != "" {
+		mux := muxCommand(p)
+		command = commandLine(mux[0], mux[1:])
+	}
+	pty, err := openPTY(d.client, command)
 	if err != nil {
 		_ = d.client.Close()
 		return nil, nil, err

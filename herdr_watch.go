@@ -49,13 +49,16 @@ type herdrPlace struct {
 }
 
 // herdrHostFor makes the host that runs herdr at pl.
-func (a *app) herdrHostFor(pl place) herdrHost {
+func (a *app) herdrHostFor(pl place) herdrHost { return a.programHost(pl, "") }
+
+// programHost makes the host that runs program at pl, "" being herdr.
+func (a *app) programHost(pl place, program string) herdrHost {
 	switch pl.kind {
 	case placeWSL:
-		return wslHerdr{distro: pl.distro}
+		return wslHerdr{distro: pl.distro, program: program}
 	case placeRemote:
 		r := *pl.remote
-		return &sshHerdr{remote: r, credentials: func(ctx context.Context) (sshCredentials, error) {
+		return &sshHerdr{remote: r, program: program, credentials: func(ctx context.Context) (sshCredentials, error) {
 			if r.Auth != authPassword {
 				return sshCredentials{}, nil
 			}
@@ -64,7 +67,7 @@ func (a *app) herdrHostFor(pl place) herdrHost {
 		}}
 	case placeLocal:
 	}
-	return localHerdr{setting: a.prefs.Get().HerdrPath}
+	return localHerdr{setting: a.prefs.Get().HerdrPath, program: program}
 }
 
 // watchHerdr starts following herdr at pl, or counts another watcher of it. The

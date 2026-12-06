@@ -231,8 +231,9 @@ type sshPTY struct {
 	stdout  io.Reader
 }
 
-// openPTY starts a shell on a pseudo-terminal of client, in dir when given.
-func openPTY(client *ssh.Client, dir string) (*sshPTY, error) {
+// openPTY runs command on a pseudo-terminal of client, or the account's shell
+// when it is "".
+func openPTY(client *ssh.Client, command string) (*sshPTY, error) {
 	session, err := client.NewSession()
 	if err != nil {
 		return nil, fmt.Errorf("open session: %w", err)
@@ -246,7 +247,7 @@ func openPTY(client *ssh.Client, dir string) (*sshPTY, error) {
 		err = session.RequestPty(termType, 24, 80, modes)
 	}
 	if err == nil {
-		if command := remoteStartCommand(dir); command != "" {
+		if command != "" {
 			err = session.Start(command)
 		} else {
 			err = session.Shell()

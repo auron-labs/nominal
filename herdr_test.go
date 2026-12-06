@@ -112,7 +112,7 @@ func TestPosixQuote(t *testing.T) {
 			}
 		}
 	}
-	if line := herdrCommandLine([]string{"a b"}); !strings.HasSuffix(line, " 'a b'") {
+	if line := commandLine("herdr", []string{"a b"}); !strings.HasSuffix(line, " 'a b'") {
 		t.Errorf("command line %q", line)
 	}
 }

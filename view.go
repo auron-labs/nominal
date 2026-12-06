@@ -218,6 +218,9 @@ func (a *app) programTitle(pn *pane) string {
 			return title
 		}
 	}
+	if pn.muxID != "" {
+		return a.muxTitle(pn)
+	}
 	if pn.term != nil {
 		return pn.term.Title()
 	}
@@ -272,7 +275,7 @@ func (a *app) tabMenu(m *ui.Menu) {
 	if len(t.panes) > 1 {
 		split = locales.CloseSplit()
 	}
-	if a.selected.kind != kindHerdr && m.Item(split).Chosen() {
+	if !mirrored(a.selected.kind) && m.Item(split).Chosen() {
 		a.toggleSplit()
 	}
 	if a.selected.kind == kindHerdr && m.Item(locales.NewWorkspace()).Chosen() {
@@ -334,7 +337,11 @@ func (a *app) panel(c *ui.Context, p *palette) {
 	panel.Radius(radiusMd)
 	panel.Children(func() {
 		t := a.selected.activeTab()
-		if t == nil {
+		switch {
+		case t == nil && isMux(a.selected.kind):
+			a.muxEmpty(c, p, a.selected)
+			return
+		case t == nil:
 			a.herdrEmpty(c, p, a.selected)
 			return
 		}

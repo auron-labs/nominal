@@ -1,0 +1,491 @@
+package main
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"mygo-terminal/locales"
+	"path"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/auron-labs/mygo/framework/errorreport"
+)
+
+// A multiplexer session shows the tmux or zellij sessions, or the herdr-core
+// terminals, at its place as its tabs. Each tab attaches to one in a terminal
+// of its own, where the multiplexer draws itself.
+const (
+	kindTmux      = "tmux"
+	kindZellij    = "zellij"
+	kindHerdrCore = "herdr-core"
+)
+
+// muxKinds are the multiplexers, in the order New session offers them. Each
+// is also the name of its program.
+var muxKinds = []string{kindTmux, kindZellij, kindHerdrCore}
+
+func isMux(kind string) bool { return slices.Contains(muxKinds, kind) }
+
+// mirrored reports whether a session of kind shows what a server at its place
+// has (herdr's panes, a multiplexer's sessions) rather than tabs of its own.
+func mirrored(kind string) bool { return kind == kindHerdr || isMux(kind) }
+
+// muxItem is a tmux or zellij session, or a herdr-core terminal.
+type muxItem struct {
+	// id is what attaching names: a session's name or a terminal's address.
+	id    string
+	title string
+	dir   string
+}
+
+func muxListArgs(kind string) []string {
+	switch kind {
+	case kindTmux:
+		return []string{"list-sessions", "-F", "#{session_name}\t#{session_path}"}
+	case kindZellij:
+		return []string{"list-sessions", "--no-formatting"}
+	}
+	return []string{"ls", "--json"}
+}
+
+func muxAttachArgs(kind, id string) []string {
+	if kind == kindTmux {
+		return []string{"attach-session", "-t", "=" + id}
+	}
+	return []string{"attach", id}
+}
+
+func muxKillArgs(kind, id string) []string {
+	switch kind {
+	case kindTmux:
+		return []string{"kill-session", "-t", "=" + id}
+	case kindZellij:
+		return []string{"kill-session", id}
+	}
+	return []string{"kill", id}
+}
+
+// parseMuxList reads what muxListArgs printed.
+func parseMuxList(kind string, out []byte) ([]muxItem, error) {
+	var items []muxItem
+	switch kind {
+	case kindTmux:
+		for line := range strings.Lines(string(out)) {
+			name, dir, _ := strings.Cut(strings.TrimRight(line, "\r\n"), "\t")
+			if name != "" {
+				items = append(items, muxItem{id: name, title: name, dir: dir})
+			}
+		}
+	case kindZellij:
+		// "name [Created 2m ago] (current)"; exited sessions would be
+		// resurrected by attaching, so they are left out.
+		for line := range strings.Lines(string(out)) {
+			fields := strings.Fields(line)
+			if len(fields) == 0 || strings.Contains(line, "(EXITED") || strings.HasPrefix(line, "No active zellij sessions") {
+				continue
+			}
+			items = append(items, muxItem{id: fields[0], title: fields[0]})
+		}
+	default:
+		var r struct {
+			Terminals []struct {
+				Address string `json:"address"`
+				Name    string `json:"name"`
+				Agent   string `json:"agent"`
+				Cwd     string `json:"cwd"`
+			} `json:"terminals"`
+		}
+		if err := json.Unmarshal(out, &r); err != nil {
+			return nil, fmt.Errorf("read herdr-core terminals: %w", err)
+		}
+		for _, t := range r.Terminals {
+			items = append(items, muxItem{id: t.Address, title: cmp.Or(t.Name, t.Agent, t.Address), dir: t.Cwd})
+		}
+	}
+	return items, nil
+}
+
+// muxNone reports whether a failed list means there is nothing to list: no
+// tmux server runs yet, or zellij has no session.
+func muxNone(err error) bool {
+	var he *herdrError
+	if !errors.As(err, &he) {
+		return false
+	}
+	for _, s := range []string{"no server running", "error connecting to", "No active zellij sessions"} {
+		if strings.Contains(he.Message, s) {
+			return true
+		}
+	}
+	return false
+}
+
+func listMux(ctx context.Context, h herdrHost, kind string) ([]muxItem, error) {
+	out, err := h.run(ctx, muxListArgs(kind)...)
+	if muxNone(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return parseMuxList(kind, out)
+}
+
+var unsafeName = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
+
+// muxName is a name for a new zellij session in dir that no listed one has.
+func muxName(dir string, items []muxItem) string {
+	base := strings.Trim(unsafeName.ReplaceAllString(path.Base(strings.ReplaceAll(dir, `\`, "/")), "-"), "-")
+	if base == "" {
+		base = "session"
+	}
+	name := base
+	for n := 2; slices.ContainsFunc(items, func(it muxItem) bool { return it.id == name }); n++ {
+		name = base + "-" + strconv.Itoa(n)
+	}
+	return name
+}
+
+// createMux starts a session, or terminal, of kind in dir without attaching
+// to it, and returns its id.
+func createMux(ctx context.Context, h herdrHost, kind, dir string, items []muxItem) (string, error) {
+	switch kind {
+	case kindTmux:
+		out, err := h.run(ctx, "new-session", "-d", "-P", "-F", "#{session_name}", "-c", dir)
+		return strings.TrimSpace(string(out)), err
+	case kindZellij:
+		name := muxName(dir, items)
+		_, err := h.run(ctx, "attach", "--create-background", name, "options", "--default-cwd", dir)
+		return name, err
+	}
+	out, err := h.run(ctx, "run", "--bg", "--json", "--no-parent", "--cwd", dir)
+	if err != nil {
+		return "", err
+	}
+	var t struct {
+		Address string `json:"address"`
+	}
+	if err := json.Unmarshal(out, &t); err != nil || t.Address == "" {
+		return "", fmt.Errorf("read the started herdr-core terminal %q: %w", out, err)
+	}
+	return t.Address, nil
+}
+
+// muxPlace is what the app knows of a multiplexer at a place with open
+// sessions of it. It is read and written on the main thread.
+type muxPlace struct {
+	host herdrHost
+	// refs counts the open sessions watching it.
+	refs   int
+	cancel context.CancelFunc
+	// items are the last listed; loaded is set once a list arrived. err is the
+	// last list's failure, which keeps the items.
+	items  []muxItem
+	loaded bool
+	err    error
+	home   string
+	poke   chan struct{}
+}
+
+func muxKey(s *session) string { return s.kind + "@" + s.place.key() }
+
+// newMuxHost makes the host that runs program at pl; tests replace it.
+func (a *app) newMuxHost(pl place, program string) herdrHost {
+	if a.programHosts != nil {
+		return a.programHosts(pl, program)
+	}
+	return a.programHost(pl, program)
+}
+
+// watchMux starts listing the multiplexer of s at its place, or counts
+// another watcher of it.
+func (a *app) watchMux(s *session) {
+	key := muxKey(s)
+	if mp := a.mux[key]; mp != nil {
+		mp.refs++
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	mp := &muxPlace{host: a.newMuxHost(s.place, s.kind), refs: 1, cancel: cancel, poke: make(chan struct{}, 1)}
+	if a.mux == nil {
+		a.mux = map[string]*muxPlace{}
+	}
+	a.mux[key] = mp
+	go a.pollMux(ctx, key, s.kind, mp)
+}
+
+// unwatchMux ends one watch; the last stops the listing and releases the host.
+func (a *app) unwatchMux(s *session) {
+	key := muxKey(s)
+	mp := a.mux[key]
+	if mp == nil {
+		return
+	}
+	if mp.refs--; mp.refs > 0 {
+		return
+	}
+	mp.cancel()
+	mp.host.release()
+	delete(a.mux, key)
+}
+
+func (a *app) pollMux(ctx context.Context, key, kind string, mp *muxPlace) {
+	defer errorreport.RecoverAndRepanicWithTags("mux.poll", kind)
+	tick := time.NewTicker(herdrPollInterval)
+	defer tick.Stop()
+	var home string
+	for {
+		pollCtx, cancel := context.WithTimeout(ctx, herdrTimeout)
+		var (
+			items []muxItem
+			err   error
+		)
+		if home == "" {
+			home, err = mp.host.home(pollCtx)
+		}
+		if err == nil {
+			items, err = listMux(pollCtx, mp.host, kind)
+		}
+		cancel()
+		a.update(func() { //nolint:contextcheck // runs on the main thread, outside the poll
+			if a.mux[key] != mp {
+				return
+			}
+			mp.err, mp.home = err, home
+			if err == nil {
+				mp.items, mp.loaded = items, true
+			}
+			for _, s := range a.sessions {
+				if s.started && muxKey(s) == key {
+					a.syncMuxSession(s)
+				}
+			}
+		})
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		case <-mp.poke:
+		}
+	}
+}
+
+func (a *app) pollMuxNow(s *session) {
+	if mp := a.mux[muxKey(s)]; mp != nil {
+		select {
+		case mp.poke <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// muxAsync runs work against the host of s off the main thread and calls done
+// with its error on it.
+func (a *app) muxAsync(s *session, work func(ctx context.Context, mp *muxPlace) error, done func(error)) {
+	mp := a.mux[muxKey(s)]
+	if mp == nil {
+		done(errHerdrNotWatched)
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), herdrTimeout)
+		defer cancel()
+		err := work(ctx, mp)
+		a.update(func() { done(err) })
+	}()
+}
+
+// syncMuxSession makes the session's tabs the listed items, keeping the tabs
+// of those still there. A multiplexer with nothing to list starts one in the
+// session's folder, once.
+func (a *app) syncMuxSession(s *session) {
+	mp := a.mux[muxKey(s)]
+	if mp == nil || !mp.loaded || mp.err != nil {
+		return
+	}
+	if len(mp.items) == 0 && !s.workspaceAsked {
+		s.workspaceAsked = true
+		a.newMuxTab(s, s.folder)
+		return
+	}
+	var shownID string
+	if t := s.activeTab(); t != nil {
+		shownID = t.panes[0].muxID
+	}
+	old := s.tabs
+	tabs := make([]*tab, 0, len(mp.items))
+	for _, it := range mp.items {
+		i := slices.IndexFunc(old, func(t *tab) bool { return t.panes[0].muxID == it.id })
+		if i >= 0 {
+			tabs = append(tabs, old[i])
+			old = slices.Delete(old, i, i+1)
+			continue
+		}
+		tabs = append(tabs, a.newMuxTabFor(s, it))
+	}
+	for _, t := range old {
+		for _, p := range t.panes {
+			p.close()
+		}
+	}
+	s.tabs = tabs
+	s.active = max(0, slices.IndexFunc(tabs, func(t *tab) bool { return t.panes[0].muxID == shownID }))
+	if s == a.selected && (s.activeTab() == nil || s.activeTab().panes[0].muxID != shownID) {
+		a.endFind()
+		a.filesFollow(a.activePane())
+	}
+}
+
+// newMuxTabFor makes the tab that attaches to it and starts its terminal.
+func (a *app) newMuxTabFor(s *session, it muxItem) *tab {
+	a.nextID++
+	pn := a.newPane(s, it.dir)
+	pn.muxID = it.id
+	a.start(pn)
+	return &tab{id: a.nextID, panes: []*pane{pn}, split: 50}
+}
+
+// newMuxTab starts a session, or terminal, in dir and shows its tab.
+func (a *app) newMuxTab(s *session, dir string) {
+	if !s.started {
+		return
+	}
+	s.workspaceAsked = true
+	var it muxItem
+	a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
+		home, err := mp.host.home(ctx)
+		if err != nil {
+			return err
+		}
+		it.dir = resolveHerdrFolder(dir, home)
+		it.id, err = createMux(ctx, mp.host, s.kind, it.dir, mp.items)
+		it.title = it.id
+		return err
+	}, func(err error) {
+		a.pollMuxNow(s)
+		if err != nil {
+			a.report(err)
+			return
+		}
+		if !slices.Contains(a.sessions, s) {
+			return
+		}
+		i := slices.IndexFunc(s.tabs, func(t *tab) bool { return t.panes[0].muxID == it.id })
+		if i < 0 {
+			s.tabs = append(s.tabs, a.newMuxTabFor(s, it))
+			i = len(s.tabs) - 1
+		}
+		a.selectTab(s, i)
+	})
+}
+
+// closeMuxTab ends the session, or terminal, a tab attaches to.
+func (a *app) closeMuxTab(s *session, t *tab) {
+	id := t.panes[0].muxID
+	a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
+		_, err := mp.host.run(ctx, muxKillArgs(s.kind, id)...)
+		return err
+	}, func(err error) {
+		a.report(err)
+		a.pollMuxNow(s)
+	})
+}
+
+// muxTitle is the listed name of what a pane attaches to, else its id.
+func (a *app) muxTitle(p *pane) string {
+	if mp := a.mux[muxKey(p.session)]; mp != nil {
+		if i := slices.IndexFunc(mp.items, func(it muxItem) bool { return it.id == p.muxID }); i >= 0 {
+			return mp.items[i].title
+		}
+	}
+	return p.muxID
+}
+
+// muxCommand is the program and arguments that attach a pane.
+func muxCommand(p *pane) []string {
+	return append([]string{p.session.kind}, muxAttachArgs(p.session.kind, p.muxID)...)
+}
+
+// muxDetectScript prints the path of each multiplexer installed.
+const muxDetectScript = `for p in tmux zellij herdr-core; do command -v "$p"; done; true`
+
+// detectMux finds, once, which multiplexers are installed at pl, for New
+// session. A prod remote is only asked once a session there was confirmed.
+func (a *app) detectMux(pl place) {
+	key := pl.key()
+	if a.muxFound[key] != nil || a.muxDetecting[key] {
+		return
+	}
+	if r := pl.remote; r != nil && r.Label == labelProd && a.prefs.Get().ConfirmProd &&
+		!slices.ContainsFunc(a.sessions, func(s *session) bool { return s.started && s.place.key() == key }) {
+		return
+	}
+	if a.muxFound == nil {
+		a.muxFound, a.muxDetecting = map[string][]string{}, map[string]bool{}
+	}
+	a.muxDetecting[key] = true
+	var h herdrHost
+	if pl.kind != placeLocal {
+		h = a.newMuxHost(pl, "sh")
+	}
+	go func() {
+		defer errorreport.RecoverAndRepanicWithTags("mux.detect", "mux")
+		ctx, cancel := context.WithTimeout(context.Background(), herdrTimeout)
+		defer cancel()
+		found, err := findMux(ctx, h)
+		a.update(func() {
+			delete(a.muxDetecting, key)
+			if err != nil {
+				log.Printf("find multiplexers on %s: %v", pl.label(), err)
+				return
+			}
+			a.muxFound[key] = found
+		})
+	}()
+}
+
+// findMux lists the multiplexers installed: on this computer when h is nil,
+// else where h runs sh.
+func findMux(ctx context.Context, h herdrHost) ([]string, error) {
+	found := []string{}
+	if h == nil {
+		for _, k := range muxKinds {
+			if _, err := findProgram(k); err == nil {
+				found = append(found, k)
+			}
+		}
+		return found, nil
+	}
+	defer h.release()
+	out, err := h.run(ctx, "-c", muxDetectScript)
+	if err != nil {
+		return nil, err
+	}
+	for _, line := range strings.Fields(string(out)) {
+		if k := path.Base(line); isMux(k) && !slices.Contains(found, k) {
+			found = append(found, k)
+		}
+	}
+	return found, nil
+}
+
+// muxOptions are the New session cards of the multiplexers found at pl.
+func (a *app) muxOptions(pl place) []kindOption {
+	found := a.muxFound[pl.key()]
+	options := make([]kindOption, 0, len(found))
+	for _, k := range found {
+		icon, caption := muxIcon(k), locales.MuxCaption(pl.label())
+		if k == kindHerdrCore {
+			caption = locales.HerdrCoreCaption(pl.label())
+		}
+		options = append(options, kindOption{kind: k, icon: icon, title: k, caption: caption, action: locales.OpenMux(k, pl.label())})
+	}
+	return options
+}

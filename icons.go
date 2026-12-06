@@ -66,10 +66,19 @@ func (a *app) sessionIcon(s *session) *ui.SVG {
 	switch {
 	case s.kind == kindHerdr:
 		return lucide.Bot()
+	case isMux(s.kind):
+		return muxIcon(s.kind)
 	case s.place.kind == placeRemote:
 		return lucide.Server()
 	}
 	return shellIcon(a.shellFor(s.kind))
+}
+
+func muxIcon(kind string) *ui.SVG {
+	if kind == kindHerdrCore {
+		return lucide.Boxes()
+	}
+	return lucide.Layers()
 }
 
 // placeIcon is the icon of a place's header.

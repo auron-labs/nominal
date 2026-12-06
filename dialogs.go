@@ -208,8 +208,11 @@ func (a *app) confirmCloseBusy(c *ui.Context) {
 	case ask.t != nil:
 		title = locales.CloseBusyTitle(a.paneTitle(ask.t.panes[0]))
 		message = locales.CloseBusyCommand()
-		if ask.t.panes[0].herdrPane != "" {
+		switch {
+		case ask.t.panes[0].herdrPane != "":
 			message = locales.CloseBusyMessage()
+		case ask.t.panes[0].muxID != "":
+			message = locales.CloseMuxMessage(ask.s.kind)
 		}
 	case ask.s != nil:
 		title, message = locales.CloseBusyTitle(ask.s.title()), locales.CloseBusySession(a.busyTabs(ask.s))

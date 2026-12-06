@@ -137,18 +137,57 @@ func herdrInstallPaths() []string {
 	return nil
 }
 
-// localHerdr runs the herdr of this computer.
+// programDirs are where programs are often installed outside the PATH an app
+// started from the desktop, or a non-login shell, has.
+func programDirs(home string) []string {
+	return []string{filepath.Join(home, ".local", "bin"), filepath.Join(home, ".cargo", "bin"), "/opt/homebrew/bin", "/usr/local/bin"}
+}
+
+// findProgram locates a program on this computer: on the PATH, else in
+// programDirs. It returns errHerdrMissing when there is none.
+func findProgram(name string) (string, error) {
+	if p, err := exec.LookPath(name); err == nil {
+		return p, nil
+	}
+	if home, err := os.UserHomeDir(); err == nil && runtime.GOOS != "windows" {
+		for _, dir := range programDirs(home) {
+			p := filepath.Join(dir, name)
+			if _, err := os.Stat(p); err == nil {
+				return p, nil
+			}
+		}
+	}
+	return "", errHerdrMissing
+}
+
+// programName is the program a host runs: program, else herdr.
+func programName(program string) string {
+	if program == "" {
+		return "herdr"
+	}
+	return program
+}
+
+// localHerdr runs the herdr of this computer, or another program.
 type localHerdr struct {
 	// setting is the herdr path from Settings, or "".
 	setting string
+	// program is the program run instead of herdr, or "".
+	program string
 }
 
 func (h localHerdr) command(ctx context.Context, args []string) (*exec.Cmd, error) {
-	path, _, err := findHerdr(h.setting)
+	var path string
+	var err error
+	if h.program != "" {
+		path, err = findProgram(h.program)
+	} else {
+		path, _, err = findHerdr(h.setting)
+	}
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.CommandContext(ctx, path, args...) //nolint:gosec // the user's own herdr
+	cmd := exec.CommandContext(ctx, path, args...) //nolint:gosec // the user's own program
 	hideConsole(cmd)
 	return cmd, nil
 }
@@ -243,11 +282,11 @@ func (p *procStream) Close() error {
 	return nil
 }
 
-// wslHerdr runs the herdr inside a WSL distribution.
-type wslHerdr struct{ distro string }
+// wslHerdr runs the herdr, or program, inside a WSL distribution.
+type wslHerdr struct{ distro, program string }
 
 func (h wslHerdr) command(ctx context.Context, args []string) *exec.Cmd {
-	full := append([]string{"-d", h.distro, "--", "sh", "-c", herdrScript, "herdr"}, args...)
+	full := append([]string{"-d", h.distro, "--", "sh", "-c", programScript, programName(h.program)}, args...)
 	cmd := exec.CommandContext(ctx, "wsl.exe", full...) //nolint:gosec // the user's own distribution and herdr arguments
 	hideConsole(cmd)
 	return cmd
@@ -277,15 +316,15 @@ func (h wslHerdr) home(ctx context.Context) (string, error) {
 
 func (wslHerdr) release() {}
 
-// herdrScript runs herdr with a PATH that has the installer's folder, which a
-// non-login shell lacks.
-const herdrScript = herdrPath + `exec herdr "$@"`
+// programScript runs the program named by $0 with a PATH that has the
+// folders installers use, which a non-login shell lacks.
+const programScript = programPath + `exec "$0" "$@"`
 
 // startServerScript starts a herdr server that survives the shell that
 // started it.
-const startServerScript = herdrPath + `setsid -f herdr server >/dev/null 2>&1 </dev/null || nohup herdr server >/dev/null 2>&1 </dev/null &`
+const startServerScript = programPath + `setsid -f herdr server >/dev/null 2>&1 </dev/null || nohup herdr server >/dev/null 2>&1 </dev/null &`
 
-const herdrPath = `PATH="$HOME/.local/bin:$PATH"; `
+const programPath = `PATH="$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"; `
 
 // posixQuote quotes s as one word for a POSIX shell and for fish, which a
 // remote may run a command in. Quotes and backslashes go outside the single
@@ -296,20 +335,21 @@ func posixQuote(s string) string {
 
 var quoteEscapes = strings.NewReplacer(`'`, `'\''`, `\`, `'\\'`)
 
-// herdrCommandLine is the command line that runs herdr with args on a remote.
-func herdrCommandLine(args []string) string {
+// commandLine is the command line that runs program with args on a remote.
+func commandLine(program string, args []string) string {
 	words := make([]string, 0, 4+len(args))
-	words = append(words, "sh", "-c", posixQuote(herdrScript), "herdr")
+	words = append(words, "sh", "-c", posixQuote(programScript), posixQuote(program))
 	for _, a := range args {
 		words = append(words, posixQuote(a))
 	}
 	return strings.Join(words, " ")
 }
 
-// sshHerdr runs the herdr of a remote over its own SSH connection, opened on
-// first use.
+// sshHerdr runs the herdr, or program, of a remote over its own SSH
+// connection, opened on first use.
 type sshHerdr struct {
-	remote remote
+	remote  remote
+	program string
 	// credentials reads the remote's password when it signs in with one.
 	credentials func(ctx context.Context) (sshCredentials, error)
 
@@ -370,7 +410,7 @@ func (h *sshHerdr) sshClient(ctx context.Context) (*ssh.Client, error) {
 }
 
 func (h *sshHerdr) run(ctx context.Context, args ...string) ([]byte, error) {
-	return h.exec(ctx, herdrCommandLine(args))
+	return h.exec(ctx, commandLine(programName(h.program), args))
 }
 
 func (h *sshHerdr) exec(ctx context.Context, command string) ([]byte, error) {
@@ -420,7 +460,7 @@ func (h *sshHerdr) stream(ctx context.Context, args ...string) (io.ReadWriteClos
 		st.stdout, err = s.StdoutPipe()
 	}
 	if err == nil {
-		err = s.Start(herdrCommandLine(args))
+		err = s.Start(commandLine(programName(h.program), args))
 	}
 	if err != nil {
 		_ = s.Close()
