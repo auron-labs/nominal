@@ -190,6 +190,9 @@ func (a *app) tabView(c *ui.Context, p *palette, s *session, i int, t *tab) {
 		if s.tabMuted(t) {
 			mutedMark(c, p)
 		}
+		if slices.ContainsFunc(t.panes, a.paneRunning) {
+			stateDot(c, p.connected)
+		}
 		closeColor := p.iconFaint
 		closeBtn := ui.ButtonBase(c.Key("close")).Size(18, 18).Radius(4).Center().Label(locales.CloseTab()).Shrink(0)
 		if closeBtn.Hovered() {

@@ -57,6 +57,9 @@ type muxItem struct {
 	agent *herdrAgent
 	// lost is set while herdr-core recovers a terminal whose program was lost.
 	lost bool
+	// program is what runs in front of a herdr-core terminal's shell, "" while
+	// the shell is.
+	program string
 }
 
 func muxListArgs(kind string) []string {
@@ -210,10 +213,12 @@ type muxPlace struct {
 	// layout document.
 	workspaces []muxWorkspace
 	doc        coreDoc
-	err        error
-	home       string
-	poke       chan struct{}
-	attention  attentionState
+	// commands are the commands running in herdr-core's terminals, by id.
+	commands  map[string]commandRun
+	err       error
+	home      string
+	poke      chan struct{}
+	attention attentionState
 }
 
 func muxKey(s *session) string { return s.kind + "@" + s.place.key() }
@@ -344,6 +349,9 @@ func (a *app) muxListed(key, kind string, mp *muxPlace, home string, items []mux
 		}
 		if kind == kindHerdrCore {
 			a.notifyAgents(&mp.attention, func(s *session) bool { return muxKey(s) == key })
+			if i := slices.IndexFunc(a.sessions, func(s *session) bool { return muxKey(s) == key }); err == nil && i >= 0 {
+				a.trackCoreCommands(a.sessions[i], mp)
+			}
 		}
 	})
 }

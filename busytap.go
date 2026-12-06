@@ -30,7 +30,8 @@ type busyTap struct {
 }
 
 // newBusyTap wraps r; set is called, on the goroutine that reads, whenever
-// the shell starts or finishes a command, and with false when r ends.
+// the shell starts or finishes a command. The end of r is not a command
+// finishing, so it calls nothing.
 func newBusyTap(r io.Reader, set func(busy bool)) *busyTap {
 	return &busyTap{r: r, set: set}
 }
@@ -39,9 +40,6 @@ func (t *busyTap) Read(b []byte) (int, error) {
 	n, err := t.r.Read(b)
 	for _, c := range b[:n] {
 		t.step(c)
-	}
-	if err != nil {
-		t.mark(false)
 	}
 	return n, err //nolint:wrapcheck // io.Reader contract
 }

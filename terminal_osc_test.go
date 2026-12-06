@@ -29,11 +29,11 @@ func TestBusyTapFollowsOSC133(t *testing.T) {
 	}{
 		{"BEL", []string{"x\x1b]133;C\x07out\x1b]133;D;0\x07"}, []bool{true, false}},
 		{"ST", []string{"\x1b]133;C\x1b\\ out \x1b]133;D\x1b\\"}, []bool{true, false}},
-		{"split in the introducer", []string{"out\x1b", "]13", "3;", "C\x07"}, []bool{true, false}},
+		{"split in the introducer", []string{"out\x1b", "]13", "3;", "C\x07"}, []bool{true}},
 		{"split in the terminator", []string{"\x1b]133;C;aid=1\x1b", "\\", "\x1b]133;D;1\x07"}, []bool{true, false}},
 		{"prompt start ends it", []string{"\x1b]133;C\x07", "\x1b]133;A\x07"}, []bool{true, false}},
 		{"other sequences", []string{"\x1b]0;C\x07\x1b]1337;133;C\x07\x1b[31mC\x1b]133;B\x07"}, nil},
-		{"ends with the stream", []string{"\x1b]133;C\x07"}, []bool{true, false}},
+		{"the stream ending is no finish", []string{"\x1b]133;C\x07"}, []bool{true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var got []bool
@@ -72,7 +72,7 @@ func sshPane(t *testing.T) (*app, *ui.Tester, *session, *pane) {
 func TestSSHPaneBusyFromShellIntegration(t *testing.T) {
 	a, tt, s, p := sshPane(t)
 	p.term.Send([]byte("\x1b]133;C\x07"))
-	waitFor(t, tt, func() bool { return p.busy })
+	waitFor(t, tt, func() bool { return p.command.running() })
 
 	a.closeTab(s, s.tabs[0])
 	tt.Frame()
@@ -92,10 +92,53 @@ func TestSSHPaneBusyFromShellIntegration(t *testing.T) {
 	click(t, tt, "Cancel")
 
 	p.term.Send([]byte("\x1b]133;D;0\x07"))
-	waitFor(t, tt, func() bool { return !p.busy })
+	waitFor(t, tt, func() bool { return !p.command.running() })
 	a.closeTab(s, s.tabs[0])
 	if a.closeOpen || len(a.sessions) != 0 {
 		t.Fatal("an idle shell was asked about")
+	}
+}
+
+func TestLongSSHCommandNotifiesOnceOutOfSight(t *testing.T) {
+	a, tt, s, first := sshPane(t)
+	var notes []string
+	var show func()
+	a.notify = func(title, body string, c func()) { notes, show = append(notes, title+": "+body), c }
+	run := func(p *pane) {
+		p.term.Send([]byte("\x1b]133;C\x07"))
+		waitFor(t, tt, func() bool { return p.command.running() })
+		p.term.Send([]byte("\x1b]133;D;0\x07"))
+		waitFor(t, tt, func() bool { return !p.command.running() })
+	}
+
+	// Too short, then in view: nothing.
+	run(first)
+	a.commandNotice = 0
+	run(first)
+	if len(notes) != 0 {
+		t.Fatalf("notified %q", notes)
+	}
+
+	a.newTab(s)
+	waitFor(t, tt, func() bool { return a.activePane().status == statusConnected })
+	run(first)
+	if len(notes) != 1 || s.tabs[0].alerts != 1 {
+		t.Fatalf("notes %q, alerts %d", notes, s.tabs[0].alerts)
+	}
+	show()
+	if a.activePane() != first {
+		t.Fatal("the notification does not show the pane")
+	}
+
+	// A dropped connection is no finish.
+	notes = nil
+	a.newTab(s)
+	first.term.Send([]byte("\x1b]133;C\x07"))
+	waitFor(t, tt, func() bool { return first.command.running() })
+	a.connectionLost(first, "gone", false)
+	tt.Frame()
+	if len(notes) != 0 || first.command.running() {
+		t.Fatalf("notes %q, running %v", notes, first.command.running())
 	}
 }
 

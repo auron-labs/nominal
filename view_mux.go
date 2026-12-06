@@ -31,13 +31,19 @@ func (a *app) muxWorkspaces(c *ui.Context, p *palette, s *session) {
 	}
 }
 
-// coreAgentsStatus is the state the agents of a herdr-core workspace show as,
-// or of all of them for workspace "": one waiting for the user, else one
-// working.
+// coreAgentsStatus is the state the agents and commands of a herdr-core
+// workspace show as, or of all of them for workspace "": an agent waiting for
+// the user, else an agent working or a command running.
 func coreAgentsStatus(mp *muxPlace, workspace string) agentStatus {
 	status := agentIdle
 	for _, it := range mp.items {
-		if it.agent == nil || workspace != "" && it.workspace != workspace {
+		if workspace != "" && it.workspace != workspace {
+			continue
+		}
+		if _, running := mp.commands[it.id]; running {
+			status = agentWorking
+		}
+		if it.agent == nil {
 			continue
 		}
 		switch it.agent.AgentStatus {

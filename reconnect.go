@@ -39,7 +39,7 @@ func (a *app) connectionLost(p *pane, cause string, retry bool) {
 		p.recon = r
 	}
 	r.stop()
-	p.status, p.failure, p.busy = statusFailed, cause, false
+	p.status, p.failure, p.command = statusFailed, cause, commandRun{}
 	if !retry {
 		return
 	}

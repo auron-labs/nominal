@@ -70,9 +70,9 @@ type pane struct {
 	lost bool
 	// prefixed is set while herdr's prefix waits for its key.
 	prefixed bool
-	// busy is whether a command runs in an SSH pane's shell, as its OSC 133
-	// markers say.
-	busy bool
+	// command is what runs in front of a local or SSH pane's shell: read from
+	// the system locally, and from the shell's OSC 133 markers over SSH.
+	command commandRun
 	// recon is set while an SSH pane that lost its connection shows its last
 	// frame, with term the ended terminal, until it connects again.
 	recon *reconnection
@@ -155,6 +155,7 @@ func (a *app) start(p *pane) {
 				_ = p.term.Close()
 			}
 			p.term, p.status = term, statusConnected
+			a.startCommandWatch(p)
 			if d != nil {
 				p.client, p.authLabel, p.latency = d.client, d.authLabel, d.elapsed
 				delete(a.remoteErr, p.remote().ID)
@@ -277,8 +278,8 @@ func (a *app) connectRemote(ctx context.Context, p *pane, shared *sshHerdr) (*te
 	if err != nil {
 		return nil, nil, err
 	}
-	pty.stdout = newBusyTap(pty.stdout, func(busy bool) { a.update(func() { p.busy = busy }) })
-	o := a.termOptions(p, terminal.Options{Conn: pty}) //nolint:contextcheck // the notification click runs on the main thread, not under this context
+	pty.stdout = newBusyTap(pty.stdout, func(busy bool) { a.update(func() { a.setCommand(p, busy, "") }) }) //nolint:contextcheck // runs on the main thread, not under the dial's context
+	o := a.termOptions(p, terminal.Options{Conn: pty})                                                      //nolint:contextcheck // the notification click runs on the main thread, not under this context
 	if p.muxID == "" {
 		a.watchDrop(p, pty, &o) //nolint:contextcheck // the drop is handled on the main thread, not under this context
 	}
@@ -343,6 +344,7 @@ func (a *app) termOptions(p *pane, o terminal.Options) terminal.Options {
 			if p.status == statusConnected {
 				p.status = statusClosed
 			}
+			p.command = commandRun{} // ended with the shell, not finished
 		})
 	}
 	o.OnTitle = func(string) { a.update(func() {}) } // the tab bar and window title read it each frame

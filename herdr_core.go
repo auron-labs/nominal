@@ -244,6 +244,9 @@ func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos map[str
 				it := muxItem{id: t.Address, title: coreTitle(t, home), dir: t.Cwd, workspace: w.ID, agent: coreAgent(t), lost: t.Lost}
 				if t.Foreground != nil {
 					it.dir = t.Foreground.Cwd
+					if _, shell := shellNames[t.Foreground.Name]; !shell {
+						it.program = t.Foreground.Name
+					}
 				}
 				if i == 0 {
 					it.splitPercent = tb.Split

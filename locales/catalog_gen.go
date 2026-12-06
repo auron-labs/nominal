@@ -1252,6 +1252,26 @@ func (msgs Messages) WarnBusyCaption() string {
 	return Catalog.Format(msgs.locale, "warnBusyCaption", nil)
 }
 
+// NotifyCommands says "Notify when a long command finishes"
+// in the language the app shows.
+func NotifyCommands() string { return In(i18n.Locale()).NotifyCommands() }
+
+// NotifyCommands says "Notify when a long command finishes"
+// in the language of msgs.
+func (msgs Messages) NotifyCommands() string {
+	return Catalog.Format(msgs.locale, "notifyCommands", nil)
+}
+
+// NotifyCommandsCaption says "Desktop notification when a command that ran for 30 seconds or more finishes, unless you are looking at it."
+// in the language the app shows.
+func NotifyCommandsCaption() string { return In(i18n.Locale()).NotifyCommandsCaption() }
+
+// NotifyCommandsCaption says "Desktop notification when a command that ran for 30 seconds or more finishes, unless you are looking at it."
+// in the language of msgs.
+func (msgs Messages) NotifyCommandsCaption() string {
+	return Catalog.Format(msgs.locale, "notifyCommandsCaption", nil)
+}
+
 // CopyOnSelect says "Copy on select"
 // in the language the app shows.
 func CopyOnSelect() string { return In(i18n.Locale()).CopyOnSelect() }
@@ -2622,6 +2642,18 @@ func AgentFinished(workspace string, place string) string {
 // in the language of msgs.
 func (msgs Messages) AgentFinished(workspace string, place string) string {
 	return Catalog.Format(msgs.locale, "agentFinished", map[string]any{"workspace": workspace, "place": place})
+}
+
+// CommandFinished says "{where} · {place} · finished"
+// in the language the app shows.
+func CommandFinished(where string, place string) string {
+	return In(i18n.Locale()).CommandFinished(where, place)
+}
+
+// CommandFinished says "{where} · {place} · finished"
+// in the language of msgs.
+func (msgs Messages) CommandFinished(where string, place string) string {
+	return Catalog.Format(msgs.locale, "commandFinished", map[string]any{"where": where, "place": place})
 }
 
 // MuteNotifications says "Mute notifications"

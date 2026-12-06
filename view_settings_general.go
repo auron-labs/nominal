@@ -30,6 +30,8 @@ func (a *app) generalPage(c *ui.Context, p *palette) {
 				func(p *preferences, v bool) { p.ConfirmProd = v }),
 			a.switchRow(c, p, "warn-busy", locales.WarnBusy(), locales.WarnBusyCaption(), prefs.WarnBusy,
 				func(p *preferences, v bool) { p.WarnBusy = v }),
+			a.switchRow(c, p, "notify-commands", locales.NotifyCommands(), locales.NotifyCommandsCaption(), prefs.NotifyCommands,
+				func(p *preferences, v bool) { p.NotifyCommands = v }),
 			a.switchRow(c, p, "copy-on-select", locales.CopyOnSelect(), locales.CopyOnSelectCaption(), prefs.CopyOnSelect,
 				func(p *preferences, v bool) { p.CopyOnSelect = v }),
 		)

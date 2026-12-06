@@ -55,10 +55,11 @@ var (
 	// "local:herdr", "wsl:<distro>[:herdr]" or "remote:<id>[:herdr]".
 	defaultTargetKey = settings.NewKey("session.default_target", "", nil)
 	// defaultFolderKey is "" (home), "last" (the last folder used) or a path.
-	defaultFolderKey = settings.NewKey("session.default_folder", "", nil)
-	lastFolderKey    = settings.NewKey("session.last_folder", "", nil)
-	confirmProdKey   = settings.NewKey("safety.confirm_prod", true, nil)
-	warnBusyKey      = settings.NewKey("safety.warn_busy", true, nil)
+	defaultFolderKey  = settings.NewKey("session.default_folder", "", nil)
+	lastFolderKey     = settings.NewKey("session.last_folder", "", nil)
+	confirmProdKey    = settings.NewKey("safety.confirm_prod", true, nil)
+	notifyCommandsKey = settings.NewKey("terminal.notify_commands", true, nil)
+	warnBusyKey       = settings.NewKey("safety.warn_busy", true, nil)
 	// openWithKey is "" (the first editor found), "system", "custom" or an editor's key.
 	openWithKey         = settings.NewKey("files.open_with", "", nil)
 	openCommandKey      = settings.NewKey("files.open_command", "", nil)
@@ -100,7 +101,7 @@ var (
 // preferenceKeys is every key openDatabase registers.
 var preferenceKeys = []settings.Definition{
 	themeKey, errorReportsKey, launchKey, defaultTargetKey, defaultFolderKey, lastFolderKey,
-	confirmProdKey, warnBusyKey, copyOnSelectKey, openWithKey, openCommandKey, autoUpdateChecksKey, lastUpdateCheckKey,
+	confirmProdKey, warnBusyKey, notifyCommandsKey, copyOnSelectKey, openWithKey, openCommandKey, autoUpdateChecksKey, lastUpdateCheckKey,
 	uiFontKey, uiFontSizeKey, terminalFontKey, terminalFontSizeKey, lineHeightKey, ligaturesKey,
 	cursorKey, cursorBlinkKey, scrollbackKey, terminalThemeDarkKey, terminalThemeLightKey, favouriteThemesKey,
 	herdrPathKey, herdrProjectsPathKey, herdrWorktreePatternKey, herdrDefaultAgentKey, herdrNotifyKey, herdrNotifyDoneKey, herdrShowAttentionKey,
@@ -118,6 +119,7 @@ type preferences struct {
 	LastFolder      string
 	ConfirmProd     bool
 	WarnBusy        bool
+	NotifyCommands  bool
 	CopyOnSelect    bool
 	OpenWith        string
 	OpenCommand     string
@@ -153,7 +155,7 @@ type preferences struct {
 func defaultPreferences() preferences {
 	return preferences{
 		Theme: themeSystem, ErrorReports: true,
-		Launch: launchRestore, ConfirmProd: true, WarnBusy: true, AutoUpdateCheck: true,
+		Launch: launchRestore, ConfirmProd: true, WarnBusy: true, NotifyCommands: true, AutoUpdateCheck: true,
 		UIFont: defaultUIFont, UIFontSize: defaultFontSize,
 		TerminalFont: defaultTerminalFont, TerminalFontSize: defaultFontSize,
 		LineHeight: defaultLineHeight, Ligatures: true, Cursor: cursorBlock, CursorBlink: true,
@@ -185,6 +187,8 @@ func loadPreferences(ctx context.Context, values *settings.Values) (preferences,
 	p.ConfirmProd, err = settings.Get(ctx, values, confirmProdKey)
 	load(err)
 	p.WarnBusy, err = settings.Get(ctx, values, warnBusyKey)
+	load(err)
+	p.NotifyCommands, err = settings.Get(ctx, values, notifyCommandsKey)
 	load(err)
 	p.CopyOnSelect, err = settings.Get(ctx, values, copyOnSelectKey)
 	load(err)
@@ -251,6 +255,7 @@ func (p preferences) save(ctx context.Context, values *settings.Values) error {
 		settings.Set(ctx, values, lastFolderKey, p.LastFolder),
 		settings.Set(ctx, values, confirmProdKey, p.ConfirmProd),
 		settings.Set(ctx, values, warnBusyKey, p.WarnBusy),
+		settings.Set(ctx, values, notifyCommandsKey, p.NotifyCommands),
 		settings.Set(ctx, values, copyOnSelectKey, p.CopyOnSelect),
 		settings.Set(ctx, values, openWithKey, p.OpenWith),
 		settings.Set(ctx, values, openCommandKey, p.OpenCommand),

@@ -240,6 +240,8 @@
   "confirmProdCaption": "Ask first when opening a session on a remote labelled prod.",
   "warnBusy": "Warn when closing a busy tab",
   "warnBusyCaption": "When a command is still running in it.",
+  "notifyCommands": "Notify when a long command finishes",
+  "notifyCommandsCaption": "Desktop notification when a command that ran for 30 seconds or more finishes, unless you are looking at it.",
   "copyOnSelect": "Copy on select",
   "copyOnSelectCaption": "Selecting terminal text copies it to the clipboard.",
   "updatesAndPrivacy": "Updates and privacy",
@@ -629,6 +631,19 @@
       "workspace": {
         "type": "String",
         "example": "export-guard"
+      },
+      "place": {
+        "type": "String",
+        "example": "This PC"
+      }
+    }
+  },
+  "commandFinished": "{where} · {place} · finished",
+  "@commandFinished": {
+    "placeholders": {
+      "where": {
+        "type": "String",
+        "example": "checkout-api"
       },
       "place": {
         "type": "String",

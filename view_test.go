@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -605,4 +606,30 @@ func TestDoubleClickingTheDividerEvensTheSplit(t *testing.T) {
 		tt.Frame()
 	}
 	t.Fatal("split not reset")
+}
+
+func TestLocalCommandFinishes(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows consoles have no foreground process")
+	}
+	a, tt := newTestApp(t)
+	a.commandNotice = 0
+	var notes []string
+	a.notify = func(title, _ string, _ func()) { notes = append(notes, title) }
+	a.shells = []localShell{{Name: "sh", Path: "/bin/sh", Default: true}}
+	s := a.openSession(place{kind: placeLocal}, a.shells[0].key(), "~")
+	p := a.activePane()
+	waitFor(t, tt, func() bool { return p.status == statusConnected })
+	t.Cleanup(a.closeAll)
+	a.newTab(s)
+
+	p.term.Send([]byte("sleep 2\r"))
+	waitFor(t, tt, func() bool { return p.command.running() })
+	if p.command.name != "sleep" || !a.paneBusy(p) {
+		t.Fatalf("running %+v", p.command)
+	}
+	waitFor(t, tt, func() bool { return !p.command.running() })
+	if !slices.Equal(notes, []string{"sleep"}) {
+		t.Fatalf("notes %q", notes)
+	}
 }

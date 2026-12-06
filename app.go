@@ -172,6 +172,8 @@ type app struct {
 	focused func() bool
 	// notifyHold is how long a notification waits for the agent to settle.
 	notifyHold time.Duration
+	// commandNotice is how long a command must run for its end to be told of.
+	commandNotice time.Duration
 	// readHold is how long a tab stays in view before its alerts clear; shown
 	// is the tab being timed.
 	readHold time.Duration
@@ -188,7 +190,7 @@ type app struct {
 }
 
 func newApp(st *store, prefs *state.Cell[preferences]) *app {
-	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, themes: map[string]*terminal.Theme{}, loads: map[string]*placeLoad{}, forwards: map[forwardKey]*forward{}, openURL: openURL, loadEvery: loadInterval, notifyHold: notifyHold, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile(), launchFile: launchFile}
+	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, themes: map[string]*terminal.Theme{}, loads: map[string]*placeLoad{}, forwards: map[forwardKey]*forward{}, openURL: openURL, loadEvery: loadInterval, notifyHold: notifyHold, commandNotice: commandNotice, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile(), launchFile: launchFile}
 }
 
 // load reads the saved remotes, hidden shells and sessions and finds the local

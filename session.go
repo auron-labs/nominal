@@ -359,15 +359,13 @@ func (a *app) requestCloseSession(s *session) {
 	a.closeSession(s)
 }
 
-// paneBusy is whether a command runs in a pane: in an SSH shell as far as its
-// OSC 133 markers tell, or an agent works or waits for the user in a herdr
-// pane. A local shell is
-// never busy: the terminal does not report its foreground process.
+// paneBusy is whether a command runs in a pane, or an agent works or waits for
+// the user in it.
 func (a *app) paneBusy(p *pane) bool {
 	if p.herdrPane != "" {
 		return atStake(a.paneAgent(p))
 	}
-	return p.busy || atStake(a.paneAgent(p))
+	return a.paneRunning(p) || atStake(a.paneAgent(p))
 }
 
 func (a *app) tabBusy(t *tab) bool { return slices.ContainsFunc(t.panes, a.paneBusy) }

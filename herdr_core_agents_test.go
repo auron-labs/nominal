@@ -67,3 +67,56 @@ func TestHerdrCoreAgents(t *testing.T) {
 		t.Fatal("an errored agent is not listed as waiting")
 	}
 }
+
+func TestHerdrCoreCommandFinishes(t *testing.T) {
+	// No herdr-core to attach with: the tabs' terminals fail to start.
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	a, tt := newTestApp(t)
+	a.commandNotice, a.notifyHold = 0, testHold
+	f := &fakeCore{}
+	f.add("/home/dev/src/foo", "")
+	f.add("/home/dev/src/bar", "")
+	a.programHosts = func(place, string) herdrHost { return f }
+	var notes []string
+	var show func()
+	a.notify = func(title, body string, c func()) { notes, show = append(notes, title+": "+body), c }
+
+	s := a.openSession(place{kind: placeLocal}, kindHerdrCore, "~")
+	waitFor(t, tt, func() bool { return s.workspace == "t1" && len(s.tabs) == 1 })
+	mp := a.mux[muxKey(s)]
+
+	// A command in another workspace shows as working, and its end is told of.
+	f.exec("t2", "cargo")
+	a.pollMuxNow(s)
+	waitFor(t, tt, func() bool { return coreAgentsStatus(mp, "t2") == agentWorking })
+	f.cd("t2", "/home/dev/src/bar")
+	a.pollMuxNow(s)
+	waitFor(t, tt, func() bool { return len(notes) == 1 })
+	if notes[0] != "cargo: bar · This computer · finished" || coreAgentsStatus(mp, "t2") != agentIdle {
+		t.Fatalf("notes %q", notes)
+	}
+	show()
+	if s.workspace != "t2" {
+		t.Fatalf("showing %q", s.workspace)
+	}
+
+	// A command in view, and an agent, are not told of; the shown tab is busy.
+	f.exec("t2", "vim")
+	a.pollMuxNow(s)
+	waitFor(t, tt, func() bool { return a.paneRunning(s.tabs[0].panes[0]) })
+	if !a.paneBusy(s.tabs[0].panes[0]) {
+		t.Fatal("a running command does not make its tab busy")
+	}
+	f.cd("t2", "/home/dev/src/bar")
+	f.exec("t1", "claude")
+	f.report("t1", "working")
+	a.pollMuxNow(s)
+	waitFor(t, tt, func() bool { return !a.paneRunning(s.tabs[0].panes[0]) })
+	f.cd("t1", "/home/dev/src/foo")
+	a.pollMuxNow(s)
+	settle(a, tt)
+	if len(notes) != 1 {
+		t.Fatalf("notes %q", notes)
+	}
+}
