@@ -82,6 +82,16 @@ func TestHerdrCoreWorkspaces(t *testing.T) {
 		t.Fatalf("tabs = %v", got)
 	}
 
+	// The tab bar names the program in front, and the folder under a shell.
+	tabLabel := func() string { label, _ := a.tabLabel(s.tabs[0].panes[0]); return label }
+	if got := tabLabel(); got != "~/src/baz" {
+		t.Fatalf("tab bar shows %q", got)
+	}
+	f.exec("t3", "vim")
+	a.pollMuxNow(s)
+	waitFor(t, tt, func() bool { return tabLabel() == "vim" })
+	f.cd("t3", "/home/dev/src/baz")
+
 	// A new tab joins the shown workspace; a new workspace is shown alone.
 	a.newTab(s)
 	waitFor(t, tt, func() bool { return len(s.tabs) == 2 })
