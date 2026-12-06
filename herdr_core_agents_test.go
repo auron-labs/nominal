@@ -13,9 +13,9 @@ func TestHerdrCoreAgents(t *testing.T) {
 	f := &fakeCore{}
 	f.add("/home/dev/src/foo", "")
 	f.exec("t1", "claude")
-	f.report("t1", "blocked", "claude")
+	f.report("t1", "blocked")
 	f.add("/home/dev/src/foo", "t1") // a shell that still holds a program's last report
-	f.report("t2", "blocked", "claude")
+	f.report("t2", "blocked")
 	a.programHosts = func(place, string) herdrHost { return f }
 	var notes []string
 	a.notify = func(_, body string, _ func()) { notes = append(notes, body) }
@@ -35,7 +35,7 @@ func TestHerdrCoreAgents(t *testing.T) {
 	}
 
 	setState := func(state string) {
-		f.report("t1", state, "claude")
+		f.report("t1", state)
 		a.pollMuxNow(s)
 		want := map[string]agentStatus{"working": agentWorking, "blocked": agentBlocked, "error": agentBlocked}[state]
 		waitFor(t, tt, func() bool { return a.paneAgent(s.tabs[0].panes[0]).AgentStatus == want })

@@ -23,10 +23,7 @@ func TestListHerdrCoreGroupsWorkspaces(t *testing.T) {
 	f.add("/srv/site", "")
 	repos := map[string]string{}
 
-	items, workspaces, err := listHerdrCore(context.Background(), f, "/home/dev", repos)
-	if err != nil {
-		t.Fatal(err)
-	}
+	items, workspaces := buildHerdrCore(context.Background(), f, "/home/dev", repos, f.list())
 	want := []muxWorkspace{{id: "t1", name: "app"}, {id: "t3", name: "~"}, {id: "t4", name: "site"}}
 	if !slices.Equal(workspaces, want) {
 		t.Fatalf("workspaces = %+v", workspaces)
@@ -38,8 +35,8 @@ func TestListHerdrCoreGroupsWorkspaces(t *testing.T) {
 	// A workspace is named after the folder its first tab is in now, and a
 	// folder's repository is looked up once.
 	f.cd("t4", "/srv/other")
-	if _, workspaces, err = listHerdrCore(context.Background(), f, "/home/dev", repos); err != nil || workspaces[2].name != "other" {
-		t.Fatalf("workspaces = %+v, %v", workspaces, err)
+	if _, workspaces = buildHerdrCore(context.Background(), f, "/home/dev", repos, f.list()); workspaces[2].name != "other" {
+		t.Fatalf("workspaces = %+v", workspaces)
 	}
 	if f.execs != 2 {
 		t.Fatalf("looked up repositories %d times", f.execs)
@@ -126,11 +123,14 @@ func TestHerdrCoreSplits(t *testing.T) {
 
 	// Closing the split ends its terminal; closing the tab ends both.
 	a.toggleSplit()
-	waitFor(t, tt, func() bool { return len(f.list()) == 1 })
+	waitFor(t, tt, func() bool { return len(f.list()) == 1 && len(a.mux[muxKey(s)].items) == 1 })
 	a.toggleSplit()
 	waitFor(t, tt, func() bool { return len(f.list()) == 2 && len(tab.panes) == 2 })
 	a.removeTab(s, tab)
-	waitFor(t, tt, func() bool { return len(f.list()) == 0 })
+	// An empty session starts a terminal of its own again.
+	waitFor(t, tt, func() bool {
+		return !slices.ContainsFunc(f.list(), func(ct coreTerminal) bool { return ct.Address == "t1" || ct.Address == "t3" })
+	})
 }
 
 func TestCoreSplits(t *testing.T) {
@@ -157,11 +157,41 @@ type fakeCore struct {
 	execs   int
 	runs    [][]string
 	started int
+	// seq numbers the events, which go to subs.
+	seq  uint64
+	subs []*fakeCoreConn
 }
 
-type coreForeground = struct {
-	Name string `json:"name"`
-	Cwd  string `json:"cwd"`
+// emit sends an event of terminal addr to the subscribers; the caller holds
+// f.mu.
+func (f *fakeCore) emit(typ, addr string, data any) {
+	f.seq++
+	f.notify(map[string]any{"jsonrpc": "2.0", "method": "event", "params": map[string]any{"type": typ, "terminal": addr, "seq": f.seq, "data": data}})
+}
+
+func (f *fakeCore) notify(note any) {
+	line, _ := json.Marshal(note)
+	for _, c := range f.subs {
+		c.enqueue(append(line, '\n'))
+	}
+}
+
+// resync tells the subscribers they missed events, with the terminals now.
+func (f *fakeCore) resync() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.seq++
+	f.notify(map[string]any{"jsonrpc": "2.0", "method": "missed", "params": map[string]any{"seq": f.seq, "terminals": f.terms}})
+}
+
+// drop ends the subscribers' streams.
+func (f *fakeCore) drop() {
+	f.mu.Lock()
+	subs := slices.Clone(f.subs)
+	f.mu.Unlock()
+	for _, c := range subs {
+		_ = c.Close()
+	}
 }
 
 // add starts a shell in dir, in workspace when it is not "", and returns its
@@ -180,6 +210,7 @@ func (f *fakeCore) start(dir string, labels map[string]string) string {
 	f.started++
 	addr := "t" + strconv.Itoa(f.started)
 	f.terms = append(f.terms, coreTerminal{Address: addr, Cwd: dir, Labels: labels, Foreground: &coreForeground{Name: "zsh", Cwd: dir}})
+	f.emit("created", addr, f.terms[len(f.terms)-1])
 	return addr
 }
 
@@ -192,7 +223,9 @@ func (f *fakeCore) term(addr string) *coreTerminal {
 func (f *fakeCore) cd(addr, dir string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.term(addr).Foreground = &coreForeground{Name: "zsh", Cwd: dir}
+	ct := f.term(addr)
+	ct.Foreground = &coreForeground{Name: "zsh", Cwd: dir}
+	f.emit("foreground", addr, ct.Foreground)
 }
 
 // exec runs program in the shell of addr.
@@ -201,14 +234,16 @@ func (f *fakeCore) exec(addr, program string) {
 	defer f.mu.Unlock()
 	ct := f.term(addr)
 	ct.Foreground = &coreForeground{Name: program, Cwd: ct.Foreground.Cwd}
+	f.emit("foreground", addr, ct.Foreground)
 }
 
 // report sets the status the program in front of addr reported.
-func (f *fakeCore) report(addr, state, app string) {
+func (f *fakeCore) report(addr, state string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	ct := f.term(addr)
-	ct.Reported, ct.Status = true, &coreStatus{State: state, App: app}
+	ct.Reported, ct.Status = true, &coreStatus{State: state, App: "claude"}
+	f.emit("status", addr, map[string]any{"reported": true, "status": ct.Status})
 }
 
 func (f *fakeCore) lastRun() []string {
@@ -222,6 +257,7 @@ func (f *fakeCore) run(_ context.Context, args ...string) ([]byte, error) {
 	switch args[0] {
 	case "kill":
 		f.terms = slices.DeleteFunc(f.terms, func(ct coreTerminal) bool { return ct.Address == args[1] })
+		f.emit("removed", args[1], map[string]any{})
 	case "run":
 		f.runs = append(f.runs, args)
 	}
@@ -244,17 +280,34 @@ func (f *fakeCore) stream(_ context.Context, args ...string) (io.ReadWriteCloser
 	if args[0] != "connect" {
 		return nil, errors.New("unexpected " + strings.Join(args, " "))
 	}
-	return &fakeCoreConn{core: f}, nil
+	return newFakeCoreConn(f), nil
 }
 
 func (f *fakeCore) startServer(context.Context) error    { return nil }
 func (f *fakeCore) home(context.Context) (string, error) { return "/home/dev", nil }
 func (f *fakeCore) release()                             {}
 
-// fakeCoreConn answers each request line written to it with a line to read.
+// fakeCoreConn answers each request line written to it with a line to read;
+// once it subscribed, it reads the events too.
 type fakeCoreConn struct {
-	core    *fakeCore
-	replies bytes.Buffer
+	core   *fakeCore
+	mu     sync.Mutex
+	cond   *sync.Cond
+	buf    bytes.Buffer
+	closed bool
+}
+
+func newFakeCoreConn(f *fakeCore) *fakeCoreConn {
+	c := &fakeCoreConn{core: f}
+	c.cond = sync.NewCond(&c.mu)
+	return c
+}
+
+func (c *fakeCoreConn) enqueue(line []byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.buf.Write(line)
+	c.cond.Broadcast()
 }
 
 func (c *fakeCoreConn) Write(b []byte) (int, error) {
@@ -274,6 +327,9 @@ func (c *fakeCoreConn) Write(b []byte) (int, error) {
 	switch req.Method {
 	case "terminal.list":
 		result = map[string]any{"terminals": slices.Clone(f.terms)}
+	case "events.subscribe":
+		result = map[string]any{"seq": f.seq, "terminals": slices.Clone(f.terms)}
+		f.subs = append(f.subs, c)
 	case "machine.exec":
 		f.execs++
 		var out strings.Builder
@@ -282,11 +338,31 @@ func (c *fakeCoreConn) Write(b []byte) (int, error) {
 		}
 		result = map[string]any{"stdout": []byte(out.String())}
 	}
-	f.mu.Unlock()
 	reply, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
-	c.replies.Write(append(reply, '\n'))
+	c.enqueue(append(reply, '\n'))
+	f.mu.Unlock()
 	return len(b), nil
 }
 
-func (c *fakeCoreConn) Read(b []byte) (int, error) { return c.replies.Read(b) } //nolint:wrapcheck // io.Reader contract
-func (c *fakeCoreConn) Close() error               { return nil }
+func (c *fakeCoreConn) Read(b []byte) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for c.buf.Len() == 0 && !c.closed {
+		c.cond.Wait()
+	}
+	if c.buf.Len() == 0 {
+		return 0, io.EOF
+	}
+	return c.buf.Read(b) //nolint:wrapcheck // io.Reader contract
+}
+
+func (c *fakeCoreConn) Close() error {
+	c.core.mu.Lock()
+	c.core.subs = slices.DeleteFunc(c.core.subs, func(x *fakeCoreConn) bool { return x == c })
+	c.core.mu.Unlock()
+	c.mu.Lock()
+	c.closed = true
+	c.cond.Broadcast()
+	c.mu.Unlock()
+	return nil
+}

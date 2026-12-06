@@ -216,7 +216,11 @@ func (a *app) watchMux(s *session) {
 		a.mux = map[string]*muxPlace{}
 	}
 	a.mux[key] = mp
-	go a.pollMux(ctx, key, s.kind, mp)
+	if s.kind == kindHerdrCore {
+		go a.followCore(ctx, key, mp)
+	} else {
+		go a.pollMux(ctx, key, s.kind, mp)
+	}
 }
 
 // unwatchMux ends one watch; the last stops the listing and releases the host.
@@ -234,49 +238,27 @@ func (a *app) unwatchMux(s *session) {
 	delete(a.mux, key)
 }
 
+// pollMux lists a tmux or zellij place's sessions until ctx ends and hands
+// each list to the main thread.
 func (a *app) pollMux(ctx context.Context, key, kind string, mp *muxPlace) {
 	defer errorreport.RecoverAndRepanicWithTags("mux.poll", kind)
 	tick := time.NewTicker(herdrPollInterval)
 	defer tick.Stop()
 	var home string
-	// shortcut: a folder's repository is looked up once, so a folder that
-	// becomes a repository later keeps its folder name until the next start.
-	repos := map[string]string{}
 	for {
 		pollCtx, cancel := context.WithTimeout(ctx, herdrTimeout)
 		var (
-			items      []muxItem
-			workspaces []muxWorkspace
-			err        error
+			items []muxItem
+			err   error
 		)
 		if home == "" {
 			home, err = mp.host.home(pollCtx)
 		}
-		switch {
-		case err != nil:
-		case kind == kindHerdrCore:
-			items, workspaces, err = listHerdrCore(pollCtx, mp.host, home, repos)
-		default:
+		if err == nil {
 			items, err = listMux(pollCtx, mp.host, kind)
 		}
 		cancel()
-		a.update(func() { //nolint:contextcheck // runs on the main thread, outside the poll
-			if a.mux[key] != mp {
-				return
-			}
-			mp.err, mp.home = err, home
-			if err == nil {
-				mp.items, mp.workspaces, mp.loaded = items, workspaces, true
-			}
-			for _, s := range a.sessions {
-				if s.started && muxKey(s) == key {
-					a.syncMuxSession(s)
-				}
-			}
-			if kind == kindHerdrCore {
-				a.notifyBlocked(&mp.attention, func(s *session) bool { return muxKey(s) == key })
-			}
-		})
+		a.muxListed(key, kind, mp, home, items, nil, err) //nolint:contextcheck // runs on the main thread, outside the poll
 		select {
 		case <-ctx.Done():
 			return
@@ -284,6 +266,62 @@ func (a *app) pollMux(ctx context.Context, key, kind string, mp *muxPlace) {
 		case <-mp.poke:
 		}
 	}
+}
+
+// followCore keeps a subscription to the events of a herdr-core place until
+// ctx ends. When it is lost the error shows and the subscription is made again
+// after a pause, which a poke cuts short.
+func (a *app) followCore(ctx context.Context, key string, mp *muxPlace) {
+	defer errorreport.RecoverAndRepanicWithTags("mux.follow", kindHerdrCore)
+	var home string
+	// shortcut: a folder's repository is looked up once, so a folder that
+	// becomes a repository later keeps its folder name until the next start.
+	repos := map[string]string{}
+	for {
+		var err error
+		if home == "" {
+			homeCtx, cancel := context.WithTimeout(ctx, herdrTimeout)
+			home, err = mp.host.home(homeCtx)
+			cancel()
+		}
+		if err == nil {
+			err = streamHerdrCore(ctx, mp.host, herdrTimeout, home, repos, func(items []muxItem, workspaces []muxWorkspace) { //nolint:contextcheck // runs on the main thread, outside the stream
+				a.muxListed(key, kindHerdrCore, mp, home, items, workspaces, nil)
+			})
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		a.muxListed(key, kindHerdrCore, mp, home, nil, nil, err) //nolint:contextcheck // as above
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(herdrPollInterval):
+		case <-mp.poke:
+		}
+	}
+}
+
+// muxListed hands the main thread what a list of the place of key found, or
+// the error it failed with, which keeps the items listed before.
+func (a *app) muxListed(key, kind string, mp *muxPlace, home string, items []muxItem, workspaces []muxWorkspace, err error) {
+	a.update(func() {
+		if a.mux[key] != mp {
+			return
+		}
+		mp.err, mp.home = err, home
+		if err == nil {
+			mp.items, mp.workspaces, mp.loaded = items, workspaces, true
+		}
+		for _, s := range a.sessions {
+			if s.started && muxKey(s) == key {
+				a.syncMuxSession(s)
+			}
+		}
+		if kind == kindHerdrCore {
+			a.notifyBlocked(&mp.attention, func(s *session) bool { return muxKey(s) == key })
+		}
+	})
 }
 
 func (a *app) pollMuxNow(s *session) {
@@ -509,8 +547,16 @@ func (a *app) splitMuxTab(s *session, t *tab) {
 			a.report(err)
 			return
 		}
-		if slices.Contains(a.sessions, s) && slices.Contains(s.tabs, t) && len(t.panes) == 1 {
-			t.panes, t.focus = append(t.panes, a.newMuxPane(s, it)), 1
+		if !slices.Contains(a.sessions, s) || !slices.Contains(s.tabs, t) {
+			return
+		}
+		// The terminal's event may have added its pane already.
+		i := slices.IndexFunc(t.panes, func(p *pane) bool { return p.muxID == it.id })
+		if i < 0 && len(t.panes) == 1 {
+			t.panes, i = append(t.panes, a.newMuxPane(s, it)), 1
+		}
+		if i >= 0 {
+			t.focus = i
 		}
 	})
 }
