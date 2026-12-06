@@ -580,3 +580,23 @@ func TestMiddleClickClosesATab(t *testing.T) {
 		t.Fatalf("%d tabs", len(s.tabs))
 	}
 }
+
+func TestDoubleClickingTheDividerEvensTheSplit(t *testing.T) {
+	a, tt := newTestApp(t)
+	s := a.openSession(place{kind: placeLocal}, "", "~")
+	a.toggleSplit()
+	tab := s.tabs[0]
+	tab.split = 30
+	tt.Frame()
+	// The divider's position depends on the sidebar, so look for it.
+	for x := float32(0); x < 1280; x++ {
+		tt.ClickAt(x, 400)
+		tt.ClickAt(x, 400)
+		if tab.split == 50 {
+			return
+		}
+		tab.split = 30
+		tt.Frame()
+	}
+	t.Fatal("split not reset")
+}

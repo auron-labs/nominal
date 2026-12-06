@@ -397,7 +397,7 @@ func (a *app) panes(c *ui.Context, p *palette, t *tab) {
 	ui.SplitPercent(c.Key(t.id), &t.split,
 		func() { ui.Column(c.Key(t.panes[0].id)).Fill().Children(func() { a.pane(c, p, t, 0) }) },
 		func() { ui.Column(c.Key(t.panes[1].id)).Fill().Children(func() { a.pane(c, p, t, 1) }) },
-	).Grow(1).MinWidth(0).Dividers(1, p.border)
+	).Grow(1).MinWidth(0).Dividers(1, p.border).SplitReset(50)
 }
 
 // pane shows one terminal, or why it has none yet.
