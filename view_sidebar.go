@@ -151,17 +151,54 @@ func (a *app) placeHeader(c *ui.Context, p *palette, pl place) {
 		ui.Row(c).Grow(1).MinWidth(0).Height(16).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, placeIcon(pl)).Size(12, 12).TextColor(p.textMuted).Shrink(0)
 			ui.Text(c, pl.label()).FontSize(textSize(c, 11)).FontWeight(500).TextColor(p.textMuted).SingleLine().Ellipsis("…").Shrink(0)
-			if r == nil {
-				return
-			}
-			ui.Text(c, r.User+"@"+r.Host).FontSize(textSize(c, 11)).TextColor(p.textSubtle).SingleLine().Ellipsis("…").MinWidth(0)
-			if r.Label != "" {
-				labelChip(c, p, r.Label)
+			if r != nil {
+				ui.Text(c, r.User+"@"+r.Host).FontSize(textSize(c, 11)).TextColor(p.textSubtle).SingleLine().Ellipsis("…").MinWidth(0)
+				if r.Label != "" {
+					labelChip(c, p, r.Label)
+				}
 			}
 			ui.Spacer(c)
-			stateDot(c, statusColor(p, a.placeStatus(pl)))
+			a.loadMeter(c, p, pl)
+			if r != nil {
+				stateDot(c, statusColor(p, a.placeStatus(pl)))
+			}
 		})
 	})
+}
+
+// loadMeter shows a place's CPU as a sparkline and its memory as a bar, and
+// nothing until the place has been read.
+func (a *app) loadMeter(c *ui.Context, p *palette, pl place) {
+	l := a.loads[pl.key()]
+	if l == nil || !l.have || l.failed {
+		return
+	}
+	ui.Row(c.Key("load:" + pl.key())).Shrink(0).Gap(6).AlignItems(ui.End).Tooltip(l.tooltip()).Children(func() {
+		ui.Row(c).Gap(1).Height(12).AlignItems(ui.End).Children(func() {
+			for i := range loadSamples {
+				bar := ui.Box(c).Width(2).Height(2).Radius(1).Background(p.border)
+				if j := i - (loadSamples - len(l.cpu)); j >= 0 {
+					bar.Height(max(2, 12*float32(l.cpu[j])/100)).Background(loadColor(p, l.cpu[j], cpuWarn))
+				}
+			}
+		})
+		mem := l.memoryPercent()
+		ui.Row(c).Size(24, 4).Radius(2).Background(p.border).Margin(0, 0, 4, 0).Children(func() {
+			ui.Box(c).Width(24 * float32(mem) / 100).Height(4).Radius(2).Background(loadColor(p, mem, memoryWarn))
+		})
+	})
+}
+
+// loadColor is the colour of a meter at percent: muted, then warning from
+// warn, then failed from loadDanger.
+func loadColor(p *palette, percent, warn float64) ui.Color {
+	switch {
+	case percent >= loadDanger:
+		return p.failed
+	case percent >= warn:
+		return p.connecting
+	}
+	return p.textMuted
 }
 
 // stateDot is a connection's coloured dot in the 16px slot the rows share.

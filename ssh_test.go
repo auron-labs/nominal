@@ -32,6 +32,9 @@ type sshState struct {
 	conns    []net.Conn
 	accepted int
 	received strings.Builder
+	// execs counts the commands run with exec, which print execOut.
+	execs   int
+	execOut string
 }
 
 // drop closes every connection, as a network failure does.
@@ -41,6 +44,12 @@ func (s sshServer) drop() {
 	for _, c := range s.state.conns {
 		_ = c.Close()
 	}
+}
+
+func (s sshServer) execs() int {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	return s.state.execs
 }
 
 func (s sshServer) stats() (accepted int, received string) {
@@ -71,7 +80,7 @@ func startSSHServer(t *testing.T, password string) sshServer {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
-	state := &sshState{}
+	state := &sshState{execOut: linuxLoad}
 	go func() {
 		for {
 			conn, err := ln.Accept()
@@ -110,6 +119,15 @@ func serveSSH(conn net.Conn, config *ssh.ServerConfig, state *sshState) {
 		go func() {
 			for req := range chReqs {
 				_ = req.Reply(true, nil)
+				if req.Type == "exec" {
+					state.mu.Lock()
+					state.execs++
+					out := state.execOut
+					state.mu.Unlock()
+					_, _ = io.WriteString(ch, out)
+					_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{0}))
+					_ = ch.Close()
+				}
 				if req.Type == "shell" {
 					go func() {
 						_, _ = io.WriteString(ch, "welcome to the test server\r\n$ ")

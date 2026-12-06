@@ -16,3 +16,12 @@ func systemName() string {
 	}
 	return "macOS " + strings.TrimSpace(string(out))
 }
+
+// readLocalLoad runs loadScript: macOS has no /proc.
+func readLocalLoad(ctx context.Context) (reading, error) {
+	out, err := runCmd(exec.CommandContext(ctx, "sh", "-c", loadScript))
+	if err != nil {
+		return reading{}, err
+	}
+	return parseReading(string(out))
+}

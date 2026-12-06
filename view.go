@@ -46,6 +46,7 @@ func (a *app) view(c *ui.Context) {
 	}
 	a.shortcuts(c)
 	a.watchShown()
+	a.syncLoads()
 	ui.Row(c).Fill().Background(p.chrome).AlignItems(ui.Stretch).Children(func() {
 		if !a.sidebarHidden {
 			a.sidebar(c, p)

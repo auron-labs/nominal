@@ -113,6 +113,10 @@ type app struct {
 	worktree     worktreeForm
 	worktreeOpen bool
 
+	// loads is the sampled load of each place (by place key) whose header is
+	// shown and that is connected, and loadEvery how often it is read.
+	loads     map[string]*placeLoad
+	loadEvery time.Duration
 	// herdr is the state of each place (by place key) with open herdr sessions.
 	herdr map[string]*herdrPlace
 	// herdrConfig is the file herdr's keybindings are read from, and
@@ -161,7 +165,7 @@ type app struct {
 }
 
 func newApp(st *store, prefs *state.Cell[preferences]) *app {
-	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, notifyHold: notifyHold, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile()}
+	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, loads: map[string]*placeLoad{}, loadEvery: loadInterval, notifyHold: notifyHold, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile()}
 }
 
 // load reads the saved remotes, hidden shells and sessions and finds the local

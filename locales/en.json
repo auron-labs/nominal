@@ -913,5 +913,74 @@
         "example": "tmux"
       }
     }
+  },
+  "loadCores": "{count, plural, one {# core} other {# cores}}",
+  "@loadCores": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "loadAverage": "Load {one}, {five}, {fifteen}",
+  "@loadAverage": {
+    "placeholders": {
+      "one": {
+        "type": "String",
+        "example": "0.52"
+      },
+      "five": {
+        "type": "String",
+        "example": "0.48"
+      },
+      "fifteen": {
+        "type": "String",
+        "example": "0.40"
+      }
+    }
+  },
+  "loadMemory": "Memory {used} of {total} GB",
+  "@loadMemory": {
+    "placeholders": {
+      "used": {
+        "type": "String",
+        "example": "6.2"
+      },
+      "total": {
+        "type": "String",
+        "example": "16.0"
+      }
+    }
+  },
+  "loadUptimeDays": "Up {days}d {hours}h",
+  "@loadUptimeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "loadUptimeHours": "Up {hours}h {minutes}m",
+  "@loadUptimeHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "loadUptimeMinutes": "Up {minutes}m",
+  "@loadUptimeMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
   }
 }

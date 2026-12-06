@@ -3401,3 +3401,67 @@ func CloseMuxMessage(name string) string { return In(i18n.Locale()).CloseMuxMess
 func (msgs Messages) CloseMuxMessage(name string) string {
 	return Catalog.Format(msgs.locale, "closeMuxMessage", map[string]any{"name": name})
 }
+
+// LoadCores says "{count, plural, one {# core} other {# cores}}"
+// in the language the app shows.
+func LoadCores(count int) string { return In(i18n.Locale()).LoadCores(count) }
+
+// LoadCores says "{count, plural, one {# core} other {# cores}}"
+// in the language of msgs.
+func (msgs Messages) LoadCores(count int) string {
+	return Catalog.Format(msgs.locale, "loadCores", map[string]any{"count": count})
+}
+
+// LoadAverage says "Load {one}, {five}, {fifteen}"
+// in the language the app shows.
+func LoadAverage(one string, five string, fifteen string) string {
+	return In(i18n.Locale()).LoadAverage(one, five, fifteen)
+}
+
+// LoadAverage says "Load {one}, {five}, {fifteen}"
+// in the language of msgs.
+func (msgs Messages) LoadAverage(one string, five string, fifteen string) string {
+	return Catalog.Format(msgs.locale, "loadAverage", map[string]any{"one": one, "five": five, "fifteen": fifteen})
+}
+
+// LoadMemory says "Memory {used} of {total} GB"
+// in the language the app shows.
+func LoadMemory(used string, total string) string { return In(i18n.Locale()).LoadMemory(used, total) }
+
+// LoadMemory says "Memory {used} of {total} GB"
+// in the language of msgs.
+func (msgs Messages) LoadMemory(used string, total string) string {
+	return Catalog.Format(msgs.locale, "loadMemory", map[string]any{"used": used, "total": total})
+}
+
+// LoadUptimeDays says "Up {days}d {hours}h"
+// in the language the app shows.
+func LoadUptimeDays(days int, hours int) string { return In(i18n.Locale()).LoadUptimeDays(days, hours) }
+
+// LoadUptimeDays says "Up {days}d {hours}h"
+// in the language of msgs.
+func (msgs Messages) LoadUptimeDays(days int, hours int) string {
+	return Catalog.Format(msgs.locale, "loadUptimeDays", map[string]any{"days": days, "hours": hours})
+}
+
+// LoadUptimeHours says "Up {hours}h {minutes}m"
+// in the language the app shows.
+func LoadUptimeHours(hours int, minutes int) string {
+	return In(i18n.Locale()).LoadUptimeHours(hours, minutes)
+}
+
+// LoadUptimeHours says "Up {hours}h {minutes}m"
+// in the language of msgs.
+func (msgs Messages) LoadUptimeHours(hours int, minutes int) string {
+	return Catalog.Format(msgs.locale, "loadUptimeHours", map[string]any{"hours": hours, "minutes": minutes})
+}
+
+// LoadUptimeMinutes says "Up {minutes}m"
+// in the language the app shows.
+func LoadUptimeMinutes(minutes int) string { return In(i18n.Locale()).LoadUptimeMinutes(minutes) }
+
+// LoadUptimeMinutes says "Up {minutes}m"
+// in the language of msgs.
+func (msgs Messages) LoadUptimeMinutes(minutes int) string {
+	return Catalog.Format(msgs.locale, "loadUptimeMinutes", map[string]any{"minutes": minutes})
+}

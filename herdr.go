@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"golang.org/x/crypto/ssh"
 )
@@ -359,6 +360,8 @@ type sshHerdr struct {
 	client    *ssh.Client
 	authLabel string
 	closed    bool
+	// live is client, readable without waiting for a connection in progress.
+	live atomic.Pointer[ssh.Client]
 }
 
 // session opens an SSH session, connecting first or again when the connection
@@ -376,6 +379,7 @@ func (h *sshHerdr) session(ctx context.Context) (*ssh.Session, error) {
 		}
 		_ = h.client.Close()
 		h.client = nil
+		h.live.Store(nil)
 		if attempt > 0 {
 			return nil, fmt.Errorf("open session: %w", err)
 		}
@@ -399,6 +403,7 @@ func (h *sshHerdr) connect(ctx context.Context) error {
 		return err
 	}
 	h.client, h.authLabel = d.client, d.authLabel
+	h.live.Store(d.client)
 	return nil
 }
 
@@ -441,6 +446,11 @@ func (h *sshHerdr) exec(ctx context.Context, command string) ([]byte, error) {
 		return nil, err
 	}
 	defer func() { _ = s.Close() }()
+	return runSession(ctx, s, command)
+}
+
+// runSession runs command in s and returns its stdout, ending it with ctx.
+func runSession(ctx context.Context, s *ssh.Session, command string) ([]byte, error) {
 	var stdout, stderr bytes.Buffer
 	s.Stdout, s.Stderr = &stdout, &stderr
 	done := make(chan struct{})
@@ -452,7 +462,7 @@ func (h *sshHerdr) exec(ctx context.Context, command string) ([]byte, error) {
 		case <-done:
 		}
 	}()
-	err = s.Run(command)
+	err := s.Run(command)
 	if err == nil {
 		return stdout.Bytes(), nil
 	}
@@ -503,6 +513,7 @@ func (h *sshHerdr) release() {
 	if h.client != nil {
 		_ = h.client.Close()
 		h.client = nil
+		h.live.Store(nil)
 	}
 }
 
