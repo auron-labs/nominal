@@ -349,6 +349,7 @@ func (a *app) termOptions(p *pane, o terminal.Options) terminal.Options {
 	o.OnBell = func() { a.update(func() { a.alert(p) }) }
 	o.OnNotify = func(title, body string) { a.update(func() { a.terminalNotify(p, title, body) }) }
 	o.ClipboardRead = terminal.ClipboardAsk
+	o.OpenLink = func(link string) bool { return a.openLink(p, link) }
 	o.OnSearch = func(st terminal.SearchStatus) { a.searchStatus(p, st) }
 	return o
 }

@@ -1140,6 +1140,68 @@ func (msgs Messages) FolderChoose() string {
 	return Catalog.Format(msgs.locale, "folderChoose", nil)
 }
 
+// OpenWith says "Open files with"
+// in the language the app shows.
+func OpenWith() string { return In(i18n.Locale()).OpenWith() }
+
+// OpenWith says "Open files with"
+// in the language of msgs.
+func (msgs Messages) OpenWith() string {
+	return Catalog.Format(msgs.locale, "openWith", nil)
+}
+
+// OpenWithCaption says "Used when you Ctrl+click (Cmd+click on a Mac) a file path in a terminal."
+// in the language the app shows.
+func OpenWithCaption() string { return In(i18n.Locale()).OpenWithCaption() }
+
+// OpenWithCaption says "Used when you Ctrl+click (Cmd+click on a Mac) a file path in a terminal."
+// in the language of msgs.
+func (msgs Messages) OpenWithCaption() string {
+	return Catalog.Format(msgs.locale, "openWithCaption", nil)
+}
+
+// OpenWithSystem says "System default"
+// in the language the app shows.
+func OpenWithSystem() string { return In(i18n.Locale()).OpenWithSystem() }
+
+// OpenWithSystem says "System default"
+// in the language of msgs.
+func (msgs Messages) OpenWithSystem() string {
+	return Catalog.Format(msgs.locale, "openWithSystem", nil)
+}
+
+// OpenWithCustom says "Custom command"
+// in the language the app shows.
+func OpenWithCustom() string { return In(i18n.Locale()).OpenWithCustom() }
+
+// OpenWithCustom says "Custom command"
+// in the language of msgs.
+func (msgs Messages) OpenWithCustom() string {
+	return Catalog.Format(msgs.locale, "openWithCustom", nil)
+}
+
+// OpenCommand says "Command"
+// in the language the app shows.
+func OpenCommand() string { return In(i18n.Locale()).OpenCommand() }
+
+// OpenCommand says "Command"
+// in the language of msgs.
+func (msgs Messages) OpenCommand() string {
+	return Catalog.Format(msgs.locale, "openCommand", nil)
+}
+
+// OpenCommandCaption says "Use {file}, {line} and {column} for the path and place, as in code --goto {file}:{line}:{column}"
+// in the language the app shows.
+func OpenCommandCaption(file string, line string, column string) string {
+	return In(i18n.Locale()).OpenCommandCaption(file, line, column)
+}
+
+// OpenCommandCaption says "Use {file}, {line} and {column} for the path and place, as in code --goto {file}:{line}:{column}"
+// in the language of msgs.
+func (msgs Messages) OpenCommandCaption(file string, line string, column string) string {
+	return Catalog.Format(msgs.locale, "openCommandCaption", map[string]any{"file": file, "line": line, "column": column})
+}
+
 // Safety says "Safety"
 // in the language the app shows.
 func Safety() string { return In(i18n.Locale()).Safety() }

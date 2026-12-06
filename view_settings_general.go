@@ -34,6 +34,7 @@ func (a *app) generalPage(c *ui.Context, p *palette) {
 				func(p *preferences, v bool) { p.CopyOnSelect = v }),
 		)
 	})
+	settingsSection(c, p, locales.Files(), "", nil, func() { settingsCard(c, p, a.openWithRows(c, p, prefs)...) })
 	rows := []func(){a.switchRow(c, p, "auto-update", locales.AutoUpdates(), "", prefs.AutoUpdateCheck,
 		func(p *preferences, v bool) { p.AutoUpdateCheck = v })}
 	if errorreport.Configured() {
@@ -119,4 +120,30 @@ func (a *app) pickDefaultFolder() {
 			a.prefs.Update(func(p *preferences) { p.DefaultFolder = paths[0] })
 		}
 	})
+}
+
+// openWithRows are the rows that choose what opens a file path clicked in a
+// terminal; the custom command's row shows only when it is chosen.
+func (a *app) openWithRows(c *ui.Context, p *palette, prefs preferences) []func() {
+	options := make([]components.NativeSelectOption[string], 0, len(a.editors)+2)
+	options = append(options, components.NativeSelectOption[string]{Value: openSystem, Label: locales.OpenWithSystem()})
+	for _, e := range a.editors {
+		options = append(options, components.NativeSelectOption[string]{Value: e.key, Label: e.name})
+	}
+	options = append(options, components.NativeSelectOption[string]{Value: openCustom, Label: locales.OpenWithCustom()})
+	with := a.openWithChoice(prefs)
+	rows := []func(){a.choiceRow(c, p, "open-with", locales.OpenWith(), locales.OpenWithCaption(), with, options,
+		func(p *preferences, v string) { p.OpenWith = v })}
+	if with == openCustom {
+		rows = append(rows, func() {
+			settingsRow(c, p, "open-command", locales.OpenCommand(), locales.OpenCommandCaption("{file}", "{line}", "{column}"), func() {
+				command := prefs.OpenCommand
+				components.TextBox(c.Key("open-command"), &command, components.TextBoxOptions{}).Width(settingsControl).Label(locales.OpenCommand())
+				if command != prefs.OpenCommand {
+					a.prefs.Update(func(p *preferences) { p.OpenCommand = command })
+				}
+			})
+		})
+	}
+	return rows
 }

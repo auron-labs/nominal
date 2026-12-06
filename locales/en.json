@@ -222,6 +222,19 @@
   "folderHome": "~ (home folder)",
   "folderLast": "Last used folder",
   "folderChoose": "Choose…",
+  "openWith": "Open files with",
+  "openWithCaption": "Used when you Ctrl+click (Cmd+click on a Mac) a file path in a terminal.",
+  "openWithSystem": "System default",
+  "openWithCustom": "Custom command",
+  "openCommand": "Command",
+  "openCommandCaption": "Use {file}, {line} and {column} for the path and place, as in code --goto {file}:{line}:{column}",
+  "@openCommandCaption": {
+    "placeholders": {
+      "file": {"type": "String", "example": "{file}"},
+      "line": {"type": "String", "example": "{line}"},
+      "column": {"type": "String", "example": "{column}"}
+    }
+  },
   "safety": "Safety",
   "confirmProd": "Confirm before connecting to prod",
   "confirmProdCaption": "Ask first when opening a session on a remote labelled prod.",

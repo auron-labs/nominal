@@ -84,6 +84,10 @@ type app struct {
 
 	shells       []localShell
 	shellsLoaded bool
+	// editors are the known editors found here; launchFile opens a file with
+	// the command that expands to, and tests replace it.
+	editors    []editor
+	launchFile func(argv []string, path string) error
 	// scanning is set while the shells are searched for again.
 	scanning bool
 	// hiddenShells are the keys of shells left out of the new session menu.
@@ -178,7 +182,7 @@ type app struct {
 }
 
 func newApp(st *store, prefs *state.Cell[preferences]) *app {
-	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, themes: map[string]*terminal.Theme{}, loads: map[string]*placeLoad{}, loadEvery: loadInterval, notifyHold: notifyHold, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile()}
+	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, themes: map[string]*terminal.Theme{}, loads: map[string]*placeLoad{}, loadEvery: loadInterval, notifyHold: notifyHold, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile(), launchFile: launchFile}
 }
 
 // load reads the saved remotes, hidden shells and sessions and finds the local
@@ -187,6 +191,10 @@ func (a *app) load() {
 	go func() {
 		found := make(chan []localShell, 1)
 		go func() { found <- detectShells() }()
+		go func() {
+			editors := detectEditors()
+			a.update(func() { a.editors = editors })
+		}()
 		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 		defer cancel()
 		remotes, remotesErr := a.store.remotes(ctx)

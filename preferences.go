@@ -55,10 +55,13 @@ var (
 	// "local:herdr", "wsl:<distro>[:herdr]" or "remote:<id>[:herdr]".
 	defaultTargetKey = settings.NewKey("session.default_target", "", nil)
 	// defaultFolderKey is "" (home), "last" (the last folder used) or a path.
-	defaultFolderKey    = settings.NewKey("session.default_folder", "", nil)
-	lastFolderKey       = settings.NewKey("session.last_folder", "", nil)
-	confirmProdKey      = settings.NewKey("safety.confirm_prod", true, nil)
-	warnBusyKey         = settings.NewKey("safety.warn_busy", true, nil)
+	defaultFolderKey = settings.NewKey("session.default_folder", "", nil)
+	lastFolderKey    = settings.NewKey("session.last_folder", "", nil)
+	confirmProdKey   = settings.NewKey("safety.confirm_prod", true, nil)
+	warnBusyKey      = settings.NewKey("safety.warn_busy", true, nil)
+	// openWithKey is "" (the first editor found), "system", "custom" or an editor's key.
+	openWithKey         = settings.NewKey("files.open_with", "", nil)
+	openCommandKey      = settings.NewKey("files.open_command", "", nil)
 	copyOnSelectKey     = settings.NewKey("terminal.copy_on_select", false, nil)
 	autoUpdateChecksKey = settings.NewKey("updates.auto_check", true, nil)
 	// lastUpdateCheckKey is when an update check last succeeded, in Unix seconds.
@@ -96,7 +99,7 @@ var (
 // preferenceKeys is every key openDatabase registers.
 var preferenceKeys = []settings.Definition{
 	themeKey, errorReportsKey, launchKey, defaultTargetKey, defaultFolderKey, lastFolderKey,
-	confirmProdKey, warnBusyKey, copyOnSelectKey, autoUpdateChecksKey, lastUpdateCheckKey,
+	confirmProdKey, warnBusyKey, copyOnSelectKey, openWithKey, openCommandKey, autoUpdateChecksKey, lastUpdateCheckKey,
 	uiFontKey, uiFontSizeKey, terminalFontKey, terminalFontSizeKey, lineHeightKey, ligaturesKey,
 	cursorKey, cursorBlinkKey, scrollbackKey, terminalThemeDarkKey, terminalThemeLightKey, favouriteThemesKey,
 	herdrPathKey, herdrWorktreePatternKey, herdrDefaultAgentKey, herdrNotifyKey, herdrNotifyDoneKey, herdrShowAttentionKey,
@@ -115,6 +118,8 @@ type preferences struct {
 	ConfirmProd     bool
 	WarnBusy        bool
 	CopyOnSelect    bool
+	OpenWith        string
+	OpenCommand     string
 	AutoUpdateCheck bool
 	LastUpdateCheck int64
 
@@ -181,6 +186,10 @@ func loadPreferences(ctx context.Context, values *settings.Values) (preferences,
 	load(err)
 	p.CopyOnSelect, err = settings.Get(ctx, values, copyOnSelectKey)
 	load(err)
+	p.OpenWith, err = settings.Get(ctx, values, openWithKey)
+	load(err)
+	p.OpenCommand, err = settings.Get(ctx, values, openCommandKey)
+	load(err)
 	p.AutoUpdateCheck, err = settings.Get(ctx, values, autoUpdateChecksKey)
 	load(err)
 	p.LastUpdateCheck, err = settings.Get(ctx, values, lastUpdateCheckKey)
@@ -239,6 +248,8 @@ func (p preferences) save(ctx context.Context, values *settings.Values) error {
 		settings.Set(ctx, values, confirmProdKey, p.ConfirmProd),
 		settings.Set(ctx, values, warnBusyKey, p.WarnBusy),
 		settings.Set(ctx, values, copyOnSelectKey, p.CopyOnSelect),
+		settings.Set(ctx, values, openWithKey, p.OpenWith),
+		settings.Set(ctx, values, openCommandKey, p.OpenCommand),
 		settings.Set(ctx, values, autoUpdateChecksKey, p.AutoUpdateCheck),
 		settings.Set(ctx, values, lastUpdateCheckKey, p.LastUpdateCheck),
 		settings.Set(ctx, values, uiFontKey, p.UIFont),
