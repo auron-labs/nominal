@@ -2356,6 +2356,16 @@ func (msgs Messages) AgentStateUnknown() string {
 	return Catalog.Format(msgs.locale, "agentStateUnknown", nil)
 }
 
+// AgentUnread says "unread"
+// in the language the app shows.
+func AgentUnread() string { return In(i18n.Locale()).AgentUnread() }
+
+// AgentUnread says "unread"
+// in the language of msgs.
+func (msgs Messages) AgentUnread() string {
+	return Catalog.Format(msgs.locale, "agentUnread", nil)
+}
+
 // AttentionCount says "{blocked} of {total, plural, one {# agent} other {# agents}}"
 // in the language the app shows.
 func AttentionCount(blocked int, total int) string {

@@ -472,6 +472,52 @@ func (a *app) alert(p *pane) {
 	}
 }
 
+// shownHold is how long a tab must stay in view in a focused window for what
+// it alerted to count as seen.
+const shownHold = time.Second
+
+// shownTab is the tab in view in a focused window, and the timer that marks it
+// seen.
+type shownTab struct {
+	tab   *tab
+	timer *time.Timer
+}
+
+// watchShown starts the clock of a tab that came into view in a focused
+// window, and drops it when the tab or the focus leaves before readHold.
+func (a *app) watchShown() {
+	var t *tab
+	s := a.selected
+	if s != nil && !a.settingsOpen && a.windowFocused() {
+		t = s.activeTab()
+	}
+	if t == a.shown.tab {
+		return
+	}
+	if a.shown.timer != nil {
+		a.shown.timer.Stop()
+	}
+	a.shown = shownTab{tab: t}
+	if t == nil || t.alerts == 0 && !slices.ContainsFunc(t.panes, func(p *pane) bool { return a.unread(s, paneKey(p)) }) {
+		return
+	}
+	var timer *time.Timer
+	timer = time.AfterFunc(a.readHold, func() {
+		a.update(func() {
+			if a.shown.timer != timer {
+				return
+			}
+			t.alerts = 0
+			if st := a.attentionOf(s); st != nil {
+				for _, p := range t.panes {
+					delete(st.unread, paneKey(p))
+				}
+			}
+		})
+	})
+	a.shown.timer = timer
+}
+
 // terminalNotify handles a desktop notification a program asked for (OSC 9 or
 // 777): it badges the tab, and posts it when the user is not looking at the
 // pane.

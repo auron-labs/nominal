@@ -403,7 +403,13 @@ func TestSessionsAndTabs(t *testing.T) {
 	if first.alerts() != 1 {
 		t.Fatalf("a bell in a background tab counts %d", first.alerts())
 	}
+	a.readHold = 20 * time.Millisecond
 	a.selectTab(first, 0)
+	tt.Frame()
+	if first.alerts() != 1 {
+		t.Fatal("showing the tab cleared its alert at once")
+	}
+	time.Sleep(5 * a.readHold)
 	tt.Frame()
 	if first.alerts() != 0 {
 		t.Fatal("showing the tab kept its alert")

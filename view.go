@@ -44,6 +44,7 @@ func (a *app) view(c *ui.Context) {
 		a.closePreview()
 	}
 	a.shortcuts(c)
+	a.watchShown()
 	ui.Row(c).Fill().Background(p.chrome).AlignItems(ui.Stretch).Children(func() {
 		if !a.sidebarHidden {
 			a.sidebar(c, p)
@@ -353,7 +354,6 @@ func (a *app) panel(c *ui.Context, p *palette) {
 			a.herdrEmpty(c, p, a.selected)
 			return
 		}
-		t.alerts = 0
 		a.findBar(c)
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			a.panes(c, p, t)

@@ -523,6 +523,7 @@
   "agentStateBlocked": "waiting for you",
   "agentStateDone": "done",
   "agentStateUnknown": "unknown",
+  "agentUnread": "unread",
   "attentionCount": "{blocked} of {total, plural, one {# agent} other {# agents}}",
   "@attentionCount": {
     "placeholders": {

@@ -145,6 +145,10 @@ type app struct {
 	focused func() bool
 	// notifyHold is how long a notification waits for the agent to settle.
 	notifyHold time.Duration
+	// readHold is how long a tab stays in view before its alerts clear; shown
+	// is the tab being timed.
+	readHold time.Duration
+	shown    shownTab
 
 	nextID int
 	// saveSeq numbers the session saves; saveWritten is the latest stored,
@@ -155,7 +159,7 @@ type app struct {
 }
 
 func newApp(st *store, prefs *state.Cell[preferences]) *app {
-	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, notifyHold: notifyHold, herdrConfig: herdrConfigFile()}
+	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, notifyHold: notifyHold, readHold: shownHold, herdrConfig: herdrConfigFile()}
 }
 
 // load reads the saved remotes, hidden shells and sessions and finds the local

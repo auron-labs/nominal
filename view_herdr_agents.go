@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"mygo-terminal/locales"
 	"slices"
 	"strings"
@@ -15,7 +16,7 @@ import (
 const agentListHeight = 220
 
 // agentList lists the agents of the open herdr projects above the sidebar's
-// footer, those waiting for the user first.
+// footer, those needing the user first.
 func (a *app) agentList(c *ui.Context, p *palette) {
 	if !a.prefs.Get().HerdrShowAttention {
 		return
@@ -26,16 +27,17 @@ func (a *app) agentList(c *ui.Context, p *palette) {
 		if pp.agent == nil {
 			continue
 		}
-		if pp.blocked() {
-			agents = slices.Insert(agents, blocked, pp)
-			blocked++
-			continue
-		}
 		agents = append(agents, pp)
+		if pp.blocked() {
+			blocked++
+		}
 	}
 	if len(agents) == 0 {
 		return
 	}
+	slices.SortStableFunc(agents, func(x, y projectPane) int {
+		return cmp.Compare(agentRank(x.agent.AgentStatus), agentRank(y.agent.AgentStatus))
+	})
 	ui.Column(c.Key("agents")).Shrink(0).Padding(4, 0, 4, 0).Gap(2).Children(func() {
 		ui.Row(c).Height(28).Padding(0, 8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, locales.AgentsSection()).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
@@ -68,8 +70,13 @@ func (a *app) agentRow(c *ui.Context, p *palette, pp projectPane) {
 	if pp.session.place.kind != placeLocal {
 		detail = locales.SessionCaption(pp.session.place.label(), detail)
 	}
+	unread := a.unread(pp.session, pp.pane.ID)
+	label := locales.SessionCaption(project, detail)
+	if unread {
+		label = locales.SessionCaption(label, locales.AgentUnread())
+	}
 	row := ui.ButtonBase(c.Key("agent:"+pp.session.place.key()+":"+pp.pane.ID)).Height(42).Shrink(0).Padding(0, 8).Gap(10).
-		AlignItems(ui.Center).Radius(radiusSm).Label(locales.SessionCaption(project, detail))
+		AlignItems(ui.Center).Radius(radiusSm).Label(label)
 	if row.Hovered() {
 		row.Background(p.hover)
 	}
@@ -84,6 +91,9 @@ func (a *app) agentRow(c *ui.Context, p *palette, pp projectPane) {
 			ui.Text(c, project).FontSize(textSize(c, 13)).TextColor(p.text).SingleLine().Ellipsis("…")
 			ui.Text(c, detail).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine().Ellipsis("…")
 		})
+		if unread {
+			ui.Row(c).Size(8, 8).Shrink(0).Radius(4).Background(p.badge)
+		}
 		herdrStateMark(c, p, pp.agent.AgentStatus, false)
 	})
 }

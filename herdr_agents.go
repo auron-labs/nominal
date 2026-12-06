@@ -162,12 +162,53 @@ func (a *app) showHerdrPane(s *session, paneID string) {
 }
 
 // attentionState is what notifyAgents remembers of a place: each agent's
-// status at the last sync, whether a sync recorded them yet, and the
-// notifications held back, by pane.
+// status at the last sync, whether a sync recorded them yet, the
+// notifications held back, by pane, and the panes whose agent waited or
+// finished out of the user's sight and that they have not looked at since.
 type attentionState struct {
 	status  map[string]agentStatus
 	synced  bool
 	pending map[string]*time.Timer
+	unread  map[string]bool
+}
+
+// attentionOf is the attention state of the place of a herdr or herdr-core
+// session, or nil.
+func (a *app) attentionOf(s *session) *attentionState {
+	switch s.kind {
+	case kindHerdr:
+		if hp := a.herdr[s.place.key()]; hp != nil {
+			return &hp.attention
+		}
+	case kindHerdrCore:
+		if mp := a.mux[muxKey(s)]; mp != nil {
+			return &mp.attention
+		}
+	}
+	return nil
+}
+
+// unread is whether the agent in pane id of s waited or finished unseen.
+func (a *app) unread(s *session, id string) bool {
+	st := a.attentionOf(s)
+	return st != nil && st.unread[id]
+}
+
+// agentRank orders agents by how much they need the user: waiting first, then
+// working, finished, idle and the rest.
+func agentRank(status agentStatus) int {
+	switch status {
+	case agentBlocked:
+		return 0
+	case agentWorking:
+		return 1
+	case agentDone:
+		return 2
+	case agentIdle:
+		return 3
+	case agentUnknown:
+	}
+	return 4
 }
 
 // noticeKind is what a notification tells of an agent.
@@ -250,12 +291,25 @@ func (a *app) holdNotice(st *attentionState, pp projectPane, kind noticeKind) {
 			delete(st.pending, id)
 			for _, now := range a.projectPanes() {
 				if now.session == pp.session && now.pane.ID == id && now.agent != nil && noticeHolds(kind, now.agent.AgentStatus) {
+					a.markUnread(st, now)
 					a.postNotice(now, kind)
 				}
 			}
 		})
 	})
 	st.pending[id] = timer
+}
+
+// markUnread flags the agent of pp as unread unless its pane is in view of the
+// user. Mutes and notification switches don't affect it.
+func (a *app) markUnread(st *attentionState, pp projectPane) {
+	if p, _ := pp.session.paneByKey(pp.pane.ID); p != nil && a.paneOnScreen(p) && a.windowFocused() {
+		return
+	}
+	if st.unread == nil {
+		st.unread = map[string]bool{}
+	}
+	st.unread[pp.pane.ID] = true
 }
 
 // postNotice tells the user that the agent of pp waits for them or finished,

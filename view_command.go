@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"mygo-terminal/locales"
 	"path"
 	"slices"
@@ -66,8 +67,10 @@ type paletteItem struct {
 	title, detail string
 	place         place
 	status        paneStatus
-	icon          *ui.SVG
-	switchTo      func()
+	// agent is the status of a herdr pane's agent; empty for other items.
+	agent    agentStatus
+	icon     *ui.SVG
+	switchTo func()
 }
 
 // paletteRow is an item with the characters of its title the query matched.
@@ -213,8 +216,9 @@ func (a *app) openTabAt(pl place, kind string) {
 func (a *app) herdrPaneItem(pp projectPane) paletteItem {
 	s := pp.session
 	title, icon, status := pp.title, lucide.SquareTerminal(), statusClosed
+	var agent agentStatus
 	if pp.agent != nil {
-		icon = lucide.Bot()
+		icon, agent = lucide.Bot(), pp.agent.AgentStatus
 		if pp.blocked() {
 			status = statusConnecting
 		} else if pp.agent.AgentStatus == agentWorking {
@@ -224,7 +228,7 @@ func (a *app) herdrPaneItem(pp projectPane) paletteItem {
 	return paletteItem{
 		id: "pane:" + s.place.key() + ":" + pp.pane.ID, kind: paletteHerdrPane, title: title,
 		detail: locales.SessionCaption(pp.workspace.Label, s.place.label()),
-		place:  s.place, status: status, icon: icon,
+		place:  s.place, status: status, agent: agent, icon: icon,
 		switchTo: func() { a.showProjectPane(pp) },
 	}
 }
@@ -305,7 +309,8 @@ func sectionsByKind(rows []paletteRow) []paletteSection {
 }
 
 // recentRows are the items last switched to that are still open, or the
-// sessions when nothing was switched to yet.
+// sessions when nothing was switched to yet. Agents needing the user come
+// first, the rest keep their recency.
 func recentRows(items []paletteItem, recent []string) []paletteRow {
 	var rows []paletteRow
 	for _, id := range recent {
@@ -318,6 +323,9 @@ func recentRows(items []paletteItem, recent []string) []paletteRow {
 			rows = append(rows, paletteRow{item: it})
 		}
 	}
+	slices.SortStableFunc(rows, func(x, y paletteRow) int {
+		return cmp.Compare(agentRank(x.item.agent), agentRank(y.item.agent))
+	})
 	return rows[:min(len(rows), paletteRecents)]
 }
 
