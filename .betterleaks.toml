@@ -9,4 +9,5 @@ paths = [
   "^tests/",
   '\.(?:test|spec)\.(?:js|jsx|ts|tsx|mjs|cjs|mts|cts)$',
   "(?:^|/)__tests__/",
+  '_test\.go$',
 ]
