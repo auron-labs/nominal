@@ -123,12 +123,12 @@ func (a *app) activePane() *pane {
 	return nil
 }
 
-// openSession shows the session of kind in folder at pl, opening it when
-// there is none. A place has one herdr session, whatever its folder.
+// openSession opens and shows a session of kind in folder at pl. A place has
+// one herdr session, whatever its folder, which is shown when it is open.
 func (a *app) openSession(pl place, kind, folder string) *session {
 	key := pl.key()
 	if i := slices.IndexFunc(a.sessions, func(s *session) bool {
-		return s.place.key() == key && s.kind == kind && (s.folder == folder || kind == kindHerdr)
+		return kind == kindHerdr && s.kind == kindHerdr && s.place.key() == key
 	}); i >= 0 {
 		a.selectSession(a.sessions[i])
 		return a.sessions[i]

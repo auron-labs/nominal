@@ -385,9 +385,11 @@ func TestSessionsAndTabs(t *testing.T) {
 	if a.selected != second || len(a.sessions) != 2 {
 		t.Fatalf("sessions = %d, shown %v", len(a.sessions), a.selected == second)
 	}
-	if a.openSession(local, "", "~/src/api") != first || a.selected != first || len(a.sessions) != 2 {
-		t.Fatal("opening an open session did not show it")
+	if again := a.openSession(local, "", "~/src/api"); again == first || a.selected != again || len(a.sessions) != 3 {
+		t.Fatal("opening a session like an open one did not open another")
 	}
+	a.closeSession(a.selected)
+	a.selectSession(first)
 	if first.title() != "api" || second.title() != "~" {
 		t.Fatalf("titles %q, %q", first.title(), second.title())
 	}
