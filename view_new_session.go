@@ -15,7 +15,7 @@ import (
 const (
 	newSessionWidth  = 680
 	newSessionList   = 248
-	newSessionBody   = 372
+	newSessionBody   = 452
 	newSessionPad    = 16
 	cardGap          = 8
 	cardHeight       = 78
@@ -186,7 +186,7 @@ func (a *app) newSessionSheet(c *ui.Context, p *palette) {
 			ui.Icon(c, lucide.Search()).Size(14, 14).TextColor(p.textMuted).Absolute().Left(newSessionPad + 12).Top(9).IgnoreInput(true)
 		})
 		ui.Box(c).Height(1).Background(p.border)
-		ui.Row(c).Height(newSessionBody).AlignItems(ui.Stretch).Children(func() {
+		ui.Row(c).Height(newSessionBody).Shrink(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			a.placeList(c, p)
 			submitted = submitted || a.newSessionDetail(c, p)
 		})
@@ -244,26 +244,28 @@ func (a *app) placeRow(c *ui.Context, p *palette, pl place) {
 func (a *app) newSessionDetail(c *ui.Context, p *palette) (submitted bool) {
 	d := &a.newSession
 	options := a.kindOptions(d.place)
-	ui.Column(c).Grow(1).MinWidth(0).Padding(newSessionPad).Gap(16).Children(func() {
-		ui.Column(c).Gap(2).Children(func() {
-			ui.Text(c, d.place.label()).FontSize(textSize(c, 13)).FontWeight(600).TextColor(p.text).SingleLine()
-			ui.Text(c, a.placeCaption(d.place, options)).FontSize(textSize(c, 11)).TextColor(p.textMuted).Wrap()
-		})
-		ui.Column(c).Gap(8).Children(func() {
-			ui.Text(c, locales.OpenAs()).FontSize(textSize(c, 11)).FontWeight(500).TextColor(p.text)
-			cols := 3
-			if len(options) <= 2 {
-				cols = 2
-			}
-			width := float32((detailInnerWidth - cardGap*(cols-1)) / cols)
-			ui.Row(c.Key("cards")).Wrap().Gap(cardGap).Children(func() {
-				for _, o := range options {
-					a.kindCard(c, p, o, width)
-				}
+	ui.Scroll(c.Key("detail")).Grow(1).MinWidth(0).Children(func() {
+		ui.Column(c).Padding(newSessionPad).Gap(16).Children(func() {
+			ui.Column(c).Gap(2).Children(func() {
+				ui.Text(c, d.place.label()).FontSize(textSize(c, 13)).FontWeight(600).TextColor(p.text).SingleLine()
+				ui.Text(c, a.placeCaption(d.place, options)).FontSize(textSize(c, 11)).TextColor(p.textMuted).Wrap()
 			})
-			a.detailHint(c, p)
+			ui.Column(c).Gap(8).Children(func() {
+				ui.Text(c, locales.OpenAs()).FontSize(textSize(c, 11)).FontWeight(500).TextColor(p.text)
+				cols := 3
+				if len(options) <= 2 {
+					cols = 2
+				}
+				width := float32((detailInnerWidth - cardGap*(cols-1)) / cols)
+				ui.Row(c.Key("cards")).Wrap().Gap(cardGap).Children(func() {
+					for _, o := range options {
+						a.kindCard(c, p, o, width)
+					}
+				})
+				a.detailHint(c, p)
+			})
+			field(c, p, "folder", locales.FieldFolder(), &d.folder, func(in ui.Element) { submitted = in.Submitted() })
 		})
-		field(c, p, "folder", locales.FieldFolder(), &d.folder, func(in ui.Element) { submitted = in.Submitted() })
 	})
 	return submitted
 }
