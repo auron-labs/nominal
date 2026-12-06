@@ -192,6 +192,7 @@ func (a *app) detectLocalHerdr() {
 			}
 			info.loaded, info.installing = true, a.herdrSetup.local.installing
 			a.herdrSetup.local = info
+			a.setHerdrMissing(place{kind: placeLocal}.key(), info.path == "")
 		})
 	}()
 }
@@ -341,7 +342,7 @@ func (a *app) workRemoteHerdr(r remote, work herdrWork, command func(ctx context
 		version, err := herdrVersion(ctx, h)
 		var core bool
 		if errors.Is(err, errHerdrMissing) {
-			found, findErr := findMux(ctx, a.newMuxHost(pl, "sh"))
+			found, findErr := findMux(ctx, a.newMuxHost(pl, "sh"), "")
 			if core = slices.Contains(found, kindHerdrCore); core {
 				err = nil
 			} else if findErr != nil {
@@ -353,6 +354,9 @@ func (a *app) workRemoteHerdr(r remote, work herdrWork, command func(ctx context
 		}
 		a.update(func() {
 			st.version, st.core, st.err, st.at, st.work = version, core, err, time.Now(), workNone
+			if err == nil || errors.Is(err, errHerdrMissing) {
+				a.setHerdrMissing(pl.key(), core || err != nil)
+			}
 			if cmdErr != nil {
 				a.report(cmdErr)
 			}

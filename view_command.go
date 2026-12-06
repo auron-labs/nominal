@@ -113,7 +113,7 @@ func sessionItemID(s *session) string { return "session:" + strconv.Itoa(s.id) }
 func tabItemID(t *tab) string         { return "tab:" + strconv.Itoa(t.id) }
 
 // paletteItems are the things the palette can switch to: every session and
-// every tab, the herdr projects of the remotes, and the shells and SSH of each
+// every tab, the herdr projects of this computer and the remotes, and the shells and SSH of each
 // place to open.
 func (a *app) paletteItems() []paletteItem {
 	var items []paletteItem
@@ -150,12 +150,17 @@ func (a *app) paletteItems() []paletteItem {
 			})
 		}
 	}
+	var projectPlaces []place
+	if strings.TrimSpace(a.prefs.Get().HerdrProjectsPath) != "" {
+		projectPlaces = []place{{kind: placeLocal}}
+	}
 	for _, r := range a.remotes {
-		if !r.Herdr || r.ProjectsPath == "" {
-			continue
+		if r.Herdr && r.ProjectsPath != "" {
+			projectPlaces = append(projectPlaces, place{kind: placeRemote, remote: &r})
 		}
-		pl := place{kind: placeRemote, remote: &r}
-		for _, folder := range a.projects[r.ID] {
+	}
+	for _, pl := range projectPlaces {
+		for _, folder := range a.projects[pl.key()] {
 			items = append(items, paletteItem{
 				id: "project:" + pl.key() + ":" + folder, kind: paletteProject, title: path.Base(folder), detail: folder,
 				place: pl, status: a.placeStatus(pl), icon: lucide.Folder(),

@@ -108,14 +108,14 @@ func (a *app) defaultFolder(pl place) string {
 }
 
 // kindOptions are the cards of a place: its shells, the multiplexers
-// installed there, and herdr where offered.
+// installed there, and herdr where offered and not known to be missing.
 func (a *app) kindOptions(pl place) []kindOption {
 	var options []kindOption
 	herdr := kindOption{kind: kindHerdr, icon: lucide.Bot(), title: kindHerdr, action: locales.StartHerdr(pl.label())}
 	if r := pl.remote; r != nil {
 		options = append(options, kindOption{kind: kindSSH, icon: lucide.Server(), title: locales.SshShell(), caption: locales.SshShellCaption(), action: locales.OpenSSHShell(r.Name)})
 		options = append(options, a.muxOptions(pl)...)
-		if !r.Herdr {
+		if !r.Herdr || a.herdrMissing[pl.key()] {
 			return options
 		}
 		herdr.caption = locales.HerdrCaptionOn(r.Name)
@@ -127,6 +127,10 @@ func (a *app) kindOptions(pl place) []kindOption {
 		}
 	}
 	options = append(options, a.muxOptions(pl)...)
+	// With nothing else to open the card stays: the dialog needs one.
+	if a.herdrMissing[pl.key()] && len(options) > 0 {
+		return options
+	}
 	herdr.caption = locales.HerdrCaptionHere(pl.label())
 	return append(options, herdr)
 }
@@ -234,7 +238,7 @@ func (a *app) placeRow(c *ui.Context, p *palette, pl place) {
 			labelChip(c, p, r.Label)
 		}
 		ui.Spacer(c)
-		if pl.remote == nil || pl.remote.Herdr {
+		if (pl.remote == nil || pl.remote.Herdr) && !a.herdrMissing[pl.key()] {
 			ui.Icon(c, lucide.Bot()).Size(12, 12).TextColor(p.textMuted).Shrink(0)
 		}
 		stateDot(c, statusColor(p, a.placeStatus(pl)))
@@ -282,7 +286,11 @@ func (a *app) placeCaption(pl place, options []kindOption) string {
 		}
 		return strings.Join(parts, " · ")
 	}
-	return locales.LocalCaption(osName(), len(options)-1-len(a.muxFound[pl.key()]))
+	shells := len(options) - len(a.muxFound[pl.key()])
+	if slices.ContainsFunc(options, func(o kindOption) bool { return o.kind == kindHerdr }) {
+		shells--
+	}
+	return locales.LocalCaption(osName(), shells)
 }
 
 func osName() string {

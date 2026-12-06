@@ -726,11 +726,11 @@ func (a *app) muxCommand(p *pane) []string {
 	return append([]string{p.session.kind}, muxAttachArgs(p.session.kind, p.muxID, a.prefs.Get().Scrollback)...)
 }
 
-// muxDetectScript prints the path of each multiplexer installed.
-const muxDetectScript = `for p in tmux zellij herdr-core; do command -v "$p"; done; true`
+// muxDetectScript prints the path of herdr and of each multiplexer installed.
+const muxDetectScript = `for p in herdr tmux zellij herdr-core; do command -v "$p"; done; true`
 
-// detectMux finds, once, which multiplexers are installed at pl, for New
-// session. A prod remote is only asked once a session there was confirmed.
+// detectMux finds, once, whether herdr and which multiplexers are installed at
+// pl, for New session. A prod remote is only asked once a session there was confirmed.
 func (a *app) detectMux(pl place) {
 	key := pl.key()
 	if a.muxFound[key] != nil || a.muxDetecting[key] {
@@ -740,39 +740,59 @@ func (a *app) detectMux(pl place) {
 		!slices.ContainsFunc(a.sessions, func(s *session) bool { return s.started && s.place.key() == key }) {
 		return
 	}
-	if a.muxFound == nil {
-		a.muxFound, a.muxDetecting = map[string][]string{}, map[string]bool{}
+	if a.muxDetecting == nil {
+		a.muxDetecting = map[string]bool{}
 	}
 	a.muxDetecting[key] = true
 	var h herdrHost
 	if pl.kind != placeLocal {
 		h = a.newMuxHost(pl, "sh")
 	}
+	herdrPath := a.prefs.Get().HerdrPath
 	go func() {
 		defer errorreport.RecoverAndRepanicWithTags("mux.detect", "mux")
 		ctx, cancel := context.WithTimeout(context.Background(), herdrTimeout)
 		defer cancel()
-		found, err := findMux(ctx, h)
+		found, err := findMux(ctx, h, herdrPath)
 		a.update(func() {
 			delete(a.muxDetecting, key)
 			if err != nil {
 				log.Printf("find multiplexers on %s: %v", pl.label(), err)
 				return
 			}
-			a.muxFound[key] = found
+			a.keepFound(key, found)
 		})
 	}()
 }
 
-// findMux lists the multiplexers installed: on this computer when h is nil,
-// else where h runs sh.
-func findMux(ctx context.Context, h herdrHost) ([]string, error) {
+// keepFound records what was found installed at the place of key.
+func (a *app) keepFound(key string, found []string) {
+	if a.muxFound == nil {
+		a.muxFound = map[string][]string{}
+	}
+	a.setHerdrMissing(key, !slices.Contains(found, kindHerdr))
+	a.muxFound[key] = slices.DeleteFunc(found, func(k string) bool { return k == kindHerdr })
+}
+
+func (a *app) setHerdrMissing(key string, missing bool) {
+	if a.herdrMissing == nil {
+		a.herdrMissing = map[string]bool{}
+	}
+	a.herdrMissing[key] = missing
+}
+
+// findMux lists herdr and the multiplexers installed: on this computer when h
+// is nil, where herdrPath is the herdr chosen in Settings, else where h runs sh.
+func findMux(ctx context.Context, h herdrHost, herdrPath string) ([]string, error) {
 	found := []string{}
 	if h == nil {
 		for _, k := range muxKinds {
 			if _, err := findProgram(k); err == nil {
 				found = append(found, k)
 			}
+		}
+		if _, _, err := findHerdr(herdrPath); err == nil {
+			found = append(found, kindHerdr)
 		}
 		return found, nil
 	}
@@ -782,7 +802,7 @@ func findMux(ctx context.Context, h herdrHost) ([]string, error) {
 		return nil, err
 	}
 	for _, line := range strings.Fields(string(out)) {
-		if k := path.Base(line); isMux(k) && !slices.Contains(found, k) {
+		if k := path.Base(line); (isMux(k) || k == kindHerdr) && !slices.Contains(found, k) {
 			found = append(found, k)
 		}
 	}

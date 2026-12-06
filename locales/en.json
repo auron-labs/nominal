@@ -897,6 +897,7 @@
   "frameworkCaption": "Application framework",
   "fieldProjects": "Projects folder",
   "paletteProjects": "Projects",
+  "projectsCaption": "Folders in it can be opened from search.",
   "newWorkspace": "New workspace",
   "keyboardShortcuts": "Keyboard shortcuts",
   "muxCaption": "Sessions on {place}.",

@@ -3484,6 +3484,16 @@ func (msgs Messages) PaletteProjects() string {
 	return Catalog.Format(msgs.locale, "paletteProjects", nil)
 }
 
+// ProjectsCaption says "Folders in it can be opened from search."
+// in the language the app shows.
+func ProjectsCaption() string { return In(i18n.Locale()).ProjectsCaption() }
+
+// ProjectsCaption says "Folders in it can be opened from search."
+// in the language of msgs.
+func (msgs Messages) ProjectsCaption() string {
+	return Catalog.Format(msgs.locale, "projectsCaption", nil)
+}
+
 // NewWorkspace says "New workspace"
 // in the language the app shows.
 func NewWorkspace() string { return In(i18n.Locale()).NewWorkspace() }

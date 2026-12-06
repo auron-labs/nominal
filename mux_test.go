@@ -49,7 +49,7 @@ func TestMuxNoneAndNames(t *testing.T) {
 
 func TestFindMuxOnHost(t *testing.T) {
 	f := &fakeMux{detect: "/usr/bin/tmux\n/home/dev/.local/bin/herdr-core\n"}
-	found, err := findMux(context.Background(), f)
+	found, err := findMux(context.Background(), f, "")
 	if err != nil || !slices.Equal(found, []string{kindTmux, kindHerdrCore}) {
 		t.Fatalf("found %v, %v", found, err)
 	}
@@ -78,6 +78,9 @@ func TestNewSessionOffersInstalledMux(t *testing.T) {
 	}
 	if _, ok := tt.AccessByRole(ui.RoleRadio, "zellij"); ok {
 		t.Fatal("zellij is offered without being installed")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleRadio, "herdr"); ok && runtime.GOOS != "windows" {
+		t.Fatal("herdr is offered without being installed")
 	}
 }
 

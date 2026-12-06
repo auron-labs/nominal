@@ -85,6 +85,7 @@ var (
 
 	// herdrPathKey is "" to find herdr on the PATH and in its install folder.
 	herdrPathKey            = settings.NewKey("herdr.path", "", nil)
+	herdrProjectsPathKey    = settings.NewKey("herdr.projects_path", "", nil)
 	herdrWorktreePatternKey = settings.NewKey("herdr.worktree_pattern", defaultWorktreePattern, nonEmpty)
 	herdrDefaultAgentKey    = settings.NewKey("herdr.default_agent", agentAsk, nonEmpty)
 	herdrNotifyKey          = settings.NewKey("herdr.notify", true, nil)
@@ -102,7 +103,7 @@ var preferenceKeys = []settings.Definition{
 	confirmProdKey, warnBusyKey, copyOnSelectKey, openWithKey, openCommandKey, autoUpdateChecksKey, lastUpdateCheckKey,
 	uiFontKey, uiFontSizeKey, terminalFontKey, terminalFontSizeKey, lineHeightKey, ligaturesKey,
 	cursorKey, cursorBlinkKey, scrollbackKey, terminalThemeDarkKey, terminalThemeLightKey, favouriteThemesKey,
-	herdrPathKey, herdrWorktreePatternKey, herdrDefaultAgentKey, herdrNotifyKey, herdrNotifyDoneKey, herdrShowAttentionKey,
+	herdrPathKey, herdrProjectsPathKey, herdrWorktreePatternKey, herdrDefaultAgentKey, herdrNotifyKey, herdrNotifyDoneKey, herdrShowAttentionKey,
 	herdrAgentsPerHostKey, shortcutsKey,
 }
 
@@ -137,6 +138,7 @@ type preferences struct {
 	FavouriteThemes                       []string
 
 	HerdrPath            string
+	HerdrProjectsPath    string
 	HerdrWorktreePattern string
 	HerdrDefaultAgent    string
 	HerdrNotify          bool
@@ -220,6 +222,8 @@ func loadPreferences(ctx context.Context, values *settings.Values) (preferences,
 	load(err)
 	p.HerdrPath, err = settings.Get(ctx, values, herdrPathKey)
 	load(err)
+	p.HerdrProjectsPath, err = settings.Get(ctx, values, herdrProjectsPathKey)
+	load(err)
 	p.HerdrWorktreePattern, err = settings.Get(ctx, values, herdrWorktreePatternKey)
 	load(err)
 	p.HerdrDefaultAgent, err = settings.Get(ctx, values, herdrDefaultAgentKey)
@@ -265,6 +269,7 @@ func (p preferences) save(ctx context.Context, values *settings.Values) error {
 		settings.Set(ctx, values, terminalThemeLightKey, p.TerminalThemeLight),
 		settings.Set(ctx, values, favouriteThemesKey, p.FavouriteThemes),
 		settings.Set(ctx, values, herdrPathKey, p.HerdrPath),
+		settings.Set(ctx, values, herdrProjectsPathKey, p.HerdrProjectsPath),
 		settings.Set(ctx, values, herdrWorktreePatternKey, p.HerdrWorktreePattern),
 		settings.Set(ctx, values, herdrDefaultAgentKey, p.HerdrDefaultAgent),
 		settings.Set(ctx, values, herdrNotifyKey, p.HerdrNotify),

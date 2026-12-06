@@ -93,10 +93,10 @@ type app struct {
 	// hiddenShells are the keys of shells left out of the new session menu.
 	hiddenShells map[string]bool
 	remotes      []remote
-	// projects are the project folders listed for each remote with a projects
-	// folder, and projectsLoading the remotes being listed.
-	projects        map[int64][]string
-	projectsLoading map[int64]bool
+	// projects are the project folders listed at each place with a projects
+	// folder (by place key), and projectsLoading the places being listed.
+	projects        map[string][]string
+	projectsLoading map[string]bool
 	// remoteErr is the last connection failure of each remote, for the sidebar.
 	remoteErr map[int64]string
 	// failure is an error of the last action, shown as a toast.
@@ -161,6 +161,8 @@ type app struct {
 	// once looked for, and muxDetecting the places being looked at.
 	muxFound     map[string][]string
 	muxDetecting map[string]bool
+	// herdrMissing are the places herdr was looked for and not found.
+	herdrMissing map[string]bool
 
 	// about is Settings → About; updater is where updates come from.
 	about   aboutState

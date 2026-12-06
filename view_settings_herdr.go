@@ -30,6 +30,16 @@ func (a *app) herdrPage(c *ui.Context, p *palette) {
 	settingsSection(c, p, place{kind: placeLocal}.label(), "", nil, func() {
 		settingsCard(c, p,
 			a.executableRow(c, p, prefs.HerdrPath),
+			func() {
+				settingsRow(c, p, "projects", locales.FieldProjects(), locales.ProjectsCaption(), func() {
+					dir := prefs.HerdrProjectsPath
+					components.TextBox(c.Key("projects"), &dir, components.TextBoxOptions{}).Width(settingsControl).Placeholder("~/code").Label(locales.FieldProjects())
+					if dir != prefs.HerdrProjectsPath {
+						a.prefs.Update(func(p *preferences) { p.HerdrProjectsPath = dir })
+						delete(a.projects, place{kind: placeLocal}.key()) // listed again by the next search
+					}
+				})
+			},
 			a.choiceRow(c, p, "worktrees", locales.WorktreeFolder(), locales.WorktreeFolderCaption(), prefs.HerdrWorktreePattern,
 				presetOptions(worktreePresets, prefs.HerdrWorktreePattern),
 				func(p *preferences, v string) { p.HerdrWorktreePattern = v }),

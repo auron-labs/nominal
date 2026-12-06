@@ -11,15 +11,32 @@ import (
 	"github.com/pkg/sftp"
 )
 
-// loadProjects lists, in the background, the folders under the projects
-// folder of each herdr remote that has one, for the palette. It reuses the
-// connection of a remote's herdr while herdr is watched there.
+// loadProjects lists, in the background, the folders under the projects folder
+// of this computer and of each herdr remote that has one, for the palette. It
+// reuses the connection of a remote's herdr while herdr is watched there.
 func (a *app) loadProjects() {
+	// What is installed decides what a project opens in, so it is looked for
+	// with the listing.
+	local := place{kind: placeLocal}
+	prefs := a.prefs.Get()
+	if dir := strings.TrimSpace(prefs.HerdrProjectsPath); dir != "" {
+		look := a.muxFound[local.key()] == nil
+		a.loadPlaceProjects(local, func(ctx context.Context) (folders, found []string, err error) {
+			if look {
+				found, err = findMux(ctx, nil, prefs.HerdrPath)
+				if err != nil {
+					return nil, nil, err
+				}
+			}
+			folders, err = listProjects(localFiles{}, dir)
+			return folders, found, err
+		})
+	}
 	for _, r := range a.remotes {
-		if !r.Herdr || r.ProjectsPath == "" || a.projectsLoading[r.ID] {
+		pl := place{kind: placeRemote, remote: &r}
+		if !r.Herdr || r.ProjectsPath == "" || a.projectsLoading[pl.key()] {
 			continue
 		}
-		pl := place{kind: placeRemote, remote: &r}
 		hp := a.herdr[pl.key()]
 		owned := hp == nil
 		var host herdrHost
@@ -32,54 +49,58 @@ func (a *app) loadProjects() {
 		if !ok {
 			continue
 		}
-		if a.projectsLoading == nil {
-			a.projectsLoading = map[int64]bool{}
-		}
-		a.projectsLoading[r.ID] = true
-		// Which of herdr and herdr-core is there decides what a project opens in.
 		var shell herdrHost
 		if a.muxFound[pl.key()] == nil {
 			shell = a.newMuxHost(pl, "sh")
 		}
-		go func() {
+		a.loadPlaceProjects(pl, func(ctx context.Context) (folders, found []string, err error) {
 			if owned {
 				defer h.release()
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
-			defer cancel()
-			folders, err := listProjects(ctx, h, r.ProjectsPath)
-			var found []string
 			if shell != nil {
 				var findErr error
-				if found, findErr = findMux(ctx, shell); findErr != nil {
+				if found, findErr = findMux(ctx, shell, ""); findErr != nil {
 					log.Printf("find multiplexers on %s: %v", r.Name, findErr)
 				}
 			}
-			a.update(func() {
-				delete(a.projectsLoading, r.ID)
-				if err != nil {
-					// Not shown: the palette opens often and a remote may be offline.
-					log.Printf("list projects of %s: %v", r.Name, err)
-					return
-				}
-				if a.projects == nil {
-					a.projects = map[int64][]string{}
-				}
-				a.projects[r.ID] = folders
-				if found != nil {
-					if a.muxFound == nil {
-						a.muxFound, a.muxDetecting = map[string][]string{}, map[string]bool{}
-					}
-					a.muxFound[pl.key()] = found
-				}
-			})
-		}()
+			folders, err = listRemoteProjects(ctx, h, r.ProjectsPath)
+			return folders, found, err
+		})
 	}
 }
 
-// listProjects lists the folders directly under dir on the remote, as dir
-// names them, leaving out hidden ones.
-func listProjects(ctx context.Context, h *sshHerdr, dir string) ([]string, error) {
+// loadPlaceProjects keeps what load returns for pl, running it in the
+// background unless one already is: the project folders, and what is installed
+// there when it looked.
+func (a *app) loadPlaceProjects(pl place, load func(ctx context.Context) (folders, found []string, err error)) {
+	key := pl.key()
+	if a.projectsLoading[key] {
+		return
+	}
+	if a.projectsLoading == nil {
+		a.projectsLoading, a.projects = map[string]bool{}, map[string][]string{}
+	}
+	a.projectsLoading[key] = true
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
+		defer cancel()
+		folders, found, err := load(ctx)
+		a.update(func() {
+			delete(a.projectsLoading, key)
+			if err != nil {
+				// Not shown: the palette opens often and a remote may be offline.
+				log.Printf("list projects of %s: %v", pl.label(), err)
+				return
+			}
+			a.projects[key] = folders
+			if found != nil {
+				a.keepFound(key, found)
+			}
+		})
+	}()
+}
+
+func listRemoteProjects(ctx context.Context, h *sshHerdr, dir string) ([]string, error) {
 	client, err := h.sshClient(ctx)
 	if err != nil {
 		return nil, err
@@ -89,7 +110,18 @@ func listProjects(ctx context.Context, h *sshHerdr, dir string) ([]string, error
 		return nil, fmt.Errorf("open SFTP: %w", err)
 	}
 	defer func() { _ = c.Close() }()
-	files := remoteFiles{client: c}
+	return listProjects(remoteFiles{client: c}, dir)
+}
+
+// projectLister reads folders, here or over SFTP.
+type projectLister interface {
+	list(dir string) ([]fileEntry, error)
+	home() (string, error)
+}
+
+// listProjects lists the folders directly under dir, as dir names them,
+// leaving out hidden ones.
+func listProjects(files projectLister, dir string) ([]string, error) {
 	home, err := files.home()
 	if err != nil {
 		return nil, err

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
@@ -185,6 +187,32 @@ func TestProjectOpensInHerdrCore(t *testing.T) {
 	waitFor(t, tt, func() bool { return s.workspace == "t3" })
 	if run := f.lastRun(); !slices.Contains(run, "/home/dev/src/kite") {
 		t.Fatalf("ran %v", run)
+	}
+}
+
+func TestLocalProjectsOpenFromSearch(t *testing.T) {
+	home, bin := t.TempDir(), t.TempDir()
+	t.Setenv("PATH", bin)
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home folder on Windows
+	for _, dir := range []string{"code/boat", "code/.hidden"} {
+		if err := os.MkdirAll(filepath.Join(home, dir), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, tt := newTestApp(t)
+	a.prefs.Update(func(p *preferences) { p.HerdrProjectsPath = "~/code" })
+	a.openPalette()
+	waitFor(t, tt, func() bool { return len(a.projects["local"]) > 0 })
+
+	var titles []string
+	for _, it := range a.paletteItems() {
+		if it.kind == paletteProject {
+			titles = append(titles, it.title)
+		}
+	}
+	if !slices.Equal(titles, []string{"boat"}) {
+		t.Fatalf("projects = %v", titles)
 	}
 }
 

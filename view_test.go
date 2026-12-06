@@ -321,6 +321,10 @@ func TestProdRemoteAsksBeforeConnecting(t *testing.T) {
 	}
 }
 
+// skipDetection keeps New session from looking for what this computer has
+// installed, which would hide the herdr card without herdr.
+func skipDetection(a *app) { a.muxFound = map[string][]string{"local": {}} }
+
 func TestNewSessionHidesHiddenShells(t *testing.T) {
 	a, tt := newTestApp(t)
 	if len(a.shells) == 0 {
@@ -328,6 +332,7 @@ func TestNewSessionHidesHiddenShells(t *testing.T) {
 	}
 	hidden := a.shells[0]
 	a.hiddenShells = map[string]bool{hidden.key(): true}
+	skipDetection(a)
 	a.openNewSession()
 	tt.Frame()
 	if _, ok := tt.AccessByRole(ui.RoleRadio, hidden.Name); ok {
@@ -340,6 +345,7 @@ func TestNewSessionHidesHiddenShells(t *testing.T) {
 
 func TestNewSessionEnterOpensAndEscapeCloses(t *testing.T) {
 	a, tt := newTestApp(t)
+	skipDetection(a)
 	a.openNewSession()
 	tt.Frame()
 	click(t, tt, "herdr")
