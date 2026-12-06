@@ -340,7 +340,7 @@ func (a *app) removeTab(s *session, t *tab) {
 	case s.kind == kindHerdr:
 		a.closeHerdrTab(s, t)
 	case isMux(s.kind):
-		a.closeMuxTab(s, t)
+		a.endMux(s, t.panes...)
 	case len(s.tabs) == 1:
 		a.closeSession(s)
 		return
@@ -367,16 +367,24 @@ func (a *app) toggleSplit() {
 	if a.selected == nil {
 		return
 	}
-	if !a.selected.started || mirrored(a.selected.kind) {
+	s := a.selected
+	if !s.started || !canSplit(s.kind) {
 		return
 	}
-	t := a.selected.activeTab()
+	t := s.activeTab()
 	if len(t.panes) > 1 {
+		if s.kind == kindHerdrCore {
+			a.endMux(s, t.panes[1])
+		}
 		t.panes[1].close()
 		t.panes, t.focus = t.panes[:1], 0
 		return
 	}
-	p := a.newPane(a.selected, t.panes[0].dirNow())
+	if s.kind == kindHerdrCore {
+		a.splitMuxTab(s, t)
+		return
+	}
+	p := a.newPane(s, t.panes[0].dirNow())
 	t.panes, t.focus = append(t.panes, p), 1
 	a.start(p)
 }

@@ -19,6 +19,9 @@ import (
 // and the tabs opened in that workspace carry the address in the label.
 const coreWorkspaceLabel = "ws"
 
+// coreSplitLabel names the terminal whose tab a terminal is split from.
+const coreSplitLabel = "split"
+
 // muxWorkspace is a group of herdr-core terminals, named after the repository
 // or folder its first terminal is in now.
 type muxWorkspace struct{ id, name string }
@@ -63,7 +66,7 @@ func listHerdrCore(ctx context.Context, h herdrHost, home string, repos map[stri
 	var workspaces []muxWorkspace
 	folders := map[string]string{} // workspace id → its first terminal's folder
 	for _, t := range list.Terminals {
-		it := muxItem{id: t.Address, title: coreTitle(t, home), dir: t.Cwd, workspace: cmp.Or(t.Labels[coreWorkspaceLabel], t.Address)}
+		it := muxItem{id: t.Address, title: coreTitle(t, home), dir: t.Cwd, workspace: cmp.Or(t.Labels[coreWorkspaceLabel], t.Address), split: t.Labels[coreSplitLabel]}
 		if t.Foreground != nil {
 			it.dir = t.Foreground.Cwd
 		}

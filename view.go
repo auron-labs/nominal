@@ -277,7 +277,7 @@ func (a *app) tabMenu(m *ui.Menu) {
 	if len(t.panes) > 1 {
 		split = locales.CloseSplit()
 	}
-	if !mirrored(a.selected.kind) && m.Item(split).Chosen() {
+	if canSplit(a.selected.kind) && m.Item(split).Chosen() {
 		a.toggleSplit()
 	}
 	if hasWorkspaces(a.selected.kind) && m.Item(locales.NewWorkspace()).Chosen() {

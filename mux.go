@@ -36,14 +36,19 @@ func isMux(kind string) bool { return slices.Contains(muxKinds, kind) }
 // has (herdr's panes, a multiplexer's sessions) rather than tabs of its own.
 func mirrored(kind string) bool { return kind == kindHerdr || isMux(kind) }
 
+// canSplit reports whether a tab of a session of kind splits into two panes.
+// herdr-core's terminals are split by a label the app gives them.
+func canSplit(kind string) bool { return !mirrored(kind) || kind == kindHerdrCore }
+
 // muxItem is a tmux or zellij session, or a herdr-core terminal.
 type muxItem struct {
 	// id is what attaching names: a session's name or a terminal's address.
 	id    string
 	title string
 	dir   string
-	// workspace is the herdr-core workspace of a terminal.
-	workspace string
+	// workspace is the herdr-core workspace of a terminal, and split the
+	// terminal whose tab it is split from.
+	workspace, split string
 }
 
 func muxListArgs(kind string) []string {
@@ -137,9 +142,9 @@ func muxName(dir string, items []muxItem) string {
 }
 
 // createMux starts a session, or terminal, of kind in dir without attaching
-// to it, and returns its id. A herdr-core terminal joins workspace, or starts
-// one when it is "".
-func createMux(ctx context.Context, h herdrHost, kind, dir, workspace string, items []muxItem) (string, error) {
+// to it, and returns its id. A herdr-core terminal carries labels, as
+// "key=value".
+func createMux(ctx context.Context, h herdrHost, kind, dir string, items []muxItem, labels ...string) (string, error) {
 	switch kind {
 	case kindTmux:
 		out, err := h.run(ctx, "new-session", "-d", "-P", "-F", "#{session_name}", "-c", dir)
@@ -150,8 +155,8 @@ func createMux(ctx context.Context, h herdrHost, kind, dir, workspace string, it
 		return name, err
 	}
 	args := []string{"run", "--bg", "--json", "--no-parent", "--cwd", dir}
-	if workspace != "" {
-		args = append(args, "--label", coreWorkspaceLabel+"="+workspace)
+	for _, l := range labels {
+		args = append(args, "--label", l)
 	}
 	out, err := h.run(ctx, args...)
 	if err != nil {
@@ -314,11 +319,13 @@ func (a *app) syncMuxSession(s *session) {
 		return
 	}
 	items := mp.items
+	var splits map[string]muxItem
 	if s.kind == kindHerdrCore {
 		var ok bool
 		if items, ok = coreWorkspaceItems(s, mp); !ok {
 			return
 		}
+		items, splits = coreSplits(items)
 	}
 	var shownID string
 	if t := s.activeTab(); t != nil {
@@ -327,14 +334,27 @@ func (a *app) syncMuxSession(s *session) {
 	old := s.tabs
 	tabs := make([]*tab, 0, len(items))
 	for _, it := range items {
-		i := slices.IndexFunc(old, func(t *tab) bool { return t.panes[0].muxID == it.id })
-		if i >= 0 {
-			old[i].panes[0].dir = it.dir
-			tabs = append(tabs, old[i])
+		var t *tab
+		if i := slices.IndexFunc(old, func(t *tab) bool { return t.panes[0].muxID == it.id }); i >= 0 {
+			t = old[i]
+			t.panes[0].dir = it.dir
 			old = slices.Delete(old, i, i+1)
-			continue
+		} else {
+			t = a.newMuxTabFor(s, it)
 		}
-		tabs = append(tabs, a.newMuxTabFor(s, it))
+		sp := splits[it.id]
+		if len(t.panes) > 1 && t.panes[1].muxID != sp.id {
+			t.panes[1].close()
+			t.panes, t.focus = t.panes[:1], 0
+		}
+		switch {
+		case sp.id == "":
+		case len(t.panes) == 1:
+			t.panes = append(t.panes, a.newMuxPane(s, sp))
+		default:
+			t.panes[1].dir = sp.dir
+		}
+		tabs = append(tabs, t)
 	}
 	for _, t := range old {
 		for _, p := range t.panes {
@@ -377,6 +397,22 @@ func coreWorkspaceItems(s *session, mp *muxPlace) (items []muxItem, ok bool) {
 	return items, true
 }
 
+// coreSplits takes out of items the terminals split from another's tab, by
+// that terminal's id. One whose terminal is gone, or that has a split already,
+// is a tab of its own.
+func coreSplits(items []muxItem) (tabs []muxItem, splits map[string]muxItem) {
+	listed := func(id string) bool { return slices.ContainsFunc(items, func(it muxItem) bool { return it.id == id }) }
+	splits = map[string]muxItem{}
+	for _, it := range items {
+		if _, taken := splits[it.split]; it.split != "" && !taken && listed(it.split) {
+			splits[it.split] = it
+			continue
+		}
+		tabs = append(tabs, it)
+	}
+	return tabs, splits
+}
+
 // showMuxWorkspace shows the session with the herdr-core workspace id.
 func (a *app) showMuxWorkspace(s *session, id string) {
 	a.selectSession(s)
@@ -389,10 +425,15 @@ func (a *app) showMuxWorkspace(s *session, id string) {
 // newMuxTabFor makes the tab that attaches to it and starts its terminal.
 func (a *app) newMuxTabFor(s *session, it muxItem) *tab {
 	a.nextID++
+	return &tab{id: a.nextID, panes: []*pane{a.newMuxPane(s, it)}, split: 50}
+}
+
+// newMuxPane makes the pane that attaches to it and starts its terminal.
+func (a *app) newMuxPane(s *session, it muxItem) *pane {
 	pn := a.newPane(s, it.dir)
 	pn.muxID = it.id
 	a.start(pn)
-	return &tab{id: a.nextID, panes: []*pane{pn}, split: 50}
+	return pn
 }
 
 // newMuxTab starts a session, or terminal, in dir and shows its tab. A
@@ -411,7 +452,11 @@ func (a *app) newMuxTab(s *session, dir, workspace string) {
 			return err
 		}
 		it.dir = resolveHerdrFolder(dir, home)
-		it.id, err = createMux(ctx, mp.host, s.kind, it.dir, workspace, mp.items)
+		var labels []string
+		if workspace != "" {
+			labels = append(labels, coreWorkspaceLabel+"="+workspace)
+		}
+		it.id, err = createMux(ctx, mp.host, s.kind, it.dir, mp.items, labels...)
 		it.title = it.id
 		return err
 	}, func(err error) {
@@ -442,12 +487,41 @@ func (a *app) newMuxTab(s *session, dir, workspace string) {
 	})
 }
 
-// closeMuxTab ends the session, or terminal, a tab attaches to.
-func (a *app) closeMuxTab(s *session, t *tab) {
-	id := t.panes[0].muxID
+// splitMuxTab starts a herdr-core terminal in the folder of a tab's and shows
+// it beside it.
+func (a *app) splitMuxTab(s *session, t *tab) {
+	first := t.panes[0]
+	it := muxItem{dir: first.dir}
 	a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
-		_, err := mp.host.run(ctx, muxKillArgs(s.kind, id)...)
+		var err error
+		it.id, err = createMux(ctx, mp.host, s.kind, it.dir, nil,
+			coreWorkspaceLabel+"="+s.workspace, coreSplitLabel+"="+first.muxID)
 		return err
+	}, func(err error) {
+		a.pollMuxNow(s)
+		if err != nil {
+			a.report(err)
+			return
+		}
+		if slices.Contains(a.sessions, s) && slices.Contains(s.tabs, t) && len(t.panes) == 1 {
+			t.panes, t.focus = append(t.panes, a.newMuxPane(s, it)), 1
+		}
+	})
+}
+
+// endMux ends the sessions, or terminals, panes attach to.
+func (a *app) endMux(s *session, panes ...*pane) {
+	ids := make([]string, len(panes))
+	for i, p := range panes {
+		ids[i] = p.muxID
+	}
+	a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
+		errs := make([]error, 0, len(ids))
+		for _, id := range ids {
+			_, err := mp.host.run(ctx, muxKillArgs(s.kind, id)...)
+			errs = append(errs, err)
+		}
+		return errors.Join(errs...)
 	}, func(err error) {
 		a.report(err)
 		a.pollMuxNow(s)

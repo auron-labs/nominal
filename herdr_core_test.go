@@ -98,15 +98,65 @@ func TestHerdrCoreWorkspaces(t *testing.T) {
 	}
 }
 
+func TestHerdrCoreSplits(t *testing.T) {
+	// No herdr-core to attach with: the panes' terminals fail to start.
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	a, tt := newTestApp(t)
+	f := &fakeCore{}
+	f.add("/home/dev/src/foo", "")
+	a.programHosts = func(place, string) herdrHost { return f }
+	s := a.openSession(place{kind: placeLocal}, kindHerdrCore, "~")
+	waitFor(t, tt, func() bool { return len(s.tabs) == 1 })
+	tab := s.tabs[0]
+
+	// A split is a terminal of the tab's workspace, labelled with the tab's
+	// terminal, and stays in the tab once listed.
+	a.toggleSplit()
+	waitFor(t, tt, func() bool { return len(tab.panes) == 2 })
+	if run := f.lastRun(); !slices.Contains(run, coreSplitLabel+"=t1") || !slices.Contains(run, coreWorkspaceLabel+"=t1") || !slices.Contains(run, "/home/dev/src/foo") {
+		t.Fatalf("ran %v", run)
+	}
+	a.pollMuxNow(s)
+	waitFor(t, tt, func() bool { return len(a.mux[muxKey(s)].items) == 2 })
+	tt.Frame()
+	if len(s.tabs) != 1 || len(tab.panes) != 2 || tab.panes[1].muxID != "t2" || tab.focus != 1 {
+		t.Fatalf("tabs %v, panes %d, focus %d", tabLabels(a, s), len(tab.panes), tab.focus)
+	}
+
+	// Closing the split ends its terminal; closing the tab ends both.
+	a.toggleSplit()
+	waitFor(t, tt, func() bool { return len(f.list()) == 1 })
+	a.toggleSplit()
+	waitFor(t, tt, func() bool { return len(f.list()) == 2 && len(tab.panes) == 2 })
+	a.removeTab(s, tab)
+	waitFor(t, tt, func() bool { return len(f.list()) == 0 })
+}
+
+func TestCoreSplits(t *testing.T) {
+	items := []muxItem{{id: "t1"}, {id: "t2", split: "t1"}, {id: "t3", split: "t1"}, {id: "t4", split: "t9"}}
+	tabs, splits := coreSplits(items)
+	if len(tabs) != 3 || tabs[0].id != "t1" || tabs[1].id != "t3" || tabs[2].id != "t4" || splits["t1"].id != "t2" {
+		t.Fatalf("tabs %v, splits %v", tabs, splits)
+	}
+}
+
+func (f *fakeCore) list() []coreTerminal {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.terms)
+}
+
 // fakeCore is a herdr-core that answers its CLI and its JSON-RPC API from
 // terminals it keeps.
 type fakeCore struct {
 	mu    sync.Mutex
 	terms []coreTerminal
 	// repos are the git directories of folders, as git prints them.
-	repos map[string]string
-	execs int
-	runs  [][]string
+	repos   map[string]string
+	execs   int
+	runs    [][]string
+	started int
 }
 
 type coreForeground = struct {
@@ -117,14 +167,19 @@ type coreForeground = struct {
 // add starts a shell in dir, in workspace when it is not "", and returns its
 // address.
 func (f *fakeCore) add(dir, workspace string) string {
+	labels := map[string]string{}
+	if workspace != "" {
+		labels[coreWorkspaceLabel] = workspace
+	}
+	return f.start(dir, labels)
+}
+
+func (f *fakeCore) start(dir string, labels map[string]string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	addr := "t" + strconv.Itoa(len(f.terms)+1)
-	ct := coreTerminal{Address: addr, Cwd: dir, Foreground: &coreForeground{Name: "zsh", Cwd: dir}}
-	if workspace != "" {
-		ct.Labels = map[string]string{coreWorkspaceLabel: workspace}
-	}
-	f.terms = append(f.terms, ct)
+	f.started++
+	addr := "t" + strconv.Itoa(f.started)
+	f.terms = append(f.terms, coreTerminal{Address: addr, Cwd: dir, Labels: labels, Foreground: &coreForeground{Name: "zsh", Cwd: dir}})
 	return addr
 }
 
@@ -155,18 +210,25 @@ func (f *fakeCore) lastRun() []string {
 }
 
 func (f *fakeCore) run(_ context.Context, args ...string) ([]byte, error) {
+	f.mu.Lock()
+	switch args[0] {
+	case "kill":
+		f.terms = slices.DeleteFunc(f.terms, func(ct coreTerminal) bool { return ct.Address == args[1] })
+	case "run":
+		f.runs = append(f.runs, args)
+	}
+	f.mu.Unlock()
 	if args[0] != "run" {
 		return nil, nil
 	}
-	f.mu.Lock()
-	f.runs = append(f.runs, args)
-	f.mu.Unlock()
-	dir := args[slices.Index(args, "--cwd")+1]
-	workspace := ""
-	if i := slices.Index(args, "--label"); i >= 0 {
-		workspace = strings.TrimPrefix(args[i+1], coreWorkspaceLabel+"=")
+	labels := map[string]string{}
+	for i, arg := range args {
+		if arg == "--label" {
+			k, v, _ := strings.Cut(args[i+1], "=")
+			labels[k] = v
+		}
 	}
-	out, _ := json.Marshal(map[string]string{"address": f.add(dir, workspace)})
+	out, _ := json.Marshal(map[string]string{"address": f.start(args[slices.Index(args, "--cwd")+1], labels)})
 	return out, nil
 }
 
