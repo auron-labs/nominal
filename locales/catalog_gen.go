@@ -506,6 +506,16 @@ func (msgs Messages) StatusConnecting() string {
 	return Catalog.Format(msgs.locale, "statusConnecting", nil)
 }
 
+// StatusReconnecting says "Reconnecting…"
+// in the language the app shows.
+func StatusReconnecting() string { return In(i18n.Locale()).StatusReconnecting() }
+
+// StatusReconnecting says "Reconnecting…"
+// in the language of msgs.
+func (msgs Messages) StatusReconnecting() string {
+	return Catalog.Format(msgs.locale, "statusReconnecting", nil)
+}
+
 // StatusOffline says "Offline"
 // in the language the app shows.
 func StatusOffline() string { return In(i18n.Locale()).StatusOffline() }

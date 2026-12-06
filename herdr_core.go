@@ -43,6 +43,8 @@ type coreTerminal struct {
 	Turn     uint64      `json:"turn"`
 	Reported bool        `json:"reported"`
 	Status   *coreStatus `json:"status"`
+	// Lost is set between the lost and restarted events of a kept terminal.
+	Lost bool `json:"-"`
 }
 
 // coreForeground is the program in front of a terminal, and where it is.
@@ -154,7 +156,7 @@ func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos map[str
 	var workspaces []muxWorkspace
 	folders := map[string]string{} // workspace id → its first terminal's folder
 	for _, t := range terms {
-		it := muxItem{id: t.Address, title: coreTitle(t, home), dir: t.Cwd, workspace: cmp.Or(t.Labels[coreWorkspaceLabel], t.Address), split: t.Labels[coreSplitLabel], agent: coreAgent(t)}
+		it := muxItem{id: t.Address, title: coreTitle(t, home), dir: t.Cwd, workspace: cmp.Or(t.Labels[coreWorkspaceLabel], t.Address), split: t.Labels[coreSplitLabel], agent: coreAgent(t), lost: t.Lost}
 		if t.Foreground != nil {
 			it.dir = t.Foreground.Cwd
 		}
@@ -267,6 +269,9 @@ func (f *coreFeed) apply(n coreNote) bool {
 	}
 	t := &f.terms[i]
 	switch p.Type {
+	case "lost", "restarted":
+		t.Lost = p.Type == "lost"
+		return true
 	case "status":
 		var d struct {
 			Reported bool        `json:"reported"`

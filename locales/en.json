@@ -95,6 +95,7 @@
   "passwordRequired": "Enter the password.",
   "statusConnected": "Connected",
   "statusConnecting": "Connecting…",
+  "statusReconnecting": "Reconnecting…",
   "statusOffline": "Offline",
   "statusDisconnected": "Disconnected",
   "statusRunning": "Running",

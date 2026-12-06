@@ -82,3 +82,29 @@ func TestCoreFeedSkipsEventsTheSnapshotHas(t *testing.T) {
 		t.Fatal("a heartbeat changed the terminals")
 	}
 }
+
+func TestHerdrCoreTabReconnectsAfterLoss(t *testing.T) {
+	// No herdr-core to attach with: the terminals fail to start, so a tab
+	// that is attached again shows failed rather than connecting.
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	a, tt := newTestApp(t)
+	f := &fakeCore{}
+	f.add("/home/dev/src/foo", "")
+	a.programHosts = func(place, string) herdrHost { return f }
+	s := a.openSession(place{kind: placeLocal}, kindHerdrCore, "~")
+	waitFor(t, tt, func() bool { return len(s.tabs) == 1 && s.tabs[0].panes[0].status == statusFailed })
+	p := s.tabs[0].panes[0]
+
+	f.lose("t1")
+	waitFor(t, tt, func() bool { return p.lost && p.status == statusConnecting })
+	if len(s.tabs) != 1 || statusLabel(p) != "Reconnecting…" {
+		t.Fatalf("tabs %v, status %q", tabLabels(a, s), statusLabel(p))
+	}
+
+	f.recover("t1")
+	waitFor(t, tt, func() bool { return !p.lost && p.status == statusFailed })
+	if s.tabs[0].panes[0] != p {
+		t.Fatal("the tab was replaced")
+	}
+}

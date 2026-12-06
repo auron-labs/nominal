@@ -65,6 +65,8 @@ type pane struct {
 	// muxID is the tmux or zellij session, or herdr-core terminal, a pane of
 	// a multiplexer session attaches to.
 	muxID string
+	// lost is set while herdr-core recovers the terminal of a herdr-core pane.
+	lost bool
 	// prefixed is set while herdr's prefix waits for its key.
 	prefixed bool
 	// busy is whether a command runs in an SSH pane's shell, as its OSC 133

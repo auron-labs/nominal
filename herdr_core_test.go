@@ -81,7 +81,7 @@ func TestHerdrCoreWorkspaces(t *testing.T) {
 	// A new tab joins the shown workspace; a new workspace is shown alone.
 	a.newTab(s)
 	waitFor(t, tt, func() bool { return len(s.tabs) == 2 })
-	if run := f.lastRun(); !slices.Contains(run, coreWorkspaceLabel+"=t3") || !slices.Contains(run, "/home/dev/src/baz") {
+	if run := f.lastRun(); !slices.Contains(run, coreWorkspaceLabel+"=t3") || !slices.Contains(run, "/home/dev/src/baz") || !slices.Contains(run, "--keep") {
 		t.Fatalf("ran %v", run)
 	}
 	a.newWorkspace(s)
@@ -217,6 +217,17 @@ func (f *fakeCore) start(dir string, labels map[string]string) string {
 func (f *fakeCore) term(addr string) *coreTerminal {
 	i := slices.IndexFunc(f.terms, func(ct coreTerminal) bool { return ct.Address == addr })
 	return &f.terms[i]
+}
+
+// lose and recover emit the loss of the program of addr and its restart as a
+// shell.
+func (f *fakeCore) lose(addr string)    { f.emitLifecycle("lost", addr) }
+func (f *fakeCore) recover(addr string) { f.emitLifecycle("restarted", addr) }
+
+func (f *fakeCore) emitLifecycle(typ, addr string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.emit(typ, addr, map[string]any{})
 }
 
 // cd moves the shell of addr to dir.

@@ -496,6 +496,9 @@ func (a *app) statusBar(c *ui.Context, p *palette, pn *pane) {
 }
 
 func statusLabel(pn *pane) string {
+	if pn.lost {
+		return locales.StatusReconnecting()
+	}
 	switch pn.status {
 	case statusConnecting:
 		return locales.StatusConnecting()

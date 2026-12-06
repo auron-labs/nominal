@@ -51,6 +51,8 @@ type muxItem struct {
 	workspace, split string
 	// agent is the agent a herdr-core terminal reports, or nil.
 	agent *herdrAgent
+	// lost is set while herdr-core recovers a terminal whose program was lost.
+	lost bool
 }
 
 func muxListArgs(kind string) []string {
@@ -161,7 +163,7 @@ func createMux(ctx context.Context, h herdrHost, kind, dir string, items []muxIt
 		_, err := h.run(ctx, "attach", "--create-background", name, "options", "--default-cwd", dir)
 		return name, err
 	}
-	args := []string{"run", "--bg", "--json", "--no-parent", "--cwd", dir}
+	args := []string{"run", "--bg", "--json", "--keep", "--no-parent", "--cwd", dir}
 	for _, l := range labels {
 		args = append(args, "--label", l)
 	}
@@ -391,6 +393,7 @@ func (a *app) syncMuxSession(s *session) {
 		} else {
 			t = a.newMuxTabFor(s, it)
 		}
+		a.syncCoreLost(t.panes[0], it)
 		sp := splits[it.id]
 		if len(t.panes) > 1 && t.panes[1].muxID != sp.id {
 			t.panes[1].close()
@@ -402,6 +405,7 @@ func (a *app) syncMuxSession(s *session) {
 			t.panes = append(t.panes, a.newMuxPane(s, sp))
 		default:
 			t.panes[1].dir = sp.dir
+			a.syncCoreLost(t.panes[1], sp)
 		}
 		tabs = append(tabs, t)
 	}
@@ -415,6 +419,19 @@ func (a *app) syncMuxSession(s *session) {
 	if s == a.selected && (s.activeTab() == nil || s.activeTab().panes[0].muxID != shownID) {
 		a.endFind()
 		a.filesFollow(a.activePane())
+	}
+}
+
+// syncCoreLost shows a pane whose terminal's program was lost as reconnecting:
+// its attach ended with the loss, and herdr-core brings the terminal back as
+// a shell in place, after which the pane attaches again.
+func (a *app) syncCoreLost(p *pane, it muxItem) {
+	switch {
+	case it.lost && !p.lost:
+		p.lost, p.status = true, statusConnecting
+	case !it.lost && p.lost:
+		p.lost = false
+		a.reconnect(p)
 	}
 }
 
