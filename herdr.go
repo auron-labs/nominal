@@ -287,10 +287,14 @@ const startServerScript = herdrPath + `setsid -f herdr server >/dev/null 2>&1 </
 
 const herdrPath = `PATH="$HOME/.local/bin:$PATH"; `
 
-// posixQuote quotes s as one word for a POSIX shell.
+// posixQuote quotes s as one word for a POSIX shell and for fish, which a
+// remote may run a command in. Quotes and backslashes go outside the single
+// quotes, as fish reads \' and \\ inside them as escapes.
 func posixQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+	return "'" + quoteEscapes.Replace(s) + "'"
 }
+
+var quoteEscapes = strings.NewReplacer(`'`, `'\''`, `\`, `'\\'`)
 
 // herdrCommandLine is the command line that runs herdr with args on a remote.
 func herdrCommandLine(args []string) string {

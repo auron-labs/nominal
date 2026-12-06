@@ -7,6 +7,10 @@ import (
 	"io"
 	"mygo-terminal/locales"
 	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/crypto/ssh"
@@ -150,15 +154,32 @@ func TestShortFingerprint(t *testing.T) {
 }
 
 func TestRemoteStartCommand(t *testing.T) {
-	for dir, want := range map[string]string{
-		"":             "",
-		"~":            "",
-		"/srv/app":     `cd -- /srv/app 2>/dev/null; exec "${SHELL:-/bin/sh}" -l`,
-		"~/my app":     `cd -- ~/'my app' 2>/dev/null; exec "${SHELL:-/bin/sh}" -l`,
-		"/it's; rm -x": `cd -- '/it'\''s; rm -x' 2>/dev/null; exec "${SHELL:-/bin/sh}" -l`,
-	} {
-		if got := remoteStartCommand(dir); got != want {
-			t.Errorf("remoteStartCommand(%q) = %q, want %q", dir, got, want)
+	for _, dir := range []string{"", "~"} {
+		if got := remoteStartCommand(dir); got != "" {
+			t.Errorf("remoteStartCommand(%q) = %q, want the account's own shell", dir, got)
+		}
+	}
+	home := t.TempDir()
+	// The login shell the command starts prints where it started.
+	login := filepath.Join(home, "login")
+	if err := os.WriteFile(login, []byte("#!/bin/sh\npwd\n"), 0o700); err != nil { //nolint:gosec // a script the test runs
+		t.Fatal(err)
+	}
+	odd := filepath.Join(home, `it's \ $x`)
+	if err := os.MkdirAll(filepath.Join(home, "my app"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(odd, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, shell := range remoteShells(t) {
+		for dir, want := range map[string]string{"~/my app": filepath.Join(home, "my app"), odd: odd, "/nowhere": home} {
+			cmd := exec.Command(shell, "-c", remoteStartCommand(dir)) //nolint:gosec,noctx // the test's own shell
+			cmd.Dir, cmd.Env = home, append(os.Environ(), "HOME="+home, "SHELL="+login)
+			out, err := cmd.Output()
+			if got := strings.TrimSpace(string(out)); err != nil || got != want {
+				t.Errorf("%s in %q: started in %q, %v; want %q", shell, dir, got, err, want)
+			}
 		}
 	}
 }

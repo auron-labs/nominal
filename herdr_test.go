@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -82,18 +84,36 @@ func TestResolveHerdrFolderOnWindows(t *testing.T) {
 	}
 }
 
+// remoteShells are the shells a remote account may run commands in, of those
+// installed here.
+func remoteShells(t *testing.T) []string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("remote shells are Unix shells")
+	}
+	var found []string
+	for _, sh := range []string{"sh", "fish"} {
+		if _, err := exec.LookPath(sh); err == nil {
+			found = append(found, sh)
+		}
+	}
+	if len(found) == 0 {
+		t.Skip("no POSIX shell")
+	}
+	return found
+}
+
 func TestPosixQuote(t *testing.T) {
-	for _, in := range []string{"plain", "", "it's", "a b", "$(rm -rf /)", "`x`", `a\b"c`, "line\nbreak", "'; exit 1; '"} {
-		line := herdrCommandLine([]string{in})
-		quoted := posixQuote(in)
-		// Undoing the quoting gives the argument back.
-		inner := strings.TrimSuffix(strings.TrimPrefix(quoted, "'"), "'")
-		if got := strings.ReplaceAll(inner, `'\''`, "'"); got != in {
-			t.Errorf("posixQuote(%q) = %s", in, quoted)
+	for _, shell := range remoteShells(t) {
+		for _, in := range []string{"plain", "", "it's", "a b", "$(rm -rf /)", "`x`", `a\b"c`, `\'`, `\\`, "line\nbreak", "'; exit 1; '"} {
+			out, err := exec.Command(shell, "-c", "printf %s "+posixQuote(in)).Output() //nolint:gosec,noctx // the test's own shell
+			if err != nil || string(out) != in {
+				t.Errorf("%s: posixQuote(%q) = %s gave %q, %v", shell, in, posixQuote(in), out, err)
+			}
 		}
-		if !strings.HasSuffix(line, " "+quoted) {
-			t.Errorf("command line %q lacks %s", line, quoted)
-		}
+	}
+	if line := herdrCommandLine([]string{"a b"}); !strings.HasSuffix(line, " 'a b'") {
+		t.Errorf("command line %q", line)
 	}
 }
 

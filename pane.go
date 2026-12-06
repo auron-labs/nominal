@@ -320,8 +320,9 @@ func (p *pane) windowsShell() bool {
 }
 
 // remoteStartCommand is what a remote runs to start the user's login shell in
-// dir, or "" for the account's own shell in its home. A leading ~ stays
-// unquoted so that the remote shell expands it.
+// dir, or "" for the account's own shell in its home. The remote runs it in
+// the account's shell, which may not be POSIX (fish), so sh runs the script.
+// A leading ~ stays unquoted so that sh expands it.
 func remoteStartCommand(dir string) string {
 	if dir == "" || dir == "~" {
 		return ""
@@ -330,5 +331,5 @@ func remoteStartCommand(dir string) string {
 	if rest, ok := strings.CutPrefix(dir, "~/"); ok {
 		target = "~/" + shellQuote(rest, false)
 	}
-	return "cd -- " + target + ` 2>/dev/null; exec "${SHELL:-/bin/sh}" -l`
+	return "exec sh -c " + posixQuote("cd -- "+target+` 2>/dev/null; exec "${SHELL:-/bin/sh}" -l`)
 }
