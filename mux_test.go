@@ -217,3 +217,12 @@ func (f *fakeMux) stream(context.Context, ...string) (io.ReadWriteCloser, error)
 func (f *fakeMux) startServer(context.Context) error    { return nil }
 func (f *fakeMux) home(context.Context) (string, error) { return "/home/dev", nil }
 func (f *fakeMux) release()                             {}
+
+func TestMuxAttachArgsShowHistoryOnlyForHerdrCore(t *testing.T) {
+	if got := strings.Join(muxAttachArgs(kindHerdrCore, "t7", 500), " "); got != "attach --history 500 t7" {
+		t.Fatalf("herdr-core: %q", got)
+	}
+	if got := strings.Join(muxAttachArgs(kindZellij, "api", 500), " "); got != "attach api" {
+		t.Fatalf("zellij: %q", got)
+	}
+}

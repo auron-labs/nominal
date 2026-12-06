@@ -60,9 +60,14 @@ func muxListArgs(kind string) []string {
 	return []string{"list-sessions", "--no-formatting"}
 }
 
-func muxAttachArgs(kind, id string) []string {
-	if kind == kindTmux {
+// muxAttachArgs attaches to id. A herdr-core terminal first shows history
+// lines of its scrollback, so a tab attached later is not blank.
+func muxAttachArgs(kind, id string, history int) []string {
+	switch kind {
+	case kindTmux:
 		return []string{"attach-session", "-t", "=" + id}
+	case kindHerdrCore:
+		return []string{"attach", "--history", strconv.Itoa(history), id}
 	}
 	return []string{"attach", id}
 }
@@ -591,8 +596,9 @@ func (a *app) muxTitle(p *pane) string {
 }
 
 // muxCommand is the program and arguments that attach a pane.
-func muxCommand(p *pane) []string {
-	return append([]string{p.session.kind}, muxAttachArgs(p.session.kind, p.muxID)...)
+// The history shown is the scrollback the terminal keeps.
+func (a *app) muxCommand(p *pane) []string {
+	return append([]string{p.session.kind}, muxAttachArgs(p.session.kind, p.muxID, a.prefs.Get().Scrollback)...)
 }
 
 // muxDetectScript prints the path of each multiplexer installed.

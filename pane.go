@@ -228,12 +228,12 @@ func (a *app) localOptions(p *pane) terminal.Options {
 		}
 		if p.muxID != "" {
 			command = append(command, "--", "sh", "-c", programScript)
-			command = append(command, muxCommand(p)...)
+			command = append(command, a.muxCommand(p)...)
 		}
 		return terminal.Options{Command: command}
 	}
 	if p.muxID != "" {
-		return terminal.Options{Command: muxCommand(p), Dir: expandHome(p.dir)}
+		return terminal.Options{Command: a.muxCommand(p), Dir: expandHome(p.dir)}
 	}
 	o := terminal.Options{Dir: expandHome(p.dir), ShellIntegration: true}
 	if sh := a.shellFor(s.kind); sh != nil {
@@ -247,7 +247,7 @@ func (a *app) localOptions(p *pane) terminal.Options {
 func (a *app) connectRemote(ctx context.Context, p *pane, shared *sshHerdr) (*terminal.Terminal, *dialed, error) {
 	command := remoteStartCommand(p.dir)
 	if p.muxID != "" {
-		mux := muxCommand(p)
+		mux := a.muxCommand(p)
 		command = commandLine(mux[0], mux[1:])
 	}
 	var (
