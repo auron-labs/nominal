@@ -87,7 +87,8 @@ func linkPane(t *testing.T, pl place) (*app, *ui.Tester, *pane, *[]launched) {
 	}
 	var opened []launched
 	a.launchFile = func(argv []string, path string) error {
-		opened = append(opened, launched{argv, path})
+		// Launches run in the background; the record is kept on the main thread.
+		a.update(func() { opened = append(opened, launched{argv, path}) })
 		return nil
 	}
 	a.editors = []editor{{key: "code", name: "VS Code", program: "/bin/code", args: []string{"--goto", "{file}:{line}:{column}"}}}
