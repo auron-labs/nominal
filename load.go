@@ -169,6 +169,8 @@ type placeLoad struct {
 	cpu  []float64
 	last reading
 	have bool
+	// ports are the TCP ports the user's programs listen on, by number.
+	ports []listener
 	// failed is set when reading failed: the place shows no meter until its
 	// connection changes.
 	failed bool
@@ -249,6 +251,7 @@ func (a *app) loadSource(pl place) (*ssh.Client, bool) {
 // syncLoads starts sampling the places whose header is shown and that are
 // connected, and stops it for the others. It runs with each frame.
 func (a *app) syncLoads() {
+	a.syncForwards()
 	shown := map[string]place{}
 	if !a.sidebarHidden {
 		for _, g := range a.placeGroups() {
@@ -295,6 +298,7 @@ func (a *app) stopLoads() {
 func (a *app) sampleLoad(ctx context.Context, key string, l *placeLoad, pl place) {
 	defer errorreport.RecoverAndRepanicWithTags("load.sample", "load")
 	read := a.loadReader(pl, l.client)
+	readings := 0
 	tick := time.NewTicker(time.Duration(float64(a.loadEvery) * (0.75 + rand.Float64()/2))) //nolint:gosec // spreads timers, not a secret
 	defer tick.Stop()
 	for {
@@ -320,6 +324,10 @@ func (a *app) sampleLoad(ctx context.Context, key string, l *placeLoad, pl place
 				l.push(r)
 			}
 		})
+		if pl.kind == placeRemote && readings%portsEvery == 0 {
+			a.samplePorts(ctx, key, l)
+		}
+		readings++
 		select {
 		case <-ctx.Done():
 			return

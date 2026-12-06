@@ -3627,3 +3627,35 @@ func LoadUptimeMinutes(minutes int) string { return In(i18n.Locale()).LoadUptime
 func (msgs Messages) LoadUptimeMinutes(minutes int) string {
 	return Catalog.Format(msgs.locale, "loadUptimeMinutes", map[string]any{"minutes": minutes})
 }
+
+// PortForwarded says ":{remote} → :{local}"
+// in the language the app shows.
+func PortForwarded(remote int, local int) string {
+	return In(i18n.Locale()).PortForwarded(remote, local)
+}
+
+// PortForwarded says ":{remote} → :{local}"
+// in the language of msgs.
+func (msgs Messages) PortForwarded(remote int, local int) string {
+	return Catalog.Format(msgs.locale, "portForwarded", map[string]any{"remote": remote, "local": local})
+}
+
+// StopForwarding says "Stop forwarding"
+// in the language the app shows.
+func StopForwarding() string { return In(i18n.Locale()).StopForwarding() }
+
+// StopForwarding says "Stop forwarding"
+// in the language of msgs.
+func (msgs Messages) StopForwarding() string {
+	return Catalog.Format(msgs.locale, "stopForwarding", nil)
+}
+
+// CopyAddress says "Copy address"
+// in the language the app shows.
+func CopyAddress() string { return In(i18n.Locale()).CopyAddress() }
+
+// CopyAddress says "Copy address"
+// in the language of msgs.
+func (msgs Messages) CopyAddress() string {
+	return Catalog.Format(msgs.locale, "copyAddress", nil)
+}

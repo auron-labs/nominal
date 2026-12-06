@@ -134,6 +134,10 @@ type app struct {
 	// shown and that is connected, and loadEvery how often it is read.
 	loads     map[string]*placeLoad
 	loadEvery time.Duration
+	// forwards are the local ports that reach a remote's listening ports, and
+	// openURL opens their pages. Tests replace openURL.
+	forwards map[forwardKey]*forward
+	openURL  func(link string) error
 	// herdr is the state of each place (by place key) with open herdr sessions.
 	herdr map[string]*herdrPlace
 	// herdrConfig is the file herdr's keybindings are read from, and
@@ -182,7 +186,7 @@ type app struct {
 }
 
 func newApp(st *store, prefs *state.Cell[preferences]) *app {
-	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, themes: map[string]*terminal.Theme{}, loads: map[string]*placeLoad{}, loadEvery: loadInterval, notifyHold: notifyHold, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile(), launchFile: launchFile}
+	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, themes: map[string]*terminal.Theme{}, loads: map[string]*placeLoad{}, forwards: map[forwardKey]*forward{}, openURL: openURL, loadEvery: loadInterval, notifyHold: notifyHold, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile(), launchFile: launchFile}
 }
 
 // load reads the saved remotes, hidden shells and sessions and finds the local

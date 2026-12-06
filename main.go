@@ -265,6 +265,7 @@ func (a *app) menu() *mygo.Menu {
 // closeAll ends every terminal as the window closes.
 func (a *app) closeAll() {
 	a.stopLoads()
+	a.stopForwards()
 	a.closePreview()
 	for _, s := range a.sessions {
 		for _, t := range s.tabs {

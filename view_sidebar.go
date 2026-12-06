@@ -75,6 +75,7 @@ func (a *app) sidebar(c *ui.Context, p *palette) {
 			ui.Column(c).Gap(2).Children(func() {
 				for _, g := range a.placeGroups() {
 					a.placeHeader(c, p, g.place)
+					a.portChips(c, p, g.place)
 					for _, s := range g.sessions {
 						a.sessionRow(c, p, s)
 						switch s.kind {

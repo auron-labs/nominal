@@ -1033,5 +1033,18 @@
         "type": "int"
       }
     }
-  }
+  },
+  "portForwarded": ":{remote} → :{local}",
+  "@portForwarded": {
+    "placeholders": {
+      "remote": {
+        "type": "int"
+      },
+      "local": {
+        "type": "int"
+      }
+    }
+  },
+  "stopForwarding": "Stop forwarding",
+  "copyAddress": "Copy address"
 }

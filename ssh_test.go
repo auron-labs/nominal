@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -35,6 +36,8 @@ type sshState struct {
 	// execs counts the commands run with exec, which print execOut.
 	execs   int
 	execOut string
+	// portsOut is what the command that lists listening ports prints.
+	portsOut string
 }
 
 // drop closes every connection, as a network failure does.
@@ -108,6 +111,10 @@ func serveSSH(conn net.Conn, config *ssh.ServerConfig, state *sshState) {
 		}
 	}()
 	for nc := range chans {
+		if nc.ChannelType() == "direct-tcpip" {
+			go forwardTCP(nc)
+			continue
+		}
 		if nc.ChannelType() != "session" {
 			_ = nc.Reject(ssh.UnknownChannelType, "")
 			continue
@@ -123,6 +130,9 @@ func serveSSH(conn net.Conn, config *ssh.ServerConfig, state *sshState) {
 					state.mu.Lock()
 					state.execs++
 					out := state.execOut
+					if strings.Contains(string(req.Payload), "ss -Hltnp") {
+						out = state.portsOut
+					}
 					state.mu.Unlock()
 					_, _ = io.WriteString(ch, out)
 					_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{0}))
@@ -137,6 +147,34 @@ func serveSSH(conn net.Conn, config *ssh.ServerConfig, state *sshState) {
 			}
 		}()
 	}
+}
+
+// forwardTCP serves a direct-tcpip channel by connecting to the address it
+// names, as sshd does.
+func forwardTCP(nc ssh.NewChannel) {
+	var req struct {
+		Host     string
+		Port     uint32
+		OrigHost string
+		OrigPort uint32
+	}
+	if err := ssh.Unmarshal(nc.ExtraData(), &req); err != nil {
+		_ = nc.Reject(ssh.ConnectionFailed, err.Error())
+		return
+	}
+	target, err := (&net.Dialer{}).DialContext(context.Background(), "tcp", net.JoinHostPort(req.Host, strconv.Itoa(int(req.Port))))
+	if err != nil {
+		_ = nc.Reject(ssh.ConnectionFailed, err.Error())
+		return
+	}
+	ch, _, err := nc.Accept()
+	if err != nil {
+		_ = target.Close()
+		return
+	}
+	go func() { _, _ = io.Copy(target, ch); _ = target.Close() }()
+	_, _ = io.Copy(ch, target)
+	_ = ch.Close()
 }
 
 // echoShell echoes what it reads, and ends with exit status 0 on "exit".
