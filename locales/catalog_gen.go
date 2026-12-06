@@ -3119,3 +3119,43 @@ func FrameworkCaption() string { return In(i18n.Locale()).FrameworkCaption() }
 func (msgs Messages) FrameworkCaption() string {
 	return Catalog.Format(msgs.locale, "frameworkCaption", nil)
 }
+
+// FieldProjects says "Projects folder"
+// in the language the app shows.
+func FieldProjects() string { return In(i18n.Locale()).FieldProjects() }
+
+// FieldProjects says "Projects folder"
+// in the language of msgs.
+func (msgs Messages) FieldProjects() string {
+	return Catalog.Format(msgs.locale, "fieldProjects", nil)
+}
+
+// PaletteProjects says "Projects"
+// in the language the app shows.
+func PaletteProjects() string { return In(i18n.Locale()).PaletteProjects() }
+
+// PaletteProjects says "Projects"
+// in the language of msgs.
+func (msgs Messages) PaletteProjects() string {
+	return Catalog.Format(msgs.locale, "paletteProjects", nil)
+}
+
+// NewWorkspace says "New workspace"
+// in the language the app shows.
+func NewWorkspace() string { return In(i18n.Locale()).NewWorkspace() }
+
+// NewWorkspace says "New workspace"
+// in the language of msgs.
+func (msgs Messages) NewWorkspace() string {
+	return Catalog.Format(msgs.locale, "newWorkspace", nil)
+}
+
+// KeyboardShortcuts says "Keyboard shortcuts"
+// in the language the app shows.
+func KeyboardShortcuts() string { return In(i18n.Locale()).KeyboardShortcuts() }
+
+// KeyboardShortcuts says "Keyboard shortcuts"
+// in the language of msgs.
+func (msgs Messages) KeyboardShortcuts() string {
+	return Catalog.Format(msgs.locale, "keyboardShortcuts", nil)
+}

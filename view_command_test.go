@@ -137,3 +137,17 @@ func TestPaletteOpenStartsSessionAtPlace(t *testing.T) {
 		t.Fatalf("%d sessions, shown %+v", len(a.sessions), a.selected)
 	}
 }
+
+func TestEmptyPaletteListsPlacesToOpen(t *testing.T) {
+	a, tt, _, _ := paletteApp(t)
+	a.remotes = append(a.remotes, remote{ID: 7, Name: "api-01", Host: "127.0.0.1", Port: 1, User: "deploy"})
+	a.openPalette()
+	tt.Frame()
+	sections := a.paletteSections()
+	if len(sections) < 2 || sections[0].title != "Recent" {
+		t.Fatalf("sections = %+v", sections)
+	}
+	if !slices.ContainsFunc(flatRows(sections), func(r paletteRow) bool { return r.item.id == "open:remote:7:"+kindSSH }) {
+		t.Fatal("the empty palette does not offer the remote's SSH shell")
+	}
+}

@@ -765,5 +765,9 @@
   "reportProblemCaption": "Opens an issue with your version filled in.",
   "openLogsFolder": "Open logs folder",
   "acknowledgements": "Acknowledgements",
-  "frameworkCaption": "Application framework"
+  "frameworkCaption": "Application framework",
+  "fieldProjects": "Projects folder",
+  "paletteProjects": "Projects",
+  "newWorkspace": "New workspace",
+  "keyboardShortcuts": "Keyboard shortcuts"
 }

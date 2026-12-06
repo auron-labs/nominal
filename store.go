@@ -37,6 +37,9 @@ type remote struct {
 	Label string
 	// Herdr is whether herdr sessions are offered on this remote.
 	Herdr bool
+	// ProjectsPath is the folder whose subfolders the palette offers as herdr
+	// projects, "" for none.
+	ProjectsPath string
 }
 
 // address is how the interface names the remote's account: user@host, with
@@ -68,7 +71,7 @@ type store struct {
 func passwordKey(id int64) string { return "remote/" + strconv.FormatInt(id, 10) + "/password" }
 
 func (s *store) remotes(ctx context.Context) ([]remote, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, host, port, user, auth, identity_file, host_key, label, herdr_enabled FROM remotes ORDER BY name COLLATE NOCASE`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, host, port, user, auth, identity_file, host_key, label, herdr_enabled, projects_path FROM remotes ORDER BY name COLLATE NOCASE`)
 	if err != nil {
 		return nil, fmt.Errorf("list remotes: %w", err)
 	}
@@ -76,7 +79,7 @@ func (s *store) remotes(ctx context.Context) ([]remote, error) {
 	var list []remote
 	for rows.Next() {
 		var r remote
-		if err := rows.Scan(&r.ID, &r.Name, &r.Host, &r.Port, &r.User, &r.Auth, &r.IdentityFile, &r.HostKey, &r.Label, &r.Herdr); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &r.Host, &r.Port, &r.User, &r.Auth, &r.IdentityFile, &r.HostKey, &r.Label, &r.Herdr, &r.ProjectsPath); err != nil {
 			return nil, fmt.Errorf("read remote: %w", err)
 		}
 		list = append(list, r)
@@ -89,8 +92,8 @@ func (s *store) remotes(ctx context.Context) ([]remote, error) {
 
 // addRemote saves r, and its password when it signs in with one.
 func (s *store) addRemote(ctx context.Context, r remote, password string) (remote, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO remotes (name, host, port, user, auth, identity_file, host_key, label, herdr_enabled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		r.Name, r.Host, r.Port, r.User, r.Auth, r.IdentityFile, r.HostKey, r.Label, r.Herdr)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO remotes (name, host, port, user, auth, identity_file, host_key, label, herdr_enabled, projects_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		r.Name, r.Host, r.Port, r.User, r.Auth, r.IdentityFile, r.HostKey, r.Label, r.Herdr, r.ProjectsPath)
 	if err != nil {
 		return remote{}, fmt.Errorf("save remote: %w", err)
 	}
@@ -119,8 +122,8 @@ func (s *store) updateRemote(ctx context.Context, r remote, password *string) er
 			return fmt.Errorf("save password: %w", err)
 		}
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE remotes SET name = ?, host = ?, port = ?, user = ?, auth = ?, identity_file = ?, host_key = ?, label = ?, herdr_enabled = ? WHERE id = ?`,
-		r.Name, r.Host, r.Port, r.User, r.Auth, r.IdentityFile, r.HostKey, r.Label, r.Herdr, r.ID); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE remotes SET name = ?, host = ?, port = ?, user = ?, auth = ?, identity_file = ?, host_key = ?, label = ?, herdr_enabled = ?, projects_path = ? WHERE id = ?`,
+		r.Name, r.Host, r.Port, r.User, r.Auth, r.IdentityFile, r.HostKey, r.Label, r.Herdr, r.ProjectsPath, r.ID); err != nil {
 		return fmt.Errorf("save remote: %w", err)
 	}
 	if old == authPassword && r.Auth != authPassword {

@@ -45,7 +45,14 @@ type herdrKeymap struct {
 	// prefixed are the keys that follow the prefix, direct those that act on
 	// their own.
 	prefixed, direct map[herdrKey]herdrCommand
+	// listed are the bindings as the config writes them, in the order of
+	// herdrDefaultKeys, and prefixLabel the first prefix, for the list of
+	// keybindings.
+	listed      []herdrBinding
+	prefixLabel string
 }
+
+type herdrBinding struct{ action, keys string }
 
 // herdrDefaultKeys are herdr's defaults for the actions the app has.
 var herdrDefaultKeys = []struct {
@@ -119,12 +126,15 @@ func newHerdrKeymap(user map[string]any) *herdrKeymap {
 	if len(prefixes) == 0 {
 		prefixes = []string{herdrDefaultPrefix}
 	}
+	m.prefixLabel = prefixes[0]
+	written := map[string][]string{}
 	for _, s := range prefixes {
 		if key, prefixed, ok := parseHerdrBinding(s); ok && !prefixed {
 			m.prefix[key] = true
 		}
 	}
 	bind := func(action string, keys []string) {
+		written[action] = keys
 		for _, s := range keys {
 			indexes := []string{s}
 			if strings.Contains(s, "1..9") {
@@ -156,7 +166,31 @@ func newHerdrKeymap(user map[string]any) *herdrKeymap {
 			bind(d.action, bindings(value))
 		}
 	}
+	for _, d := range herdrDefaultKeys {
+		for _, keys := range written[d.action] {
+			m.listed = append(m.listed, herdrBinding{d.action, keys})
+		}
+	}
 	return m
+}
+
+// herdrCaps are the key caps of a binding as herdr writes it, with the
+// prefix's keys in place of "prefix".
+func herdrCaps(binding, prefix string) []string {
+	var caps []string
+	for _, part := range strings.Split(strings.TrimSpace(binding), "+") {
+		if strings.EqualFold(part, "prefix") {
+			caps = append(caps, herdrCaps(prefix, "")...)
+			continue
+		}
+		if name := herdrKeyNames[strings.ToLower(part)]; utf8.RuneCountInString(name) == 1 {
+			part = name
+		}
+		if part != "" {
+			caps = append(caps, strings.ToUpper(part[:1])+part[1:])
+		}
+	}
+	return caps
 }
 
 var herdrKeyNames = map[string]string{

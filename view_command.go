@@ -2,6 +2,7 @@ package main
 
 import (
 	"mygo-terminal/locales"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,13 +25,15 @@ const (
 )
 
 // paletteKind is what a palette item is. Sections list them in the order
-// the search shows: herdr panes, tabs, sessions, then places to open one at.
+// the search shows: herdr panes, tabs, sessions, herdr projects, then places
+// to open one at.
 type paletteKind int
 
 const (
 	paletteHerdrPane paletteKind = iota
 	paletteTab
 	paletteSession
+	paletteProject
 	paletteOpen
 )
 
@@ -50,7 +53,7 @@ func (k paletteKind) inScope(scope int) bool {
 	case scopeTabs:
 		return k == paletteTab
 	case scopeHerdr:
-		return k == paletteHerdrPane
+		return k == paletteHerdrPane || k == paletteProject
 	}
 	return true
 }
@@ -107,7 +110,8 @@ func sessionItemID(s *session) string { return "session:" + strconv.Itoa(s.id) }
 func tabItemID(t *tab) string         { return "tab:" + strconv.Itoa(t.id) }
 
 // paletteItems are the things the palette can switch to: every session and
-// every tab, and the shells and SSH of each place to open.
+// every tab, the herdr projects of the remotes, and the shells and SSH of each
+// place to open.
 func (a *app) paletteItems() []paletteItem {
 	var items []paletteItem
 	for _, s := range a.sessions {
@@ -140,6 +144,19 @@ func (a *app) paletteItems() []paletteItem {
 				detail: locales.PaletteTabDetail(where, s.title()),
 				place:  s.place, status: pn.status, icon: lucide.AppWindow(),
 				switchTo: func() { a.selectSession(s); a.selectTab(s, i) },
+			})
+		}
+	}
+	for _, r := range a.remotes {
+		if !r.Herdr || r.ProjectsPath == "" {
+			continue
+		}
+		pl := place{kind: placeRemote, remote: &r}
+		for _, folder := range a.projects[r.ID] {
+			items = append(items, paletteItem{
+				id: "project:" + pl.key() + ":" + folder, kind: paletteProject, title: path.Base(folder), detail: folder,
+				place: pl, status: a.placeStatus(pl), icon: lucide.Folder(),
+				switchTo: func() { a.openHerdrProject(pl, folder) },
 			})
 		}
 	}
@@ -218,8 +235,8 @@ type paletteTitles []paletteItem
 func (t paletteTitles) String(i int) string { return t[i].title }
 func (t paletteTitles) Len() int            { return len(t) }
 
-// paletteSections are the results: the recent items for an empty query,
-// else the items in scope that match it, by kind.
+// paletteSections are the results: for an empty query the recent items and
+// what can be opened, else the items in scope that match it, by kind.
 func (a *app) paletteSections() []paletteSection {
 	st := &a.command
 	var items []paletteItem
@@ -230,7 +247,20 @@ func (a *app) paletteSections() []paletteSection {
 	}
 	query := strings.TrimSpace(st.query)
 	if query == "" {
-		return []paletteSection{{title: locales.PaletteRecent(), rows: recentRows(items, st.recent)}}
+		var open []paletteRow
+		var switchable []paletteItem
+		for _, it := range items {
+			if it.kind == paletteProject || it.kind == paletteOpen {
+				open = append(open, paletteRow{item: it})
+			} else {
+				switchable = append(switchable, it)
+			}
+		}
+		var sections []paletteSection
+		if recent := recentRows(switchable, st.recent); len(recent) > 0 {
+			sections = append(sections, paletteSection{title: locales.PaletteRecent(), rows: recent})
+		}
+		return append(sections, sectionsByKind(open)...)
 	}
 	var rows []paletteRow
 	titled := map[string]bool{}
@@ -240,15 +270,27 @@ func (a *app) paletteSections() []paletteSection {
 	}
 	lower := strings.ToLower(query)
 	for _, it := range items {
-		if !titled[it.id] && strings.Contains(strings.ToLower(it.detail), lower) {
+		if !titled[it.id] && strings.Contains(strings.ToLower(it.detail+" "+it.place.label()), lower) {
 			rows = append(rows, paletteRow{item: it})
 		}
 	}
+	return sectionsByKind(rows)
+}
+
+// sectionsByKind groups rows by the kind of their item, leaving out kinds
+// without rows.
+func sectionsByKind(rows []paletteRow) []paletteSection {
 	var sections []paletteSection
 	for _, g := range []struct {
 		kind  paletteKind
 		title string
-	}{{paletteHerdrPane, locales.PaletteHerdrPanes()}, {paletteTab, locales.PaletteTabs()}, {paletteSession, locales.PaletteSessions()}, {paletteOpen, locales.PaletteOpen()}} {
+	}{
+		{paletteHerdrPane, locales.PaletteHerdrPanes()},
+		{paletteTab, locales.PaletteTabs()},
+		{paletteSession, locales.PaletteSessions()},
+		{paletteProject, locales.PaletteProjects()},
+		{paletteOpen, locales.PaletteOpen()},
+	} {
 		sec := paletteSection{title: g.title, counted: true}
 		for _, r := range rows {
 			if r.item.kind == g.kind {
@@ -287,7 +329,10 @@ func flatRows(sections []paletteSection) []paletteRow {
 	return rows
 }
 
-func (a *app) openPalette() { a.paletteOpen = true }
+func (a *app) openPalette() {
+	a.paletteOpen = true
+	a.loadProjects()
+}
 
 // closePalette hides the palette and clears what was typed in it.
 func (a *app) closePalette() {

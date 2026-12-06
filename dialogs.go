@@ -22,6 +22,7 @@ type addRemoteForm struct {
 	name, host, port, user string
 	label                  string
 	herdr                  bool
+	projects               string
 	password               bool
 	identityFile, secret   string
 	// busy is set while a test or an add connects; result is its outcome.
@@ -47,7 +48,7 @@ func (a *app) openAddRemote() {
 // loaded: leaving the password empty keeps it.
 func (a *app) openEditRemote(r remote) {
 	a.addRemote = addRemoteForm{
-		editing: r, name: r.Name, host: r.Host, port: strconv.Itoa(r.Port), user: r.User, label: r.Label, herdr: r.Herdr,
+		editing: r, name: r.Name, host: r.Host, port: strconv.Itoa(r.Port), user: r.User, label: r.Label, herdr: r.Herdr, projects: r.ProjectsPath,
 		password: r.Auth == authPassword, identityFile: r.IdentityFile, run: a.addRemote.run + 1,
 	}
 	a.addOpen = true
@@ -62,7 +63,7 @@ func (f *addRemoteForm) keepsPassword() bool {
 // the message to show.
 func (a *app) remoteFromForm() (remote, string) {
 	f := &a.addRemote
-	r := remote{ID: f.editing.ID, HostKey: f.editing.HostKey, Label: f.label, Herdr: f.herdr, Name: strings.TrimSpace(f.name), Host: strings.TrimSpace(f.host), User: strings.TrimSpace(f.user), Auth: authKey, IdentityFile: strings.TrimSpace(f.identityFile)}
+	r := remote{ID: f.editing.ID, HostKey: f.editing.HostKey, Label: f.label, Herdr: f.herdr, ProjectsPath: strings.TrimSpace(f.projects), Name: strings.TrimSpace(f.name), Host: strings.TrimSpace(f.host), User: strings.TrimSpace(f.user), Auth: authKey, IdentityFile: strings.TrimSpace(f.identityFile)}
 	if f.password {
 		r.Auth, r.IdentityFile = authPassword, ""
 	}
@@ -192,6 +193,7 @@ func (a *app) dialogs(c *ui.Context, p *palette) {
 	ui.Column(c.Key("command-palette")).Children(func() { a.paletteSheet(c, p) })
 	ui.Column(c.Key("worktree-sheet")).Children(func() { a.worktreeSheet(c, p) })
 	ui.Column(c.Key("herdr-question")).Children(func() { a.herdrQuestionSheet(c, p) })
+	ui.Column(c.Key("keys-sheet")).Children(func() { a.keysSheet(c, p) })
 	ui.Column(c.Key("license-sheet")).Children(func() { a.licenseSheet(c, p) })
 	ui.Column(c.Key("close-busy")).Children(func() { a.confirmCloseBusy(c) })
 	ui.Column(c.Key("prod-confirm")).Children(func() { a.confirmProd(c) })
@@ -305,6 +307,9 @@ func (a *app) addRemoteSheet(c *ui.Context, p *palette) {
 		field(c, p, "user", locales.FieldUser(), &f.user, nil)
 		a.labelField(c, p)
 		herdrToggle(c, p, &f.herdr)
+		if f.herdr {
+			field(c, p, "projects", locales.FieldProjects(), &f.projects, func(in ui.Element) { in.Placeholder("~/code") })
+		}
 		ui.Column(c).Gap(6).Children(func() {
 			ui.Text(c, locales.FieldAuth()).FontSize(textSize(c, 11)).FontWeight(500).TextColor(p.text)
 			ui.Row(c.Key("auth")).Height(32).Padding(2).Gap(2).Radius(radiusSm).Background(p.chrome).Role(ui.RoleRadioGroup).Label(locales.FieldAuth()).Children(func() {

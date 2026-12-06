@@ -81,3 +81,12 @@ func TestBrokenHerdrConfigKeepsTheDefaults(t *testing.T) {
 		t.Fatalf("err %v, prefix %v", err, keymap.prefix)
 	}
 }
+
+func TestHerdrCapsSpellOutThePrefix(t *testing.T) {
+	if got := herdrCaps("prefix+shift+n", "ctrl+b"); !slices.Equal(got, []string{"Ctrl", "B", "Shift", "N"}) {
+		t.Fatalf("caps = %v", got)
+	}
+	if got := herdrCaps("prefix+minus", "ctrl+b"); !slices.Equal(got, []string{"Ctrl", "B", "-"}) {
+		t.Fatalf("caps = %v", got)
+	}
+}

@@ -51,6 +51,9 @@ type session struct {
 	// pendingWorkspace is a created worktree's workspace, shown once herdr
 	// lists it.
 	pendingWorkspace string
+	// pendingProject is a project folder whose workspace is shown once herdr
+	// lists its workspaces.
+	pendingProject string
 	// lastPane is the herdr pane shown before the current one.
 	lastPane string
 }

@@ -131,7 +131,7 @@ func (a *app) tabBar(c *ui.Context, p *palette, s *session) {
 func (a *app) tabView(c *ui.Context, p *palette, s *session, i int, t *tab) {
 	active := i == s.active
 	pn := t.active()
-	title := a.paneTitle(pn)
+	title, isPath := a.tabLabel(pn)
 	tb := ui.ButtonBase(c.Key(t.id)).Width(tabWidth).Shrink(1).MinWidth(96).Height(tabHeight).
 		Padding(0, 10, 0, 14).Gap(8).AlignItems(ui.Center).Radius(radiusMd, radiusMd, 0, 0).
 		Label(title).AccessSelected(active).Role(ui.RoleTab)
@@ -161,6 +161,9 @@ func (a *app) tabView(c *ui.Context, p *palette, s *session, i int, t *tab) {
 		}
 		ui.Icon(c, a.tabIcon(s, pn)).Size(12, 12).TextColor(iconColor).Shrink(0)
 		label := ui.Text(c, title).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").FontSize(textSize(c, 12))
+		if isPath {
+			label.TruncateStart()
+		}
 		if active {
 			label.FontWeight(600).TextColor(p.text)
 		} else {
@@ -179,7 +182,27 @@ func (a *app) tabView(c *ui.Context, p *palette, s *session, i int, t *tab) {
 	})
 }
 
-// paneTitle names a tab: what its terminal titled itself, else what the
+// tabLabel is what a tab shows: the program running in it, else the folder
+// it is in, else its title. Only herdr says which program runs in a pane.
+func (a *app) tabLabel(pn *pane) (label string, isPath bool) {
+	dir := a.shownDir(pn)
+	if snap, info := a.herdrPaneInfo(pn); info != nil {
+		hp := a.herdr[pn.session.place.key()]
+		if ag := snap.agentOf(info.ID); ag != nil {
+			return agentTitle(ag), false
+		}
+		if name := hp.programs[info.ID]; name != "" {
+			return name, false
+		}
+		dir = abbreviateHome(info.Cwd, hp.home)
+	}
+	if dir != "" {
+		return dir, true
+	}
+	return a.paneTitle(pn), false
+}
+
+// paneTitle names a pane: what its terminal titled itself, else what the
 // session runs.
 func (a *app) paneTitle(pn *pane) string {
 	if title := a.programTitle(pn); title != "" {
@@ -251,6 +274,9 @@ func (a *app) tabMenu(m *ui.Menu) {
 	}
 	if a.selected.kind != kindHerdr && m.Item(split).Chosen() {
 		a.toggleSplit()
+	}
+	if a.selected.kind == kindHerdr && m.Item(locales.NewWorkspace()).Chosen() {
+		a.newHerdrWorkspace(a.selected, a.workspaceFolder(a.selected))
 	}
 	if m.Item(locales.Find()).Chosen() {
 		a.startFind()
@@ -449,6 +475,7 @@ func (a *app) statusBar(c *ui.Context, p *palette, pn *pane) {
 			if pn.client != nil && pn.status == statusConnected {
 				caption(fmt.Sprintf("%d ms", pn.latency.Milliseconds()))
 			}
+			a.keysButton(c, p)
 			caption("UTF-8")
 			caption(termType)
 			if pn.term != nil {

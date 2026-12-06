@@ -32,6 +32,33 @@ func (a *app) syncHerdr(key string) {
 	}
 	a.notifyBlocked(key)
 	a.drainAgentQueue(a.herdr[key])
+	a.fetchHerdrPrograms(key)
+}
+
+// fetchHerdrPrograms asks herdr, after each poll, which programs run in the
+// panes of the shown session when it is herdr's at key: the snapshot does not
+// say. Panes that can't tell, as with an older herdr, show their folder.
+func (a *app) fetchHerdrPrograms(key string) {
+	hp, s := a.herdr[key], a.selected
+	if hp == nil || hp.programsBusy || s == nil || s.kind != kindHerdr || s.place.key() != key || len(s.tabs) == 0 {
+		return
+	}
+	ids := make([]string, len(s.tabs))
+	for i, t := range s.tabs {
+		ids[i] = t.panes[0].herdrPane
+	}
+	programs := map[string]string{}
+	hp.programsBusy = true
+	a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) error {
+		for _, id := range ids {
+			if name, err := herdrForeground(ctx, h, id); err == nil && name != "" {
+				programs[id] = name
+			}
+		}
+		return nil
+	}, func(error) {
+		hp.programsBusy, hp.programs = false, programs
+	})
 }
 
 // syncHerdrSession makes the session's tabs the panes of the workspace it
@@ -46,6 +73,9 @@ func (a *app) syncHerdrSession(s *session) {
 	snap := hp.snap
 	if s.pendingWorkspace != "" && snap.workspace(s.pendingWorkspace) != nil {
 		s.workspace, s.pendingWorkspace = s.pendingWorkspace, ""
+	}
+	if s.pendingProject != "" {
+		a.showPendingProject(s, snap)
 	}
 	if snap.workspace(s.workspace) == nil {
 		s.workspace = snap.FocusedWorkspaceID

@@ -196,6 +196,10 @@ func (a *app) sessionRow(c *ui.Context, p *palette, s *session) {
 			a.selectSession(s)
 			a.newTab(s)
 		}
+		if s.kind == kindHerdr && s.started && m.Item(locales.NewWorkspace()).Chosen() {
+			a.selectSession(s)
+			a.newHerdrWorkspace(s, a.workspaceFolder(s))
+		}
 		if s.kind == kindHerdr && a.canCreateWorktree(s) && m.Item(locales.NewWorktree()).Chosen() {
 			a.selectSession(s)
 			a.openWorktree(s)

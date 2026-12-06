@@ -150,3 +150,37 @@ func TestHerdrEmptyPanelOffersTheFix(t *testing.T) {
 		t.Fatal("Retry did not ask for a poll")
 	}
 }
+
+func TestHerdrProjectShowsItsWorkspaceOrCreatesOne(t *testing.T) {
+	a, tt, f, s := herdrFixtureApp(t, "~/src/app")
+	a.openHerdrProject(place{kind: placeLocal}, "~/src/boat")
+	if s.workspace != "w9K" || s.pendingProject != "" || len(f.called("workspace", "create")) != 0 {
+		t.Fatalf("workspace %q, pending %q", s.workspace, s.pendingProject)
+	}
+
+	a.openHerdrProject(place{kind: placeLocal}, "~/src/kite")
+	waitFor(t, tt, func() bool { return len(f.called("workspace", "create")) == 1 })
+	if got := f.called("workspace", "create")[0]; !slices.Contains(got, "/home/dev/src/kite") || !slices.Contains(got, "kite") {
+		t.Fatalf("create args = %v", got)
+	}
+	waitFor(t, tt, func() bool { return s.pendingWorkspace == "w9" })
+}
+
+func TestHerdrTabShowsProgramElseFolder(t *testing.T) {
+	a, tt, _, s := herdrFixtureApp(t, "~/src/app")
+	a.syncHerdr("local")
+	waitFor(t, tt, func() bool { return a.herdr["local"].programs["w6W:p6"] != "" })
+	got := make([]string, 0, len(s.tabs))
+	for _, tb := range s.tabs {
+		label, _ := a.tabLabel(tb.panes[0])
+		got = append(got, label)
+	}
+	// w6W:p5 has an agent; w6W:p6 runs lazygit.
+	if !slices.Equal(got, []string{"Fix login", "lazygit"}) {
+		t.Fatalf("labels = %v", got)
+	}
+	delete(a.herdr["local"].programs, "w6W:p6")
+	if label, isPath := a.tabLabel(s.tabs[1].panes[0]); label != "~/src/ubiquity" || !isPath {
+		t.Fatalf("idle label = %q, path %v", label, isPath)
+	}
+}

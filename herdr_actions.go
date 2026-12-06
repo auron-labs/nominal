@@ -181,6 +181,17 @@ func (a *app) herdrDo(s *session, args ...string) {
 	})
 }
 
+// workspaceFolder is where a workspace opened from the menus starts: the
+// folder of the shown pane, else the session's.
+func (a *app) workspaceFolder(s *session) string {
+	if t := s.activeTab(); t != nil {
+		if _, info := a.herdrPaneInfo(t.active()); info != nil && info.Cwd != "" {
+			return info.Cwd
+		}
+	}
+	return s.folder
+}
+
 func (a *app) newHerdrWorkspace(s *session, cwd string) {
 	var id string
 	a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) (err error) {

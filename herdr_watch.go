@@ -41,6 +41,11 @@ type herdrPlace struct {
 	starting int
 	// poke asks the poller to fetch now rather than at the next tick.
 	poke chan struct{}
+	// programs are the programs in the foreground of the shown session's
+	// panes, by pane, leaving out those at their shell; programsBusy is set
+	// while they are asked for.
+	programs     map[string]string
+	programsBusy bool
 }
 
 // herdrHostFor makes the host that runs herdr at pl.

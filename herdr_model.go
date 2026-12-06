@@ -278,3 +278,36 @@ func listHerdrWorktrees(ctx context.Context, h herdrHost, root string) ([]herdrW
 	err = herdrResult(out, &r)
 	return r.Worktrees, err
 }
+
+// herdrForeground is the name of the program in the foreground of a pane, or
+// "" while its shell is.
+func herdrForeground(ctx context.Context, h herdrHost, paneID string) (string, error) {
+	out, err := h.run(ctx, "pane", "process-info", "--pane", paneID)
+	if err != nil {
+		return "", err
+	}
+	var r struct {
+		Info struct {
+			Group     int `json:"foreground_process_group_id"`
+			Shell     int `json:"shell_pid"`
+			Processes []struct {
+				PID  int    `json:"pid"`
+				Name string `json:"name"`
+			} `json:"foreground_processes"`
+		} `json:"process_info"`
+	}
+	if err := herdrResult(out, &r); err != nil {
+		return "", err
+	}
+	info := r.Info
+	if info.Group == info.Shell || len(info.Processes) == 0 {
+		return "", nil
+	}
+	// The group's leader is the command typed; the others are its children.
+	for _, p := range info.Processes {
+		if p.PID == info.Group {
+			return p.Name, nil
+		}
+	}
+	return info.Processes[0].Name, nil
+}

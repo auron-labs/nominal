@@ -142,6 +142,12 @@ func (f *fakeHerdr) run(_ context.Context, args ...string) ([]byte, error) {
 		return []byte(`{"id":"x","result":{"workspace":{"workspace_id":"w77","label":"feat/export"}}}`), nil
 	case "pane split":
 		return []byte(`{"id":"x","result":{"pane":{"pane_id":"w6W:p8","tab_id":"w6W:t6","workspace_id":"w6W","terminal_id":"term_8"}}}`), nil
+	case "pane process-info":
+		// lazygit runs in w6W:p6; every other pane is at its shell.
+		if args[3] == "w6W:p6" {
+			return []byte(`{"id":"x","result":{"process_info":{"foreground_process_group_id":9,"foreground_processes":[{"name":"lazygit","pid":9}],"shell_pid":2}}}`), nil
+		}
+		return []byte(`{"id":"x","result":{"process_info":{"foreground_process_group_id":2,"foreground_processes":[{"name":"fish","pid":2}],"shell_pid":2}}}`), nil
 	case "agent start", "pane close", "tab rename":
 		return []byte(`{"id":"x","result":{}}`), nil
 	}
