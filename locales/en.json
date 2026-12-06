@@ -255,6 +255,44 @@
   "cursorBar": "Bar",
   "cursorUnderline": "Underline",
   "cursorBlink": "Blink",
+  "terminalThemeDark": "Dark colours",
+  "terminalThemeDarkCaption": "Terminal colours when the app is dark.",
+  "terminalThemeLight": "Light colours",
+  "terminalThemeLightCaption": "Terminal colours when the app is light.",
+  "filterThemes": "Filter themes",
+  "themeCount": "{shown} / {total}",
+  "@themeCount": {
+    "placeholders": {
+      "shown": {
+        "type": "int",
+        "example": "42"
+      },
+      "total": {
+        "type": "int",
+        "example": "450"
+      }
+    }
+  },
+  "favouriteThemes": "Favourites",
+  "allThemes": "Themes",
+  "favouriteTheme": "Favourite {name}",
+  "@favouriteTheme": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Dracula"
+      }
+    }
+  },
+  "unfavouriteTheme": "Remove {name} from favourites",
+  "@unfavouriteTheme": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Dracula"
+      }
+    }
+  },
   "scrollback": "Scrollback",
   "scrollbackCaption": "Lines kept per tab.",
   "@targetSSHShell": {

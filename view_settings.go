@@ -45,6 +45,7 @@ func (a *app) openSettings(page settingsPage) {
 	a.settingsOpen = true
 	a.showSettingsPage(page)
 	a.loadFonts()
+	a.loadThemeNames()
 }
 
 // settings is the panel of the settings: the pages' list and the shown page.

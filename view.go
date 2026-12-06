@@ -37,12 +37,15 @@ func (a *app) view(c *ui.Context) {
 	p := applyTheme(c, a.prefs.Get())
 	c.SetMenuPresentation(ui.PopoverMenus)
 	a.applyTerminalPrefs()
+	a.applyTerminalTheme()
 	if title := a.windowTitle(); title != a.shownTitle && a.win != nil {
 		a.shownTitle = title
 		a.win.SetTitle(title)
 	}
 	if !a.settingsOpen || a.settingsPage != pageAppearance {
 		a.closePreview()
+		a.setThemePreview(false, "", false)
+		a.setThemePreview(true, "", false)
 	}
 	a.shortcuts(c)
 	a.watchShown()
@@ -378,7 +381,7 @@ func (a *app) emptyState(c *ui.Context, p *palette) {
 
 func (a *app) panes(c *ui.Context, p *palette, t *tab) {
 	if len(t.panes) == 1 {
-		ui.Column(c.Key(t.panes[0].id)).Grow(1).MinWidth(0).Padding(terminalInsetY, terminalInsetX).Children(func() { a.pane(c, p, t, 0) })
+		ui.Column(c.Key(t.panes[0].id)).Grow(1).MinWidth(0).Padding(terminalInsetY, terminalInsetX).Background(a.shownTheme(p).Background).Children(func() { a.pane(c, p, t, 0) })
 		return
 	}
 	if s := t.panes[0].session; s.kind == kindHerdrCore && splitPercent(t) != t.docSplit {

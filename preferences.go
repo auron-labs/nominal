@@ -74,6 +74,11 @@ var (
 	cursorKey      = settings.NewKey("appearance.cursor", cursorBlock, oneOf(cursorBlock, cursorBar, cursorUnderline))
 	cursorBlinkKey = settings.NewKey("appearance.cursor_blink", true, nil)
 	scrollbackKey  = settings.NewKey("appearance.scrollback", defaultScrollback, between(0, maxScrollback))
+	// terminalTheme*Key name a Ghostty theme for the terminals of a dark or a
+	// light app, "" for the app's own colours.
+	terminalThemeDarkKey  = settings.NewKey("appearance.terminal_theme_dark", "", nil)
+	terminalThemeLightKey = settings.NewKey("appearance.terminal_theme_light", "", nil)
+	favouriteThemesKey    = settings.NewKey("appearance.favourite_themes", []string{}, nil)
 
 	// herdrPathKey is "" to find herdr on the PATH and in its install folder.
 	herdrPathKey            = settings.NewKey("herdr.path", "", nil)
@@ -93,7 +98,7 @@ var preferenceKeys = []settings.Definition{
 	themeKey, errorReportsKey, launchKey, defaultTargetKey, defaultFolderKey, lastFolderKey,
 	confirmProdKey, warnBusyKey, copyOnSelectKey, autoUpdateChecksKey, lastUpdateCheckKey,
 	uiFontKey, uiFontSizeKey, terminalFontKey, terminalFontSizeKey, lineHeightKey, ligaturesKey,
-	cursorKey, cursorBlinkKey, scrollbackKey,
+	cursorKey, cursorBlinkKey, scrollbackKey, terminalThemeDarkKey, terminalThemeLightKey, favouriteThemesKey,
 	herdrPathKey, herdrWorktreePatternKey, herdrDefaultAgentKey, herdrNotifyKey, herdrNotifyDoneKey, herdrShowAttentionKey,
 	herdrAgentsPerHostKey, shortcutsKey,
 }
@@ -123,6 +128,9 @@ type preferences struct {
 	CursorBlink      bool
 	Scrollback       int
 
+	TerminalThemeDark, TerminalThemeLight string
+	FavouriteThemes                       []string
+
 	HerdrPath            string
 	HerdrWorktreePattern string
 	HerdrDefaultAgent    string
@@ -143,6 +151,7 @@ func defaultPreferences() preferences {
 		TerminalFont: defaultTerminalFont, TerminalFontSize: defaultFontSize,
 		LineHeight: defaultLineHeight, Ligatures: true, Cursor: cursorBlock, CursorBlink: true,
 		Scrollback:           defaultScrollback,
+		FavouriteThemes:      []string{},
 		HerdrWorktreePattern: defaultWorktreePattern, HerdrDefaultAgent: agentAsk,
 		HerdrNotify: true, HerdrNotifyDone: true, HerdrShowAttention: true, HerdrAgentsPerHost: defaultAgentsPerHost,
 		Shortcuts: map[string]string{},
@@ -194,6 +203,12 @@ func loadPreferences(ctx context.Context, values *settings.Values) (preferences,
 	load(err)
 	p.Scrollback, err = settings.Get(ctx, values, scrollbackKey)
 	load(err)
+	p.TerminalThemeDark, err = settings.Get(ctx, values, terminalThemeDarkKey)
+	load(err)
+	p.TerminalThemeLight, err = settings.Get(ctx, values, terminalThemeLightKey)
+	load(err)
+	p.FavouriteThemes, err = settings.Get(ctx, values, favouriteThemesKey)
+	load(err)
 	p.HerdrPath, err = settings.Get(ctx, values, herdrPathKey)
 	load(err)
 	p.HerdrWorktreePattern, err = settings.Get(ctx, values, herdrWorktreePatternKey)
@@ -235,6 +250,9 @@ func (p preferences) save(ctx context.Context, values *settings.Values) error {
 		settings.Set(ctx, values, cursorKey, p.Cursor),
 		settings.Set(ctx, values, cursorBlinkKey, p.CursorBlink),
 		settings.Set(ctx, values, scrollbackKey, p.Scrollback),
+		settings.Set(ctx, values, terminalThemeDarkKey, p.TerminalThemeDark),
+		settings.Set(ctx, values, terminalThemeLightKey, p.TerminalThemeLight),
+		settings.Set(ctx, values, favouriteThemesKey, p.FavouriteThemes),
 		settings.Set(ctx, values, herdrPathKey, p.HerdrPath),
 		settings.Set(ctx, values, herdrWorktreePatternKey, p.HerdrWorktreePattern),
 		settings.Set(ctx, values, herdrDefaultAgentKey, p.HerdrDefaultAgent),

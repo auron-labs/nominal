@@ -335,7 +335,7 @@ func (a *app) dialPTY(ctx context.Context, r remote, command string) (*sshPTY, *
 
 // termOptions adds what every pane's terminal shares to o.
 func (a *app) termOptions(p *pane, o terminal.Options) terminal.Options {
-	o.Theme, o.DarkTheme = lightPalette.termTheme(), darkPalette.termTheme()
+	o.Theme, o.DarkTheme = a.termThemes()
 	o = a.preferenceOptions(o)
 	o.Padding = terminal.Padding{X: terminalPadX, Y: terminalPadY}
 	o.OnExit = func(int) {

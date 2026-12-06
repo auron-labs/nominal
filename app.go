@@ -44,6 +44,19 @@ type app struct {
 	// fonts are the installed font families, loaded when settings first open.
 	fonts        fontNames
 	fontsLoading bool
+	// themeNames are the Ghostty themes' names, loaded when settings first open.
+	themeNames        []string
+	themeNamesLoading bool
+	// themes are the Ghostty themes in use by name; one that is nil failed to
+	// load, or is still loading.
+	themes map[string]*terminal.Theme
+	// themePreview is the theme the open picker's highlight is on.
+	themePreview themePreview
+	// appliedLight and appliedDark are the colours the running terminals were
+	// last given.
+	appliedLight, appliedDark *terminal.Theme
+	// themeQueryDark and themeQueryLight are the pickers' filters.
+	themeQueryDark, themeQueryLight string
 	// preview is the Appearance page's sample terminal, open while it shows.
 	preview *preview
 	// appliedFont and appliedCopy are what the running terminals were last given.
@@ -165,7 +178,7 @@ type app struct {
 }
 
 func newApp(st *store, prefs *state.Cell[preferences]) *app {
-	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, loads: map[string]*placeLoad{}, loadEvery: loadInterval, notifyHold: notifyHold, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile()}
+	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, themes: map[string]*terminal.Theme{}, loads: map[string]*placeLoad{}, loadEvery: loadInterval, notifyHold: notifyHold, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile()}
 }
 
 // load reads the saved remotes, hidden shells and sessions and finds the local

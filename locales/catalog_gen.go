@@ -1472,6 +1472,106 @@ func (msgs Messages) CursorBlink() string {
 	return Catalog.Format(msgs.locale, "cursorBlink", nil)
 }
 
+// TerminalThemeDark says "Dark colours"
+// in the language the app shows.
+func TerminalThemeDark() string { return In(i18n.Locale()).TerminalThemeDark() }
+
+// TerminalThemeDark says "Dark colours"
+// in the language of msgs.
+func (msgs Messages) TerminalThemeDark() string {
+	return Catalog.Format(msgs.locale, "terminalThemeDark", nil)
+}
+
+// TerminalThemeDarkCaption says "Terminal colours when the app is dark."
+// in the language the app shows.
+func TerminalThemeDarkCaption() string { return In(i18n.Locale()).TerminalThemeDarkCaption() }
+
+// TerminalThemeDarkCaption says "Terminal colours when the app is dark."
+// in the language of msgs.
+func (msgs Messages) TerminalThemeDarkCaption() string {
+	return Catalog.Format(msgs.locale, "terminalThemeDarkCaption", nil)
+}
+
+// TerminalThemeLight says "Light colours"
+// in the language the app shows.
+func TerminalThemeLight() string { return In(i18n.Locale()).TerminalThemeLight() }
+
+// TerminalThemeLight says "Light colours"
+// in the language of msgs.
+func (msgs Messages) TerminalThemeLight() string {
+	return Catalog.Format(msgs.locale, "terminalThemeLight", nil)
+}
+
+// TerminalThemeLightCaption says "Terminal colours when the app is light."
+// in the language the app shows.
+func TerminalThemeLightCaption() string { return In(i18n.Locale()).TerminalThemeLightCaption() }
+
+// TerminalThemeLightCaption says "Terminal colours when the app is light."
+// in the language of msgs.
+func (msgs Messages) TerminalThemeLightCaption() string {
+	return Catalog.Format(msgs.locale, "terminalThemeLightCaption", nil)
+}
+
+// FilterThemes says "Filter themes"
+// in the language the app shows.
+func FilterThemes() string { return In(i18n.Locale()).FilterThemes() }
+
+// FilterThemes says "Filter themes"
+// in the language of msgs.
+func (msgs Messages) FilterThemes() string {
+	return Catalog.Format(msgs.locale, "filterThemes", nil)
+}
+
+// ThemeCount says "{shown} / {total}"
+// in the language the app shows.
+func ThemeCount(shown int, total int) string { return In(i18n.Locale()).ThemeCount(shown, total) }
+
+// ThemeCount says "{shown} / {total}"
+// in the language of msgs.
+func (msgs Messages) ThemeCount(shown int, total int) string {
+	return Catalog.Format(msgs.locale, "themeCount", map[string]any{"shown": shown, "total": total})
+}
+
+// FavouriteThemes says "Favourites"
+// in the language the app shows.
+func FavouriteThemes() string { return In(i18n.Locale()).FavouriteThemes() }
+
+// FavouriteThemes says "Favourites"
+// in the language of msgs.
+func (msgs Messages) FavouriteThemes() string {
+	return Catalog.Format(msgs.locale, "favouriteThemes", nil)
+}
+
+// AllThemes says "Themes"
+// in the language the app shows.
+func AllThemes() string { return In(i18n.Locale()).AllThemes() }
+
+// AllThemes says "Themes"
+// in the language of msgs.
+func (msgs Messages) AllThemes() string {
+	return Catalog.Format(msgs.locale, "allThemes", nil)
+}
+
+// FavouriteTheme says "Favourite {name}"
+// in the language the app shows.
+func FavouriteTheme(name string) string { return In(i18n.Locale()).FavouriteTheme(name) }
+
+// FavouriteTheme says "Favourite {name}"
+// in the language of msgs.
+func (msgs Messages) FavouriteTheme(name string) string {
+	return Catalog.Format(msgs.locale, "favouriteTheme", map[string]any{"name": name})
+}
+
+// UnfavouriteTheme says "Remove {name} from favourites"
+// in the language the app shows.
+func UnfavouriteTheme(name string) string { return In(i18n.Locale()).UnfavouriteTheme(name) }
+
+// UnfavouriteTheme says "Remove {name} from favourites"
+// in the language of msgs.
+func (msgs Messages) UnfavouriteTheme(name string) string {
+	return Catalog.Format(msgs.locale, "unfavouriteTheme", map[string]any{"name": name})
+}
+
 // Scrollback says "Scrollback"
 // in the language the app shows.
 func Scrollback() string { return In(i18n.Locale()).Scrollback() }

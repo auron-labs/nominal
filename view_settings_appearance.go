@@ -94,6 +94,16 @@ func (a *app) appearancePage(c *ui.Context, p *palette) {
 	settingsSection(c, p, locales.TerminalSection(), "", nil, func() {
 		settingsCard(c, p,
 			func() {
+				settingsRow(c, p, "theme-dark", locales.TerminalThemeDark(), locales.TerminalThemeDarkCaption(), func() {
+					a.themePicker(c, p, true, locales.TerminalThemeDark(), prefs.TerminalThemeDark, &a.themeQueryDark)
+				})
+			},
+			func() {
+				settingsRow(c, p, "theme-light", locales.TerminalThemeLight(), locales.TerminalThemeLightCaption(), func() {
+					a.themePicker(c, p, false, locales.TerminalThemeLight(), prefs.TerminalThemeLight, &a.themeQueryLight)
+				})
+			},
+			func() {
 				settingsRow(c, p, "cursor", locales.Cursor(), "", func() {
 					ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 						shape := slices.Index(cursorOrder, prefs.Cursor)
@@ -202,8 +212,7 @@ func (a *app) previewCard(c *ui.Context, prefs preferences) {
 }
 
 func (a *app) previewOptions() terminal.Options {
-	light, dark := lightPalette.termTheme(), darkPalette.termTheme()
-	light.Background, dark.Background = lightPalette.chrome, darkPalette.chrome
+	light, dark := previewThemes(a.termThemes())
 	o := a.preferenceOptions(terminal.Options{
 		Conn: &silentConn{done: make(chan struct{})}, NoExitMessage: true,
 		Theme: light, DarkTheme: dark, Padding: terminal.Padding{X: previewPadX, Y: previewPadY},
