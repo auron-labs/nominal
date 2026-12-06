@@ -154,6 +154,13 @@ func (a *app) tabView(c *ui.Context, p *palette, s *session, i int, t *tab) {
 	if tb.Clicked() {
 		a.selectTab(s, i)
 	}
+	tb.HandleInput(func(ev ui.InputEvent) bool {
+		if ev.Kind != ui.InputPointerUp || ev.Button != 2 || ev.Canceled {
+			return false
+		}
+		a.closeTab(s, t)
+		return true
+	})
 	tb.PopoverMenu(func(m *ui.Menu) {
 		if m.Item(locales.Reconnect()).Disabled(pn.status == statusConnecting || pn.status == statusConnected).Chosen() {
 			a.reconnect(pn)

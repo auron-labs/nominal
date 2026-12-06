@@ -560,3 +560,23 @@ func TestNewTabFocusesTerminal(t *testing.T) {
 		t.Fatalf("%d tabs", len(s.tabs))
 	}
 }
+
+func TestMiddleClickClosesATab(t *testing.T) {
+	a, tt := newTestApp(t)
+	s := a.openSession(place{kind: placeLocal}, "", "~")
+	a.newTab(s)
+	kept := s.tabs[1]
+	tt.Frame()
+	// The first tab's close button is at the tab's right edge; a point left of
+	// it is on the tab itself.
+	closeBtn, ok := tt.Find("Close tab")
+	if !ok {
+		t.Fatal("no tab shown")
+	}
+	tt.PressButton(2, closeBtn.X-30, closeBtn.Y+closeBtn.H/2)
+	tt.ReleaseButton(2, closeBtn.X-30, closeBtn.Y+closeBtn.H/2)
+	tt.Frame()
+	if len(s.tabs) != 1 || s.tabs[0] != kept {
+		t.Fatalf("%d tabs", len(s.tabs))
+	}
+}
