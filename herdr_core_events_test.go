@@ -54,7 +54,7 @@ func TestStreamHerdrCoreEndsWhenSilent(t *testing.T) {
 	f.add("/home/dev/src/foo", "")
 	var emitted int
 	start := time.Now()
-	err := streamHerdrCore(context.Background(), f, 100*time.Millisecond, "/home/dev", map[string]string{}, func([]muxItem, []muxWorkspace) { emitted++ })
+	err := streamHerdrCore(context.Background(), f, 100*time.Millisecond, "/home/dev", map[string]string{}, &coreDoc{}, func([]muxItem, []muxWorkspace) { emitted++ })
 	if err == nil || !strings.Contains(err.Error(), "stopped sending") || emitted != 1 || time.Since(start) < 100*time.Millisecond {
 		t.Fatalf("err = %v after %v, emitted %d", err, time.Since(start), emitted)
 	}

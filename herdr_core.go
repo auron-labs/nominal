@@ -13,17 +13,12 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/auron-labs/mygo/framework/errorreport"
 )
-
-// herdr-core has terminals but no workspaces, so the app groups them by a
-// label: a terminal without one starts a workspace that its address names,
-// and the tabs opened in that workspace carry the address in the label.
-const coreWorkspaceLabel = "ws"
-
-// coreSplitLabel names the terminal whose tab a terminal is split from.
-const coreSplitLabel = "split"
 
 // muxWorkspace is a group of herdr-core terminals, named after the repository
 // or folder its first terminal is in now.
@@ -97,13 +92,14 @@ func coreAgent(t coreTerminal) *herdrAgent {
 const coreRepoScript = `for d; do git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo; done`
 
 // streamHerdrCore subscribes to herdr-core's events and calls emit with the
-// terminals, as items in herdr-core's order and the workspaces they form,
-// first from its snapshot, then each time an event changes them. It returns
-// when the stream ends, or when nothing arrived for silence, as herdr-core
-// sends a heartbeat every 15 s; the error says why. repos caches the
-// repository each folder is in, by folder; it belongs to the caller's
-// goroutine.
-func streamHerdrCore(ctx context.Context, h herdrHost, silence time.Duration, home string, repos map[string]string, emit func([]muxItem, []muxWorkspace)) error {
+// terminals, as items in the order of the layout document and the workspaces
+// they form, first from its snapshot, then each time an event or a change of
+// the document changes them. It returns when the stream ends, or when nothing
+// arrived for silence, as herdr-core sends a heartbeat every 15 s; the error
+// says why. repos caches the repository each folder is in, by folder; it
+// belongs to the caller's goroutine and this one's. The document is kept in
+// doc.
+func streamHerdrCore(ctx context.Context, h herdrHost, silence time.Duration, home string, repos map[string]string, doc *coreDoc, emit func([]muxItem, []muxWorkspace)) error {
 	st, err := h.stream(ctx, "connect")
 	if err != nil {
 		return err
@@ -115,6 +111,23 @@ func streamHerdrCore(ctx context.Context, h herdrHost, silence time.Duration, ho
 	defer watchdog.Stop()
 	rpc := &coreRPC{w: st, r: bufio.NewReader(st)}
 
+	// The document is followed from before it is read, so no change is missed.
+	docs, err := h.stream(ctx, "connect")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = docs.Close() }()
+	defer context.AfterFunc(ctx, func() { _ = docs.Close() })()
+	docRPC := &coreRPC{w: docs, r: bufio.NewReader(docs)}
+	if err := docRPC.call("events.subscribe", map[string]any{"docs": []string{coreLayoutDoc}}, &struct{}{}); err != nil {
+		return err
+	}
+	layout, version, err := readCoreDoc(rpc)
+	if err != nil {
+		return err
+	}
+	doc.put(layout, version)
+
 	var sub struct {
 		Seq       uint64         `json:"seq"`
 		Terminals []coreTerminal `json:"terminals"`
@@ -122,19 +135,45 @@ func streamHerdrCore(ctx context.Context, h herdrHost, silence time.Duration, ho
 	if err := rpc.call("events.subscribe", struct{}{}, &sub); err != nil {
 		return err
 	}
-	feed := coreFeed{terms: liveTerminals(sub.Terminals), seq: sub.Seq}
-	var items []muxItem
-	var workspaces []muxWorkspace
-	for changed, sent := true, false; ; {
-		if changed {
-			newItems, newWorkspaces := buildHerdrCore(ctx, h, home, repos, feed.terms)
-			if !sent || !reflect.DeepEqual(items, newItems) || !reflect.DeepEqual(workspaces, newWorkspaces) {
-				items, workspaces, sent = newItems, newWorkspaces, true
-				emit(items, workspaces)
-			}
+	var (
+		mu         sync.Mutex // guards what follows and repos
+		feed       = coreFeed{terms: liveTerminals(sub.Terminals), seq: sub.Seq}
+		items      []muxItem
+		workspaces []muxWorkspace
+		sent       bool
+	)
+	refresh := func() {
+		mu.Lock()
+		defer mu.Unlock()
+		newItems, newWorkspaces := buildHerdrCore(ctx, h, home, repos, doc.get(), feed.terms)
+		if !sent || !reflect.DeepEqual(items, newItems) || !reflect.DeepEqual(workspaces, newWorkspaces) {
+			items, workspaces, sent = newItems, newWorkspaces, true
+			emit(items, workspaces)
 		}
+	}
+	refresh()
+
+	// A change of the document is read in full, then shown; if that fails the
+	// stream ends, which closes the other connection's read.
+	var docErr atomic.Pointer[error]
+	docDone := make(chan struct{})
+	go func() {
+		defer close(docDone)
+		defer errorreport.RecoverAndRepanicWithTags("mux.follow", "layout")
+		err := followCoreDoc(ctx, h, docRPC, doc, refresh)
+		if ctx.Err() == nil {
+			docErr.Store(&err)
+			_ = st.Close()
+		}
+	}()
+	defer func() { _ = docs.Close(); <-docDone }()
+
+	for {
 		line, err := rpc.r.ReadBytes('\n')
 		if len(line) == 0 && err != nil {
+			if e := docErr.Load(); e != nil {
+				return *e
+			}
 			if quiet.Load() {
 				return errors.New("herdr-core stopped sending events")
 			}
@@ -145,25 +184,78 @@ func streamHerdrCore(ctx context.Context, h herdrHost, silence time.Duration, ho
 		}
 		watchdog.Reset(silence)
 		var n coreNote
-		changed = json.Unmarshal(line, &n) == nil && feed.apply(n)
+		if json.Unmarshal(line, &n) != nil {
+			continue
+		}
+		mu.Lock()
+		changed := feed.apply(n)
+		mu.Unlock()
+		if changed {
+			refresh()
+		}
 	}
 }
 
-// buildHerdrCore groups terminals into items and workspaces. A workspace is
-// named after the repository, or else the folder, its first terminal is in.
-func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos map[string]string, terms []coreTerminal) ([]muxItem, []muxWorkspace) {
+// followCoreDoc reads the notes of the connection subscribed to the layout
+// document and takes the document into doc, and calls changed, when it
+// changes. It returns why the connection ended.
+func followCoreDoc(ctx context.Context, h herdrHost, rpc *coreRPC, doc *coreDoc, changed func()) error {
+	for {
+		line, err := rpc.r.ReadBytes('\n')
+		if len(line) == 0 && err != nil {
+			return fmt.Errorf("read herdr-core layout events: %w", err)
+		}
+		var n struct {
+			Params struct {
+				Type string `json:"type"`
+			} `json:"params"`
+		}
+		if json.Unmarshal(line, &n) != nil || n.Params.Type != "doc" {
+			continue
+		}
+		err = withCore(ctx, h, func(rpc *coreRPC) error {
+			layout, version, err := readCoreDoc(rpc)
+			if err == nil && doc.put(layout, version) {
+				changed()
+			}
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	}
+}
+
+// buildHerdrCore groups terminals into items and workspaces by the layout, in
+// its order. A workspace is named after the repository, or else the folder,
+// its first terminal is in.
+func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos map[string]string, layout coreLayout, terms []coreTerminal) ([]muxItem, []muxWorkspace) {
+	byAddress := make(map[string]coreTerminal, len(terms))
+	for _, t := range terms {
+		byAddress[t.Address] = t
+	}
 	items := make([]muxItem, 0, len(terms))
 	var workspaces []muxWorkspace
 	folders := map[string]string{} // workspace id → its first terminal's folder
-	for _, t := range terms {
-		it := muxItem{id: t.Address, title: coreTitle(t, home), dir: t.Cwd, workspace: cmp.Or(t.Labels[coreWorkspaceLabel], t.Address), split: t.Labels[coreSplitLabel], agent: coreAgent(t), lost: t.Lost}
-		if t.Foreground != nil {
-			it.dir = t.Foreground.Cwd
-		}
-		items = append(items, it)
-		if _, ok := folders[it.workspace]; !ok {
-			folders[it.workspace] = it.dir
-			workspaces = append(workspaces, muxWorkspace{id: it.workspace})
+	for _, w := range layout.reconcile(terms).Workspaces {
+		for _, tb := range w.Tabs {
+			for i, addr := range tb.Panes {
+				t := byAddress[addr]
+				it := muxItem{id: t.Address, title: coreTitle(t, home), dir: t.Cwd, workspace: w.ID, agent: coreAgent(t), lost: t.Lost}
+				if t.Foreground != nil {
+					it.dir = t.Foreground.Cwd
+				}
+				if i == 0 {
+					it.splitPercent = tb.Split
+				} else {
+					it.split = tb.Panes[0]
+				}
+				items = append(items, it)
+				if _, ok := folders[w.ID]; !ok {
+					folders[w.ID] = it.dir
+					workspaces = append(workspaces, muxWorkspace{id: w.ID})
+				}
+			}
 		}
 	}
 	var unknown []string
@@ -204,6 +296,13 @@ func findCoreRepos(ctx context.Context, h herdrHost, folders []string, repos map
 }
 
 func execCore(ctx context.Context, h herdrHost, argv []string, out any) error {
+	return withCore(ctx, h, func(rpc *coreRPC) error {
+		return rpc.call("machine.exec", map[string]any{"argv": argv}, out)
+	})
+}
+
+// withCore calls fn with a connection of its own to herdr-core.
+func withCore(ctx context.Context, h herdrHost, fn func(*coreRPC) error) error {
 	ctx, cancel := context.WithTimeout(ctx, herdrTimeout)
 	defer cancel()
 	st, err := h.stream(ctx, "connect")
@@ -212,8 +311,7 @@ func execCore(ctx context.Context, h herdrHost, argv []string, out any) error {
 	}
 	defer func() { _ = st.Close() }()
 	defer context.AfterFunc(ctx, func() { _ = st.Close() })()
-	rpc := &coreRPC{w: st, r: bufio.NewReader(st)}
-	return rpc.call("machine.exec", map[string]any{"argv": argv}, out)
+	return fn(&coreRPC{w: st, r: bufio.NewReader(st)})
 }
 
 // coreFeed is the terminals of herdr-core as its events change them.
@@ -360,13 +458,16 @@ func (c *coreRPC) call(method string, params, result any) error {
 		Result json.RawMessage `json:"result"`
 		Error  *struct {
 			Message string `json:"message"`
+			Data    struct {
+				Kind string `json:"kind"`
+			} `json:"data"`
 		} `json:"error"`
 	}
 	if err := json.Unmarshal(line, &reply); err != nil {
 		return fmt.Errorf("read herdr-core %s: %w", method, err)
 	}
 	if reply.Error != nil {
-		return &herdrError{Message: reply.Error.Message}
+		return &herdrError{Kind: reply.Error.Data.Kind, Message: reply.Error.Message}
 	}
 	if err := json.Unmarshal(reply.Result, result); err != nil {
 		return fmt.Errorf("read herdr-core %s: %w", method, err)

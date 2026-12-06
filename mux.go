@@ -1,11 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"mygo-terminal/locales"
 	"path"
 	"regexp"
@@ -37,7 +39,7 @@ func isMux(kind string) bool { return slices.Contains(muxKinds, kind) }
 func mirrored(kind string) bool { return kind == kindHerdr || isMux(kind) }
 
 // canSplit reports whether a tab of a session of kind splits into two panes.
-// herdr-core's terminals are split by a label the app gives them.
+// herdr-core's terminals are split by the layout document.
 func canSplit(kind string) bool { return !mirrored(kind) || kind == kindHerdrCore }
 
 // muxItem is a tmux or zellij session, or a herdr-core terminal.
@@ -47,8 +49,10 @@ type muxItem struct {
 	title string
 	dir   string
 	// workspace is the herdr-core workspace of a terminal, and split the
-	// terminal whose tab it is split from.
+	// terminal whose tab it is split from. splitPercent is the share of a
+	// split tab's first terminal, 0 until it was resized.
 	workspace, split string
+	splitPercent     int
 	// agent is the agent a herdr-core terminal reports, or nil.
 	agent *herdrAgent
 	// lost is set while herdr-core recovers a terminal whose program was lost.
@@ -151,9 +155,8 @@ func muxName(dir string, items []muxItem) string {
 }
 
 // createMux starts a session, or terminal, of kind in dir without attaching
-// to it, and returns its id. A herdr-core terminal carries labels, as
-// "key=value".
-func createMux(ctx context.Context, h herdrHost, kind, dir string, items []muxItem, labels ...string) (string, error) {
+// to it, and returns its id.
+func createMux(ctx context.Context, h herdrHost, kind, dir string, items []muxItem) (string, error) {
 	switch kind {
 	case kindTmux:
 		out, err := h.run(ctx, "new-session", "-d", "-P", "-F", "#{session_name}", "-c", dir)
@@ -164,9 +167,6 @@ func createMux(ctx context.Context, h herdrHost, kind, dir string, items []muxIt
 		return name, err
 	}
 	args := []string{"run", "--bg", "--json", "--keep", "--no-parent", "--cwd", dir}
-	for _, l := range labels {
-		args = append(args, "--label", l)
-	}
 	out, err := h.run(ctx, args...)
 	if staleCore(err) {
 		// Programs keep running through a planned restart.
@@ -206,8 +206,10 @@ type muxPlace struct {
 	// last list's failure, which keeps the items.
 	items  []muxItem
 	loaded bool
-	// workspaces are herdr-core's, from the same list as items.
+	// workspaces are herdr-core's, from the same list as items; doc is its
+	// layout document.
 	workspaces []muxWorkspace
+	doc        coreDoc
 	err        error
 	home       string
 	poke       chan struct{}
@@ -307,7 +309,7 @@ func (a *app) followCore(ctx context.Context, key string, mp *muxPlace) {
 			cancel()
 		}
 		if err == nil {
-			err = streamHerdrCore(ctx, mp.host, herdrTimeout, home, repos, func(items []muxItem, workspaces []muxWorkspace) { //nolint:contextcheck // runs on the main thread, outside the stream
+			err = streamHerdrCore(ctx, mp.host, herdrTimeout, home, repos, &mp.doc, func(items []muxItem, workspaces []muxWorkspace) { //nolint:contextcheck // runs on the main thread, outside the stream
 				a.muxListed(key, kindHerdrCore, mp, home, items, workspaces, nil)
 			})
 		}
@@ -404,6 +406,7 @@ func (a *app) syncMuxSession(s *session) {
 		if i := slices.IndexFunc(old, func(t *tab) bool { return t.panes[0].muxID == it.id }); i >= 0 {
 			t = old[i]
 			t.panes[0].dir = it.dir
+			syncCoreSplit(t, it.splitPercent)
 			old = slices.Delete(old, i, i+1)
 		} else {
 			t = a.newMuxTabFor(s, it)
@@ -506,7 +509,54 @@ func (a *app) showMuxWorkspace(s *session, id string) {
 // newMuxTabFor makes the tab that attaches to it and starts its terminal.
 func (a *app) newMuxTabFor(s *session, it muxItem) *tab {
 	a.nextID++
-	return &tab{id: a.nextID, panes: []*pane{a.newMuxPane(s, it)}, split: 50}
+	t := &tab{id: a.nextID, panes: []*pane{a.newMuxPane(s, it)}, split: 50, docSplit: 50}
+	syncCoreSplit(t, it.splitPercent)
+	return t
+}
+
+// syncCoreSplit takes the split the layout document has for a tab, unless the
+// tab was resized since the document was last taken.
+func syncCoreSplit(t *tab, percent int) {
+	if percent == 0 || percent == t.docSplit {
+		return
+	}
+	if splitPercent(t) == t.docSplit {
+		t.split = float32(percent)
+	}
+	t.docSplit = percent
+}
+
+func splitPercent(t *tab) int { return int(math.Round(float64(t.split))) }
+
+// coreSplitDelay is how long a split stays as it is before it is written.
+var coreSplitDelay = 500 * time.Millisecond
+
+// writeCoreSplit writes the split of a tab of s once it was left alone for
+// coreSplitDelay, so a drag is one write.
+func (a *app) writeCoreSplit(s *session, t *tab) {
+	if t.splitTimer != nil {
+		t.splitTimer.Reset(coreSplitDelay)
+		return
+	}
+	t.splitTimer = time.AfterFunc(coreSplitDelay, func() {
+		a.update(func() {
+			t.splitTimer = nil
+			percent := splitPercent(t)
+			if percent == t.docSplit || len(t.panes) < 2 || !slices.Contains(s.tabs, t) {
+				return
+			}
+			first := t.panes[0].muxID
+			a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
+				return writeCoreLayout(ctx, mp.host, &mp.doc, func(l *coreLayout) { l.setSplit(first, percent) })
+			}, func(err error) {
+				if err != nil {
+					// Not written again until it is dragged again.
+					t.docSplit = percent
+					a.report(err)
+				}
+			})
+		})
+	})
 }
 
 // newMuxPane makes the pane that attaches to it and starts its terminal.
@@ -533,13 +583,12 @@ func (a *app) newMuxTab(s *session, dir, workspace string) {
 			return err
 		}
 		it.dir = resolveHerdrFolder(dir, home)
-		var labels []string
-		if workspace != "" {
-			labels = append(labels, coreWorkspaceLabel+"="+workspace)
-		}
-		it.id, err = createMux(ctx, mp.host, s.kind, it.dir, mp.items, labels...)
+		it.id, err = createMux(ctx, mp.host, s.kind, it.dir, mp.items)
 		it.title = it.id
-		return err
+		if err != nil || s.kind != kindHerdrCore {
+			return err
+		}
+		return writeCoreLayout(ctx, mp.host, &mp.doc, func(l *coreLayout) { l.addTab(cmp.Or(workspace, it.id), it.id) })
 	}, func(err error) {
 		s.muxCreating--
 		a.pollMuxNow(s)
@@ -573,11 +622,14 @@ func (a *app) newMuxTab(s *session, dir, workspace string) {
 func (a *app) splitMuxTab(s *session, t *tab) {
 	first := t.panes[0]
 	it := muxItem{dir: first.dir}
+	workspace := s.workspace
 	a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
 		var err error
-		it.id, err = createMux(ctx, mp.host, s.kind, it.dir, nil,
-			coreWorkspaceLabel+"="+s.workspace, coreSplitLabel+"="+first.muxID)
-		return err
+		it.id, err = createMux(ctx, mp.host, s.kind, it.dir, nil)
+		if err != nil {
+			return err
+		}
+		return writeCoreLayout(ctx, mp.host, &mp.doc, func(l *coreLayout) { l.addSplit(workspace, first.muxID, it.id) })
 	}, func(err error) {
 		a.pollMuxNow(s)
 		if err != nil {
@@ -609,6 +661,10 @@ func (a *app) endMux(s *session, panes ...*pane) {
 		for _, id := range ids {
 			_, err := mp.host.run(ctx, muxKillArgs(s.kind, id)...)
 			errs = append(errs, err)
+		}
+		if s.kind == kindHerdrCore {
+			// Writing the layout takes the terminals gone out of it.
+			errs = append(errs, writeCoreLayout(ctx, mp.host, &mp.doc, func(*coreLayout) {}))
 		}
 		return errors.Join(errs...)
 	}, func(err error) {

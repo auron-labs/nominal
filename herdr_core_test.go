@@ -7,11 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	"github.com/auron-labs/mygo/ui"
 )
 
 func TestListHerdrCoreGroupsWorkspaces(t *testing.T) {
@@ -23,7 +27,7 @@ func TestListHerdrCoreGroupsWorkspaces(t *testing.T) {
 	f.add("/srv/site", "")
 	repos := map[string]string{}
 
-	items, workspaces := buildHerdrCore(context.Background(), f, "/home/dev", repos, f.list())
+	items, workspaces := buildHerdrCore(context.Background(), f, "/home/dev", repos, coreLayout{}, f.list())
 	want := []muxWorkspace{{id: "t1", name: "app"}, {id: "t3", name: "~"}, {id: "t4", name: "site"}}
 	if !slices.Equal(workspaces, want) {
 		t.Fatalf("workspaces = %+v", workspaces)
@@ -35,7 +39,7 @@ func TestListHerdrCoreGroupsWorkspaces(t *testing.T) {
 	// A workspace is named after the folder its first tab is in now, and a
 	// folder's repository is looked up once.
 	f.cd("t4", "/srv/other")
-	if _, workspaces = buildHerdrCore(context.Background(), f, "/home/dev", repos, f.list()); workspaces[2].name != "other" {
+	if _, workspaces = buildHerdrCore(context.Background(), f, "/home/dev", repos, coreLayout{}, f.list()); workspaces[2].name != "other" {
 		t.Fatalf("workspaces = %+v", workspaces)
 	}
 	if f.execs != 2 {
@@ -81,13 +85,16 @@ func TestHerdrCoreWorkspaces(t *testing.T) {
 	// A new tab joins the shown workspace; a new workspace is shown alone.
 	a.newTab(s)
 	waitFor(t, tt, func() bool { return len(s.tabs) == 2 })
-	if run := f.lastRun(); !slices.Contains(run, coreWorkspaceLabel+"=t3") || !slices.Contains(run, "/home/dev/src/baz") || !slices.Contains(run, "--keep") {
+	if run := f.lastRun(); !slices.Contains(run, "/home/dev/src/baz") || !slices.Contains(run, "--keep") || slices.Contains(run, "--label") {
 		t.Fatalf("ran %v", run)
+	}
+	if w := f.layout().workspace("t3"); w == nil || len(w.Tabs) != 2 || w.Tabs[1].Panes[0] != "t4" {
+		t.Fatalf("layout %+v", f.layout())
 	}
 	a.newWorkspace(s)
 	waitFor(t, tt, func() bool { return s.workspace == "t5" && len(s.tabs) == 1 })
-	if run := f.lastRun(); slices.ContainsFunc(run, func(arg string) bool { return strings.HasPrefix(arg, coreWorkspaceLabel+"=") }) {
-		t.Fatalf("the new workspace's terminal joined one: %v", run)
+	if w := f.layout().workspace("t5"); w == nil || len(w.Tabs) != 1 {
+		t.Fatalf("the new workspace's terminal joined one: %+v", f.layout())
 	}
 	waitFor(t, tt, func() bool { return len(a.mux[muxKey(s)].workspaces) == 3 })
 	if s.workspace != "t5" || len(s.tabs) != 1 {
@@ -107,12 +114,15 @@ func TestHerdrCoreSplits(t *testing.T) {
 	waitFor(t, tt, func() bool { return len(s.tabs) == 1 })
 	tab := s.tabs[0]
 
-	// A split is a terminal of the tab's workspace, labelled with the tab's
-	// terminal, and stays in the tab once listed.
+	// A split is a terminal in the folder of the tab's, beside it in the
+	// layout, and stays in the tab once listed.
 	a.toggleSplit()
 	waitFor(t, tt, func() bool { return len(tab.panes) == 2 })
-	if run := f.lastRun(); !slices.Contains(run, coreSplitLabel+"=t1") || !slices.Contains(run, coreWorkspaceLabel+"=t1") || !slices.Contains(run, "/home/dev/src/foo") {
+	if run := f.lastRun(); !slices.Contains(run, "/home/dev/src/foo") {
 		t.Fatalf("ran %v", run)
+	}
+	if w := f.layout().workspace("t1"); w == nil || !slices.Equal(w.Tabs[0].Panes, []string{"t1", "t2"}) {
+		t.Fatalf("layout %+v", f.layout())
 	}
 	a.pollMuxNow(s)
 	waitFor(t, tt, func() bool { return len(a.mux[muxKey(s)].items) == 2 })
@@ -131,6 +141,152 @@ func TestHerdrCoreSplits(t *testing.T) {
 	waitFor(t, tt, func() bool {
 		return !slices.ContainsFunc(f.list(), func(ct coreTerminal) bool { return ct.Address == "t1" || ct.Address == "t3" })
 	})
+}
+
+// layoutOf opens a session of the core in a new app, and waits for tabs.
+func layoutOf(t *testing.T, f *fakeCore, tabs int) (*app, *ui.Tester, *session) {
+	t.Helper()
+	a, tt := newTestApp(t)
+	a.programHosts = func(place, string) herdrHost { return f }
+	s := a.openSession(place{kind: placeLocal}, kindHerdrCore, "~")
+	waitFor(t, tt, func() bool { return len(s.tabs) == tabs })
+	return a, tt, s
+}
+
+func TestHerdrCoreLayoutSurvivesAFreshSession(t *testing.T) {
+	// No herdr-core to attach with: the panes' terminals fail to start.
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	coreSplitDelay = 10 * time.Millisecond
+	f := &fakeCore{}
+	f.start("/home/dev/src/foo", nil)
+	a, tt, s := layoutOf(t, f, 1)
+
+	a.newTab(s)
+	waitFor(t, tt, func() bool { return len(s.tabs) == 2 })
+	a.toggleSplit()
+	waitFor(t, tt, func() bool { return len(s.tabs[1].panes) == 2 })
+	a.newWorkspace(s)
+	waitFor(t, tt, func() bool { return s.workspace == "t4" && len(s.tabs) == 1 })
+	a.showMuxWorkspace(s, "t1")
+	waitFor(t, tt, func() bool { return len(s.tabs) == 2 })
+
+	// A drag is written once, after it ends.
+	a.selectTab(s, 1)
+	s.tabs[1].split = 30
+	waitFor(t, tt, func() bool {
+		tt.Frame()
+		w := f.layout().workspace("t1")
+		return w != nil && w.Tabs[1].Split == 30
+	})
+	want := coreLayout{Format: coreLayoutFormat, Workspaces: []layoutWorkspace{
+		{ID: "t1", Tabs: []layoutTab{{Panes: []string{"t1"}}, {Panes: []string{"t2", "t3"}, Split: 30}}},
+		{ID: "t4", Tabs: []layoutTab{{Panes: []string{"t4"}}}},
+	}}
+	if got := f.layout(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("layout %+v, want %+v", got, want)
+	}
+
+	a2, tt2, s2 := layoutOf(t, f, 2)
+	if len(a2.mux[muxKey(s2)].workspaces) != 2 || len(s2.tabs[1].panes) != 2 || s2.tabs[1].split != 30 || s2.tabs[1].panes[1].muxID != "t3" {
+		t.Fatalf("tabs %v, split %v", tabLabels(a2, s2), s2.tabs[1].split)
+	}
+	tt2.Frame()
+}
+
+func TestHerdrCoreLayoutWriteRetriesAConflict(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	f := &fakeCore{}
+	f.start("/home/dev/src/foo", nil)
+	a, tt, s := layoutOf(t, f, 1)
+
+	f.conflicts = 2
+	a.newTab(s)
+	waitFor(t, tt, func() bool { return len(s.tabs) == 2 })
+	if w := f.layout().workspace("t1"); w == nil || len(w.Tabs) != 2 || f.conflicts != 0 || tt.HasText("another client") {
+		t.Fatalf("layout %+v, conflicts left %d", f.layout(), f.conflicts)
+	}
+
+	f.conflicts = coreWriteTries
+	a.newTab(s)
+	waitFor(t, tt, func() bool { return tt.HasText("another client keeps changing") })
+}
+
+func TestHerdrCoreLayoutFollowsOtherClients(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	f := &fakeCore{}
+	f.start("/home/dev/src/foo", nil)
+	f.start("/home/dev/src/foo", nil)
+	a, tt, s := layoutOf(t, f, 1)
+	mp := a.mux[muxKey(s)]
+
+	f.setDoc(coreLayoutDoc, coreLayout{Format: coreLayoutFormat, Workspaces: []layoutWorkspace{
+		{ID: "t1", Tabs: []layoutTab{{Panes: []string{"t2"}}, {Panes: []string{"t1"}, Split: 70}}},
+	}})
+	waitFor(t, tt, func() bool { return len(s.tabs) == 2 })
+	if len(mp.workspaces) != 1 || s.tabs[0].panes[0].muxID != "t2" || s.tabs[1].panes[0].muxID != "t1" {
+		t.Fatalf("tabs %v", tabLabels(a, s))
+	}
+
+	// Another client merges the tabs into one split.
+	f.setDoc(coreLayoutDoc, coreLayout{Format: coreLayoutFormat, Workspaces: []layoutWorkspace{
+		{ID: "t1", Tabs: []layoutTab{{Panes: []string{"t1", "t2"}, Split: 70}}},
+	}})
+	waitFor(t, tt, func() bool { return len(s.tabs) == 1 && len(s.tabs[0].panes) == 2 })
+	if s.tabs[0].split != 70 {
+		t.Fatalf("split %v", s.tabs[0].split)
+	}
+}
+
+func TestHerdrCoreNewTerminalLandsBeforeTheLayoutDoes(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	f := &fakeCore{hold: make(chan struct{})}
+	f.start("/home/dev/src/foo", nil)
+	a, tt, s := layoutOf(t, f, 1)
+	mp := a.mux[muxKey(s)]
+	tab := s.tabs[0]
+
+	// The terminal is listed, on its own, while the layout isn't written.
+	a.toggleSplit()
+	waitFor(t, tt, func() bool { return len(mp.items) == 2 })
+	if len(tab.panes) != 1 || len(s.tabs) != 1 {
+		t.Fatalf("tabs %v, panes %d", tabLabels(a, s), len(tab.panes))
+	}
+	close(f.hold)
+	waitFor(t, tt, func() bool { return len(tab.panes) == 2 })
+	waitFor(t, tt, func() bool { return len(mp.workspaces) == 1 })
+	if len(s.tabs) != 1 || tab.panes[1].muxID != "t2" {
+		t.Fatalf("tabs %v", tabLabels(a, s))
+	}
+}
+
+func TestCoreLayoutReconcile(t *testing.T) {
+	// t1 and t4 are placed; t2 is gone; t3 and t5 carry the labels of earlier
+	// builds, t6 is split from t3, t7 has neither; t8 is a third pane, which starts a workspace of its own.
+	doc := coreLayout{Format: coreLayoutFormat, Workspaces: []layoutWorkspace{
+		{ID: "t1", Tabs: []layoutTab{{Panes: []string{"t2"}}, {Panes: []string{"t4", "t1", "t8"}, Split: 40}}},
+	}}
+	terms := []coreTerminal{
+		{Address: "t1"},
+		{Address: "t3", Labels: map[string]string{coreWorkspaceLabel: "t1"}},
+		{Address: "t4"},
+		{Address: "t5", Labels: map[string]string{coreWorkspaceLabel: "t0"}},
+		{Address: "t6", Labels: map[string]string{coreWorkspaceLabel: "t1", coreSplitLabel: "t3"}},
+		{Address: "t7"},
+		{Address: "t8"},
+	}
+	want := coreLayout{Format: coreLayoutFormat, Workspaces: []layoutWorkspace{
+		{ID: "t1", Tabs: []layoutTab{{Panes: []string{"t4", "t1"}, Split: 40}, {Panes: []string{"t3", "t6"}}}},
+		{ID: "t0", Tabs: []layoutTab{{Panes: []string{"t5"}}}},
+		{ID: "t7", Tabs: []layoutTab{{Panes: []string{"t7"}}}},
+		{ID: "t8", Tabs: []layoutTab{{Panes: []string{"t8"}}}},
+	}}
+	if got := doc.reconcile(terms); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v\nwant %+v", got, want)
+	}
 }
 
 func TestCoreSplits(t *testing.T) {
@@ -164,20 +320,61 @@ type fakeCore struct {
 	// seq numbers the events, which go to subs.
 	seq  uint64
 	subs []*fakeCoreConn
+	// docs are the documents. conflicts makes the next doc.set calls fail as
+	// if another client wrote the document first.
+	docs      map[string]fakeDoc
+	conflicts int
+	// hold, when set, holds back doc.set until it is closed.
+	hold chan struct{}
+}
+
+type fakeDoc struct {
+	value   json.RawMessage
+	version uint64
 }
 
 // emit sends an event of terminal addr to the subscribers; the caller holds
 // f.mu.
 func (f *fakeCore) emit(typ, addr string, data any) {
 	f.seq++
-	f.notify(map[string]any{"jsonrpc": "2.0", "method": "event", "params": map[string]any{"type": typ, "terminal": addr, "seq": f.seq, "data": data}})
+	f.notify(false, map[string]any{"jsonrpc": "2.0", "method": "event", "params": map[string]any{"type": typ, "terminal": addr, "seq": f.seq, "data": data}})
 }
 
-func (f *fakeCore) notify(note any) {
+// notify sends note to the subscribers of terminals, or of documents.
+func (f *fakeCore) notify(docs bool, note any) {
 	line, _ := json.Marshal(note)
 	for _, c := range f.subs {
-		c.enqueue(append(line, '\n'))
+		if c.docsOnly == docs {
+			c.enqueue(append(line, '\n'))
+		}
 	}
+}
+
+// setDoc writes a document as another client does.
+func (f *fakeCore) setDoc(name string, value any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	raw, _ := json.Marshal(value)
+	f.storeDoc(name, raw, f.docs[name].version)
+}
+
+// storeDoc keeps a document of version+1 and tells its subscribers.
+func (f *fakeCore) storeDoc(name string, value json.RawMessage, version uint64) uint64 {
+	if f.docs == nil {
+		f.docs = map[string]fakeDoc{}
+	}
+	version++
+	f.docs[name] = fakeDoc{value: value, version: version}
+	f.seq++
+	f.notify(true, map[string]any{"jsonrpc": "2.0", "method": "event", "params": map[string]any{"type": "doc", "seq": f.seq, "data": map[string]any{"name": name, "version": version}}})
+	return version
+}
+
+// layout is the layout document as the app wrote it.
+func (f *fakeCore) layout() coreLayout {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return parseCoreLayout(f.docs[coreLayoutDoc].value)
 }
 
 // resync tells the subscribers they missed events, with the terminals now.
@@ -185,7 +382,7 @@ func (f *fakeCore) resync() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.seq++
-	f.notify(map[string]any{"jsonrpc": "2.0", "method": "missed", "params": map[string]any{"seq": f.seq, "terminals": f.terms}})
+	f.notify(false, map[string]any{"jsonrpc": "2.0", "method": "missed", "params": map[string]any{"seq": f.seq, "terminals": f.terms}})
 }
 
 // drop ends the subscribers' streams.
@@ -312,11 +509,13 @@ func (f *fakeCore) release()                             {}
 // fakeCoreConn answers each request line written to it with a line to read;
 // once it subscribed, it reads the events too.
 type fakeCoreConn struct {
-	core   *fakeCore
-	mu     sync.Mutex
-	cond   *sync.Cond
-	buf    bytes.Buffer
-	closed bool
+	core *fakeCore
+	// docsOnly is set once it subscribed to documents alone.
+	docsOnly bool
+	mu       sync.Mutex
+	cond     *sync.Cond
+	buf      bytes.Buffer
+	closed   bool
 }
 
 func newFakeCoreConn(f *fakeCore) *fakeCoreConn {
@@ -337,21 +536,50 @@ func (c *fakeCoreConn) Write(b []byte) (int, error) {
 		ID     int    `json:"id"`
 		Method string `json:"method"`
 		Params struct {
-			Argv []string `json:"argv"`
+			Argv    []string        `json:"argv"`
+			Docs    []string        `json:"docs"`
+			Name    string          `json:"name"`
+			Value   json.RawMessage `json:"value"`
+			Version uint64          `json:"version"`
 		} `json:"params"`
 	}
 	if err := json.Unmarshal(b, &req); err != nil {
 		return 0, fmt.Errorf("read request: %w", err)
 	}
 	f := c.core
+	if req.Method == "doc.set" && f.hold != nil {
+		<-f.hold
+	}
 	f.mu.Lock()
-	var result any
+	var result, failure any
 	switch req.Method {
 	case "terminal.list":
 		result = map[string]any{"terminals": slices.Clone(f.terms)}
 	case "events.subscribe":
+		c.docsOnly = len(req.Params.Docs) > 0
 		result = map[string]any{"seq": f.seq, "terminals": slices.Clone(f.terms)}
+		if c.docsOnly {
+			result = map[string]any{"seq": f.seq, "terminals": []coreTerminal{}}
+		}
 		f.subs = append(f.subs, c)
+	case "doc.get":
+		d := f.docs[req.Params.Name]
+		if d.value == nil {
+			d.value = json.RawMessage("null")
+		}
+		result = map[string]any{"value": d.value, "version": d.version}
+	case "doc.set":
+		d := f.docs[req.Params.Name]
+		if f.conflicts > 0 {
+			f.conflicts--
+			f.storeDoc(req.Params.Name, d.value, d.version)
+			d = f.docs[req.Params.Name]
+		}
+		if d.version != req.Params.Version {
+			failure = map[string]any{"code": -32000, "message": "conflict", "data": map[string]any{"kind": "conflict"}}
+			break
+		}
+		result = map[string]any{"version": f.storeDoc(req.Params.Name, req.Params.Value, d.version)}
 	case "machine.exec":
 		f.execs++
 		var out strings.Builder
@@ -360,7 +588,11 @@ func (c *fakeCoreConn) Write(b []byte) (int, error) {
 		}
 		result = map[string]any{"stdout": []byte(out.String())}
 	}
-	reply, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
+	msg := map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result}
+	if failure != nil {
+		msg = map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": failure}
+	}
+	reply, _ := json.Marshal(msg)
 	c.enqueue(append(reply, '\n'))
 	f.mu.Unlock()
 	return len(b), nil

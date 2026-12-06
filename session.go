@@ -5,6 +5,7 @@ import (
 	"mygo-terminal/locales"
 	"slices"
 	"strings"
+	"time"
 )
 
 // What a session runs besides a local shell, whose kind is its localShell.key().
@@ -20,6 +21,10 @@ type tab struct {
 	focus int
 	// split is the first pane's share of a split tab's width, in percent.
 	split float32
+	// docSplit is the split, in percent, the layout document of a herdr-core
+	// tab last had; splitTimer waits to write a split that differs.
+	docSplit   int
+	splitTimer *time.Timer
 	// alerts counts bells and notifications while the tab was out of view.
 	alerts int
 }
