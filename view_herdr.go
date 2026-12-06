@@ -91,15 +91,16 @@ func (a *app) herdrChildren(c *ui.Context, p *palette, s *session) {
 		selected := s == a.selected && !a.settingsOpen && s.workspace == w.ID
 		if workspaceRow(c, p, s, w.ID, w.Label, hp.snap.branch(w), selected, func() {
 			herdrStateMark(c, p, w.AgentStatus, hp.err != nil)
-		}) {
+		}, nil) {
 			a.showHerdrWorkspace(s, w.ID)
 		}
 	}
 }
 
 // workspaceRow is a workspace's row under its session in the sidebar, with
-// its branch when known and trailing after the name. It reports a click.
-func workspaceRow(c *ui.Context, p *palette, s *session, id, label, branch string, selected bool, trailing func()) bool {
+// its branch when known, trailing after the name and menu, if any, on a right
+// click. It reports a click.
+func workspaceRow(c *ui.Context, p *palette, s *session, id, label, branch string, selected bool, trailing func(), menu func(*ui.Menu)) bool {
 	row := ui.ButtonBase(c.Key("ws:"+s.place.key()+":"+id)).Height(30).Shrink(0).Padding(0, 8, 0, 16).Gap(8).
 		AlignItems(ui.Center).Radius(radiusSm).Label(label).AccessSelected(selected)
 	switch {
@@ -107,6 +108,9 @@ func workspaceRow(c *ui.Context, p *palette, s *session, id, label, branch strin
 		row.Background(p.raised)
 	case row.Hovered():
 		row.Background(p.hover)
+	}
+	if menu != nil {
+		row.PopoverMenu(menu)
 	}
 	row.Children(func() {
 		ui.Box(c).Size(1, 30).Shrink(0).Background(p.border)

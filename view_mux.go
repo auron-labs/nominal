@@ -18,6 +18,13 @@ func (a *app) muxWorkspaces(c *ui.Context, p *palette, s *session) {
 		selected := s == a.selected && !a.settingsOpen && s.workspace == w.id
 		if workspaceRow(c, p, s, w.id, w.name, "", selected, func() {
 			herdrStateMark(c, p, coreAgentsStatus(mp, w.id), mp.err != nil)
+		}, func(m *ui.Menu) {
+			if m.Item(locales.RenameWorkspace()).Chosen() {
+				a.question, a.questionOpen = herdrQuestion{
+					title: locales.RenameWorkspace(), name: w.name,
+					apply: func(name string) { a.renameCoreWorkspace(s, w.id, name) },
+				}, true
+			}
 		}) {
 			a.showMuxWorkspace(s, w.id)
 		}

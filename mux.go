@@ -669,6 +669,21 @@ func (a *app) splitMuxTab(s *session, t *tab) {
 	})
 }
 
+// renameCoreWorkspace names a herdr-core workspace; "" names it automatically
+// again.
+func (a *app) renameCoreWorkspace(s *session, id, name string) {
+	a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
+		return writeCoreLayout(ctx, mp.host, &mp.doc, func(l *coreLayout) {
+			if w := l.workspace(id); w != nil {
+				w.Name = name
+			}
+		})
+	}, func(err error) {
+		a.report(err)
+		a.pollMuxNow(s)
+	})
+}
+
 // endMux ends the sessions, or terminals, panes attach to.
 func (a *app) endMux(s *session, panes ...*pane) {
 	ids := make([]string, len(panes))

@@ -236,7 +236,9 @@ func run(dataDir string) (err error) {
 // menu is the application menu: the macOS menu bar, and the menus Alt opens
 // elsewhere.
 func (a *app) menu() *mygo.Menu {
-	return mygo.NewMenu([]*mygo.MenuItem{
+	// No RoleClose: its Cmd/Ctrl+W would close the window before the Close tab
+	// shortcut, or the shell, saw the key.
+	items := []*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
 		{Label: locales.FileMenu(), Submenu: []*mygo.MenuItem{
 			{ID: "new-session", Label: locales.NewSession(), Click: func(*mygo.MenuItem, *mygo.Window) { a.update(a.openNewSession) }},
@@ -254,12 +256,15 @@ func (a *app) menu() *mygo.Menu {
 				})
 			}},
 			mygo.Separator(),
-			{Role: mygo.RoleClose},
 			{Role: mygo.RoleQuit},
 		}},
 		{Role: mygo.RoleEditMenu},
-		{Role: mygo.RoleWindowMenu},
-	})
+	}
+	// Elsewhere the Window menu holds a RoleClose of its own.
+	if runtime.GOOS == "darwin" {
+		items = append(items, &mygo.MenuItem{Role: mygo.RoleWindowMenu})
+	}
+	return mygo.NewMenu(items)
 }
 
 // closeAll ends every terminal as the window closes.

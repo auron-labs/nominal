@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -141,4 +142,18 @@ func clickButton(t *testing.T, tt *ui.Tester, label string) {
 	}
 	tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
 	tt.Advance(300 * time.Millisecond)
+}
+
+// A menu accelerator takes its key before the view does.
+func TestMenuLeavesCloseTabKey(t *testing.T) {
+	var check func([]*mygo.MenuItem)
+	check = func(items []*mygo.MenuItem) {
+		for _, it := range items {
+			if it.Accelerator == "CmdOrCtrl+W" {
+				t.Errorf("menu item %q takes Cmd+W", it.Label)
+			}
+			check(it.Submenu)
+		}
+	}
+	check((&app{}).menu().Items())
 }

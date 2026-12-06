@@ -20,8 +20,8 @@ import (
 	"github.com/auron-labs/mygo/framework/errorreport"
 )
 
-// muxWorkspace is a group of herdr-core terminals, named after the repository
-// or folder its first terminal is in now.
+// muxWorkspace is a group of herdr-core terminals, with the name the user gave
+// it, else that of the repository or folder its first terminal is in now.
 type muxWorkspace struct{ id, name string }
 
 // coreTerminal is the part of a herdr-core terminal the app reads.
@@ -227,8 +227,8 @@ func followCoreDoc(ctx context.Context, h herdrHost, rpc *coreRPC, doc *coreDoc,
 }
 
 // buildHerdrCore groups terminals into items and workspaces by the layout, in
-// its order. A workspace is named after the repository, or else the folder,
-// its first terminal is in.
+// its order. A workspace the user didn't name is named after the repository,
+// or else the folder, its first terminal is in.
 func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos map[string]string, layout coreLayout, terms []coreTerminal) ([]muxItem, []muxWorkspace) {
 	byAddress := make(map[string]coreTerminal, len(terms))
 	for _, t := range terms {
@@ -253,7 +253,7 @@ func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos map[str
 				items = append(items, it)
 				if _, ok := folders[w.ID]; !ok {
 					folders[w.ID] = it.dir
-					workspaces = append(workspaces, muxWorkspace{id: w.ID})
+					workspaces = append(workspaces, muxWorkspace{id: w.ID, name: w.Name})
 				}
 			}
 		}
@@ -269,7 +269,7 @@ func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos map[str
 	}
 	for i, w := range workspaces {
 		dir := folders[w.id]
-		workspaces[i].name = cmp.Or(repos[dir], path.Base(abbreviateHome(dir, home)))
+		workspaces[i].name = cmp.Or(w.name, repos[dir], path.Base(abbreviateHome(dir, home)))
 	}
 	return items, workspaces
 }

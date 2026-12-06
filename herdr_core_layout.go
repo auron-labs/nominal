@@ -35,7 +35,10 @@ type coreLayout struct {
 }
 
 type layoutWorkspace struct {
-	ID   string      `json:"id"`
+	ID string `json:"id"`
+	// Name is the one the user gave it; without one it is named after where
+	// its first terminal is.
+	Name string      `json:"name,omitempty"`
 	Tabs []layoutTab `json:"tabs"`
 }
 
@@ -70,7 +73,7 @@ func (l coreLayout) reconcile(terms []coreTerminal) coreLayout {
 	placed := map[string]bool{}
 	out := coreLayout{Format: coreLayoutFormat}
 	for _, w := range l.Workspaces {
-		nw := layoutWorkspace{ID: w.ID}
+		nw := layoutWorkspace{ID: w.ID, Name: w.Name}
 		for _, tb := range w.Tabs {
 			nt := layoutTab{Split: tb.Split}
 			for _, addr := range tb.Panes {

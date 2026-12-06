@@ -271,6 +271,8 @@ type herdrQuestion struct {
 	message string
 	name    string
 	args    []string
+	// apply takes the name in place of a herdr command; "" is allowed.
+	apply func(name string)
 }
 
 func (a *app) askHerdrName(s *session, title, name string, args ...string) {
@@ -287,6 +289,11 @@ func (a *app) answerHerdr() {
 	args := q.args
 	if q.message == "" {
 		name := strings.TrimSpace(q.name)
+		if q.apply != nil {
+			a.questionOpen, a.focusTerminal = false, true
+			q.apply(name)
+			return
+		}
 		if name == "" {
 			return
 		}

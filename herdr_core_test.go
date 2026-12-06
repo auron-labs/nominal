@@ -112,6 +112,48 @@ func TestHerdrCoreWorkspaces(t *testing.T) {
 	}
 }
 
+func TestHerdrCoreRenameWorkspace(t *testing.T) {
+	// No herdr-core to attach with: the panes' terminals fail to start.
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	a, tt := newTestApp(t)
+	f := &fakeCore{}
+	f.add("/home/dev/src/foo", "")
+	a.programHosts = func(place, string) herdrHost { return f }
+	s := a.openSession(place{kind: placeLocal}, kindHerdrCore, "~")
+	waitFor(t, tt, func() bool { return len(s.tabs) == 1 })
+	tt.Frame()
+	name := func() string { return a.mux[muxKey(s)].workspaces[0].name }
+	rename := func(from, to string) {
+		if err := tt.RightClick(from); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem("Rename workspace"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(300 * time.Millisecond)
+		fill(t, tt, "Name", to)
+		if to == "" {
+			tt.Key(0, ui.KeyBackspace)
+		}
+		click(t, tt, "Save")
+	}
+
+	rename("foo", "api")
+	waitFor(t, tt, func() bool { return name() == "api" })
+
+	// The name outlasts a change of folder and a later write of the layout.
+	f.cd("t1", "/home/dev/src/baz")
+	a.newTab(s)
+	waitFor(t, tt, func() bool { return len(s.tabs) == 2 })
+	if name() != "api" || f.layout().workspace("t1").Name != "api" {
+		t.Fatalf("workspace %q, layout %+v", name(), f.layout())
+	}
+
+	rename("api", "")
+	waitFor(t, tt, func() bool { return name() == "baz" })
+}
+
 func TestHerdrCoreSplits(t *testing.T) {
 	// No herdr-core to attach with: the panes' terminals fail to start.
 	t.Setenv("PATH", t.TempDir())
