@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
@@ -412,6 +413,9 @@ func (a *app) pane(c *ui.Context, p *palette, t *tab, i int) {
 				a.filesFollow(pn)
 			}
 		}
+		if pn.recon != nil {
+			a.reconnectCard(c, p, pn)
+		}
 		if pn.status == statusClosed {
 			ui.Row(c).Absolute().Right(16).Bottom(16).Children(func() {
 				if components.Button(c.Key("reconnect"), locales.Reconnect(), components.ButtonSecondary).Clicked() {
@@ -443,6 +447,32 @@ func (a *app) pane(c *ui.Context, p *palette, t *tab, i int) {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(8, 8).Radius(4).Background(p.connecting)
 			ui.Text(c, locales.ConnectingTo(paneAddress(pn))).FontSize(textSize(c, 12)).TextColor(p.textMuted)
+		})
+	})
+}
+
+// reconnectCard dims the last frame of a pane that lost its connection and
+// says why, and when it tries again.
+func (a *app) reconnectCard(c *ui.Context, p *palette, pn *pane) {
+	ui.Column(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Background(p.panel.Alpha(0.6)).Center().Children(func() {
+		ui.Column(c).Gap(12).Padding(20).Width(320).Background(p.raised).Border(1, p.border).Radius(radiusMd).Children(func() {
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Box(c).Size(8, 8).Radius(4).Background(statusColor(p, pn.status))
+				ui.Text(c, locales.ReconnectingTo(pn.session.place.label())).FontWeight(600).TextColor(p.text)
+			})
+			ui.Text(c, pn.failure).FontSize(textSize(c, 11)).TextColor(p.textMuted)
+			switch {
+			case pn.status == statusConnecting:
+				ui.Text(c, locales.StatusConnecting()).FontSize(textSize(c, 11)).TextColor(p.textMuted)
+			case pn.recon.at.IsZero():
+				ui.Text(c, locales.RetryWaits()).FontSize(textSize(c, 11)).TextColor(p.textMuted).Wrap()
+			default:
+				seconds := int(time.Until(pn.recon.at).Round(time.Second) / time.Second)
+				ui.Text(c, locales.RetryIn(max(seconds, 0))).FontSize(textSize(c, 11)).TextColor(p.textMuted)
+			}
+			if components.Button(c.Key("reconnect-now"), locales.ReconnectNow(), components.ButtonSecondary).Disabled(pn.status == statusConnecting).Clicked() {
+				a.reconnect(pn)
+			}
 		})
 	})
 }

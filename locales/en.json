@@ -109,6 +109,28 @@
   "timedOut": "Timed out",
   "identityMissing": "Identity file not found",
   "connectionFailed": "Connection failed",
+  "connectionDropped": "Connection dropped",
+  "reconnectingTo": "Reconnecting to {name}",
+  "@reconnectingTo": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "api-01"
+      }
+    }
+  },
+  "reconnectNow": "Reconnect now",
+  "retryIn": "Trying again in {seconds} s",
+  "@retryIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int",
+        "example": "10"
+      }
+    }
+  },
+  "retryWaits": "It will not try again until you reconnect.",
+  "keysNotSent": "Not connected. Keys are not sent until it reconnects.",
   "connectingTo": "Connecting to {address}…",
   "@connectingTo": {
     "placeholders": {

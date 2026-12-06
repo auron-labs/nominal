@@ -444,7 +444,10 @@ func (a *app) toggleSplit() {
 
 // reconnect starts a failed or ended pane again in place.
 func (a *app) reconnect(p *pane) {
-	if p.term != nil {
+	if p.recon != nil {
+		// The last frame stays until the new terminal replaces it.
+		p.recon.stop()
+	} else if p.term != nil {
 		_ = p.term.Close()
 		p.term = nil
 	}

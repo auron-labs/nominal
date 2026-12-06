@@ -646,6 +646,66 @@ func (msgs Messages) ConnectionFailed() string {
 	return Catalog.Format(msgs.locale, "connectionFailed", nil)
 }
 
+// ConnectionDropped says "Connection dropped"
+// in the language the app shows.
+func ConnectionDropped() string { return In(i18n.Locale()).ConnectionDropped() }
+
+// ConnectionDropped says "Connection dropped"
+// in the language of msgs.
+func (msgs Messages) ConnectionDropped() string {
+	return Catalog.Format(msgs.locale, "connectionDropped", nil)
+}
+
+// ReconnectingTo says "Reconnecting to {name}"
+// in the language the app shows.
+func ReconnectingTo(name string) string { return In(i18n.Locale()).ReconnectingTo(name) }
+
+// ReconnectingTo says "Reconnecting to {name}"
+// in the language of msgs.
+func (msgs Messages) ReconnectingTo(name string) string {
+	return Catalog.Format(msgs.locale, "reconnectingTo", map[string]any{"name": name})
+}
+
+// ReconnectNow says "Reconnect now"
+// in the language the app shows.
+func ReconnectNow() string { return In(i18n.Locale()).ReconnectNow() }
+
+// ReconnectNow says "Reconnect now"
+// in the language of msgs.
+func (msgs Messages) ReconnectNow() string {
+	return Catalog.Format(msgs.locale, "reconnectNow", nil)
+}
+
+// RetryIn says "Trying again in {seconds} s"
+// in the language the app shows.
+func RetryIn(seconds int) string { return In(i18n.Locale()).RetryIn(seconds) }
+
+// RetryIn says "Trying again in {seconds} s"
+// in the language of msgs.
+func (msgs Messages) RetryIn(seconds int) string {
+	return Catalog.Format(msgs.locale, "retryIn", map[string]any{"seconds": seconds})
+}
+
+// RetryWaits says "It will not try again until you reconnect."
+// in the language the app shows.
+func RetryWaits() string { return In(i18n.Locale()).RetryWaits() }
+
+// RetryWaits says "It will not try again until you reconnect."
+// in the language of msgs.
+func (msgs Messages) RetryWaits() string {
+	return Catalog.Format(msgs.locale, "retryWaits", nil)
+}
+
+// KeysNotSent says "Not connected. Keys are not sent until it reconnects."
+// in the language the app shows.
+func KeysNotSent() string { return In(i18n.Locale()).KeysNotSent() }
+
+// KeysNotSent says "Not connected. Keys are not sent until it reconnects."
+// in the language of msgs.
+func (msgs Messages) KeysNotSent() string {
+	return Catalog.Format(msgs.locale, "keysNotSent", nil)
+}
+
 // ConnectingTo says "Connecting to {address}…"
 // in the language the app shows.
 func ConnectingTo(address string) string { return In(i18n.Locale()).ConnectingTo(address) }

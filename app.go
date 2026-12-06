@@ -149,6 +149,8 @@ type app struct {
 	// is the tab being timed.
 	readHold time.Duration
 	shown    shownTab
+	// retryBase is the first wait before a lost SSH connection is tried again.
+	retryBase time.Duration
 
 	nextID int
 	// saveSeq numbers the session saves; saveWritten is the latest stored,
@@ -159,7 +161,7 @@ type app struct {
 }
 
 func newApp(st *store, prefs *state.Cell[preferences]) *app {
-	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, notifyHold: notifyHold, readHold: shownHold, herdrConfig: herdrConfigFile()}
+	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, notifyHold: notifyHold, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile()}
 }
 
 // load reads the saved remotes, hidden shells and sessions and finds the local

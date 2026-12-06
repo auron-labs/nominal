@@ -229,6 +229,9 @@ type sshPTY struct {
 	session *ssh.Session
 	stdin   io.WriteCloser
 	stdout  io.Reader
+	// ended closes when the remote command is over, and waitErr is how.
+	ended   chan struct{}
+	waitErr error
 }
 
 // openPTY runs command on a pseudo-terminal of client, or the account's shell
@@ -250,7 +253,7 @@ func openPTY(client *ssh.Client, command string) (*sshPTY, error) {
 // pseudo-terminal of session. The terminal leaves the connection open when it
 // closes.
 func startPTY(session *ssh.Session, command string) (*sshPTY, error) {
-	p := &sshPTY{session: session}
+	p := &sshPTY{session: session, ended: make(chan struct{})}
 	var err error
 	if p.stdin, err = session.StdinPipe(); err == nil {
 		p.stdout, err = session.StdoutPipe()
@@ -270,7 +273,19 @@ func startPTY(session *ssh.Session, command string) (*sshPTY, error) {
 		_ = session.Close()
 		return nil, fmt.Errorf("start shell: %w", err)
 	}
+	go func() {
+		p.waitErr = session.Wait()
+		close(p.ended)
+	}()
 	return p, nil
+}
+
+// dropped is whether the shell ended without an exit status, as when the
+// connection under it was lost, rather than by the shell exiting. It is
+// valid once ended is closed.
+func (p *sshPTY) dropped() bool {
+	var exit *ssh.ExitError
+	return p.waitErr != nil && !errors.As(p.waitErr, &exit)
 }
 
 // Read and Write pass io.EOF and other stream errors on unchanged, as
@@ -307,6 +322,16 @@ func ping(client *ssh.Client) (time.Duration, error) {
 		return 0, fmt.Errorf("keepalive: %w", err)
 	}
 	return time.Since(start), nil
+}
+
+// transient is whether a connection failure may pass by itself: the host
+// can't be reached or answered too late. A refused host key or sign-in
+// won't, and retrying the latter could lock the account.
+func transient(err error) bool {
+	var dnsErr *net.DNSError
+	var netErr net.Error
+	return errors.Is(err, syscall.ECONNREFUSED) || errors.As(err, &dnsErr) ||
+		errors.Is(err, context.DeadlineExceeded) || errors.As(err, &netErr)
 }
 
 // connectError is the short reason the interface shows for a failed

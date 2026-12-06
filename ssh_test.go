@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -11,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"golang.org/x/crypto/ssh"
@@ -19,7 +21,32 @@ import (
 // sshServer is an SSH server on loopback that signs users in with a
 // password and runs an echoing shell that greets them.
 type sshServer struct {
-	addr *net.TCPAddr
+	addr  *net.TCPAddr
+	state *sshState
+}
+
+// sshState is what the server saw: its connections, so that a test can drop
+// them, and what the shells were sent.
+type sshState struct {
+	mu       sync.Mutex
+	conns    []net.Conn
+	accepted int
+	received strings.Builder
+}
+
+// drop closes every connection, as a network failure does.
+func (s sshServer) drop() {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	for _, c := range s.state.conns {
+		_ = c.Close()
+	}
+}
+
+func (s sshServer) stats() (accepted int, received string) {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	return s.state.accepted, s.state.received.String()
 }
 
 func startSSHServer(t *testing.T, password string) sshServer {
@@ -44,19 +71,24 @@ func startSSHServer(t *testing.T, password string) sshServer {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
+	state := &sshState{}
 	go func() {
 		for {
 			conn, err := ln.Accept()
 			if err != nil {
 				return
 			}
-			go serveSSH(conn, config)
+			state.mu.Lock()
+			state.conns = append(state.conns, conn)
+			state.accepted++
+			state.mu.Unlock()
+			go serveSSH(conn, config, state)
 		}
 	}()
-	return sshServer{addr: ln.Addr().(*net.TCPAddr)}
+	return sshServer{addr: ln.Addr().(*net.TCPAddr), state: state}
 }
 
-func serveSSH(conn net.Conn, config *ssh.ServerConfig) {
+func serveSSH(conn net.Conn, config *ssh.ServerConfig, state *sshState) {
 	_, chans, reqs, err := ssh.NewServerConn(conn, config)
 	if err != nil {
 		return
@@ -81,11 +113,31 @@ func serveSSH(conn net.Conn, config *ssh.ServerConfig) {
 				if req.Type == "shell" {
 					go func() {
 						_, _ = io.WriteString(ch, "welcome to the test server\r\n$ ")
-						_, _ = io.Copy(ch, ch)
+						echoShell(ch, state)
 					}()
 				}
 			}
 		}()
+	}
+}
+
+// echoShell echoes what it reads, and ends with exit status 0 on "exit".
+func echoShell(ch ssh.Channel, state *sshState) {
+	buf := make([]byte, 256)
+	for {
+		n, err := ch.Read(buf)
+		state.mu.Lock()
+		state.received.Write(buf[:n])
+		state.mu.Unlock()
+		if bytes.Contains(buf[:n], []byte("exit\r")) {
+			_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{0}))
+			_ = ch.Close()
+			return
+		}
+		_, _ = ch.Write(buf[:n])
+		if err != nil {
+			return
+		}
 	}
 }
 

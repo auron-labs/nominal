@@ -12,6 +12,7 @@ import (
 
 	"github.com/auron-labs/mygo/framework/errorreport"
 	"github.com/auron-labs/mygo/plugins/terminal"
+	"github.com/auron-labs/mygo/ui"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
@@ -72,6 +73,9 @@ type pane struct {
 	// busy is whether a command runs in an SSH pane's shell, as its OSC 133
 	// markers say.
 	busy bool
+	// recon is set while an SSH pane that lost its connection shows its last
+	// frame, with term the ended terminal, until it connects again.
+	recon *reconnection
 }
 
 func (p *pane) remote() *remote { return p.session.place.remote }
@@ -123,7 +127,7 @@ func (a *app) start(p *pane) {
 		default:
 			term, err = terminal.New(a.termOptions(p, local)) //nolint:contextcheck // the notification click runs on the main thread, not under this context
 		}
-		a.update(func() {
+		a.update(func() { //nolint:contextcheck // runs on the main thread, not under the dial's context
 			if p.closed {
 				if term != nil {
 					_ = term.Close()
@@ -140,7 +144,15 @@ func (a *app) start(p *pane) {
 					a.remoteErr[r.ID] = p.failure
 				}
 				log.Printf("connect %s: %v", label, err)
+				if p.recon != nil {
+					a.connectionLost(p, p.failure, transient(err))
+				}
 				return
+			}
+			if p.recon != nil {
+				p.recon.stop()
+				p.recon = nil
+				_ = p.term.Close()
 			}
 			p.term, p.status = term, statusConnected
 			if d != nil {
@@ -266,12 +278,37 @@ func (a *app) connectRemote(ctx context.Context, p *pane, shared *sshHerdr) (*te
 		return nil, nil, err
 	}
 	pty.stdout = newBusyTap(pty.stdout, func(busy bool) { a.update(func() { p.busy = busy }) })
-	term, err := terminal.New(a.termOptions(p, terminal.Options{Conn: pty})) //nolint:contextcheck // the notification click runs on the main thread, not under this context
+	o := a.termOptions(p, terminal.Options{Conn: pty}) //nolint:contextcheck // the notification click runs on the main thread, not under this context
+	if p.muxID == "" {
+		a.watchDrop(p, pty, &o) //nolint:contextcheck // the drop is handled on the main thread, not under this context
+	}
+	term, err := terminal.New(o)
 	if err != nil {
 		_ = pty.Close()
 		return nil, nil, fmt.Errorf("open terminal: %w", err)
 	}
 	return term, d, nil
+}
+
+// watchDrop makes o's terminal show p as reconnecting when its shell ends
+// because the connection was lost, rather than by the shell exiting.
+func (a *app) watchDrop(p *pane, pty *sshPTY, o *terminal.Options) {
+	exited := o.OnExit
+	o.OnExit = func(code int) {
+		go func() {
+			<-pty.ended
+			if !pty.dropped() {
+				exited(code)
+				return
+			}
+			a.update(func() {
+				if !p.closed && p.status == statusConnected && p.client == pty.client {
+					a.connectionLost(p, locales.ConnectionDropped(), true)
+				}
+			})
+		}()
+	}
+	o.OnKey = func(ui.Modifiers, ui.Key) bool { return a.keysWhileLost(p) }
 }
 
 // dialPTY signs in to r on a connection of its own and runs command there.
@@ -341,6 +378,9 @@ func (p *pane) close() {
 	p.closed = true
 	if p.cancel != nil {
 		p.cancel()
+	}
+	if p.recon != nil {
+		p.recon.stop()
 	}
 	if p.sftp != nil {
 		_ = p.sftp.Close()
