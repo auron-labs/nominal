@@ -381,6 +381,9 @@ func (a *app) syncMuxSession(s *session) {
 	if mp == nil || !mp.loaded || mp.err != nil {
 		return
 	}
+	if s.kind == kindHerdrCore && s.pendingProject != "" {
+		a.showPendingCoreProject(s, mp)
+	}
 	if len(mp.items) == 0 && !s.workspaceAsked {
 		s.workspaceAsked = true
 		a.newMuxTab(s, s.folder, "")

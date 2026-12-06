@@ -154,6 +154,40 @@ func TestHerdrCoreRenameWorkspace(t *testing.T) {
 	waitFor(t, tt, func() bool { return name() == "baz" })
 }
 
+func TestProjectOpensInHerdrCore(t *testing.T) {
+	// No herdr-core to attach with: the panes' terminals fail to start.
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	a, tt := newTestApp(t)
+	f := &fakeCore{}
+	f.add("/home/dev/src/foo", "")
+	f.add("/home/dev/src/boat/web", "")
+	a.programHosts = func(place, string) herdrHost { return f }
+	local := place{kind: placeLocal}
+
+	// With nothing open, the installed herdr-core is used.
+	a.muxFound, a.muxDetecting = map[string][]string{local.key(): {kindHerdrCore}}, map[string]bool{}
+	a.openProject(local, "~/src/boat")
+	s := a.selected
+	if s.kind != kindHerdrCore {
+		t.Fatalf("opened %s", s.kind)
+	}
+	// A terminal inside the project's folder makes its workspace the project's.
+	waitFor(t, tt, func() bool { return s.workspace == "t2" && len(s.tabs) == 1 })
+
+	// The open session is used again, whatever is detected.
+	a.muxFound[local.key()] = nil
+	a.openProject(local, "~/src/foo")
+	if len(a.sessions) != 1 || s.workspace != "t1" {
+		t.Fatalf("%d sessions showing %q", len(a.sessions), s.workspace)
+	}
+	a.openProject(local, "~/src/kite")
+	waitFor(t, tt, func() bool { return s.workspace == "t3" })
+	if run := f.lastRun(); !slices.Contains(run, "/home/dev/src/kite") {
+		t.Fatalf("ran %v", run)
+	}
+}
+
 func TestHerdrCoreSplits(t *testing.T) {
 	// No herdr-core to attach with: the panes' terminals fail to start.
 	t.Setenv("PATH", t.TempDir())

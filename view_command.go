@@ -159,7 +159,7 @@ func (a *app) paletteItems() []paletteItem {
 			items = append(items, paletteItem{
 				id: "project:" + pl.key() + ":" + folder, kind: paletteProject, title: path.Base(folder), detail: folder,
 				place: pl, status: a.placeStatus(pl), icon: lucide.Folder(),
-				switchTo: func() { a.openHerdrProject(pl, folder) },
+				switchTo: func() { a.openProject(pl, folder) },
 			})
 		}
 	}

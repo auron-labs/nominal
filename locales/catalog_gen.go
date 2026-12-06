@@ -2124,11 +2124,11 @@ func (msgs Messages) EnableHerdr() string {
 	return Catalog.Format(msgs.locale, "enableHerdr", nil)
 }
 
-// EnableHerdrCaption says "Offer herdr sessions on this host. herdr must be installed there."
+// EnableHerdrCaption says "Offer herdr and project search on this host. herdr or herdr-core must be installed there."
 // in the language the app shows.
 func EnableHerdrCaption() string { return In(i18n.Locale()).EnableHerdrCaption() }
 
-// EnableHerdrCaption says "Offer herdr sessions on this host. herdr must be installed there."
+// EnableHerdrCaption says "Offer herdr and project search on this host. herdr or herdr-core must be installed there."
 // in the language of msgs.
 func (msgs Messages) EnableHerdrCaption() string {
 	return Catalog.Format(msgs.locale, "enableHerdrCaption", nil)
@@ -3214,6 +3214,16 @@ func NoHerdrRemotes() string { return In(i18n.Locale()).NoHerdrRemotes() }
 // in the language of msgs.
 func (msgs Messages) NoHerdrRemotes() string {
 	return Catalog.Format(msgs.locale, "noHerdrRemotes", nil)
+}
+
+// HerdrRemoteCore says "{address} · herdr-core"
+// in the language the app shows.
+func HerdrRemoteCore(address string) string { return In(i18n.Locale()).HerdrRemoteCore(address) }
+
+// HerdrRemoteCore says "{address} · herdr-core"
+// in the language of msgs.
+func (msgs Messages) HerdrRemoteCore(address string) string {
+	return Catalog.Format(msgs.locale, "herdrRemoteCore", map[string]any{"address": address})
 }
 
 // HerdrRemoteVersion says "{address} · herdr {version}"

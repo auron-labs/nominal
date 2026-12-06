@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"mygo-terminal/locales"
 	"net/http"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -45,6 +47,8 @@ const (
 // remoteHerdr is what Settings knows of the herdr on a remote.
 type remoteHerdr struct {
 	version string
+	// core is set when the remote has herdr-core and no herdr.
+	core bool
 	// err is why the version couldn't be read, or an install or update
 	// failed; errHerdrMissing when herdr isn't there.
 	err  error
@@ -97,6 +101,8 @@ func (r *remoteHerdr) status(latest string) herdrStatus {
 		return statusMissing
 	case r.err != nil:
 		return statusUnreachable
+	case r.core:
+		return statusReady
 	case latest != "" && versionLess(r.version, latest):
 		return statusUpdate
 	}
@@ -319,7 +325,8 @@ func (a *app) workRemoteHerdr(r remote, work herdrWork, command func(ctx context
 		defer errorreport.RecoverAndRepanicWithTags("herdr.remote", "herdr")
 		remoteChecks <- struct{}{}
 		defer func() { <-remoteChecks }()
-		h := a.newHerdrHost(place{kind: placeRemote, remote: &r})
+		pl := place{kind: placeRemote, remote: &r}
+		h := a.newHerdrHost(pl)
 		defer h.release()
 		timeout := herdrTimeout
 		if command != nil {
@@ -332,11 +339,20 @@ func (a *app) workRemoteHerdr(r remote, work herdrWork, command func(ctx context
 			cmdErr = command(ctx, h)
 		}
 		version, err := herdrVersion(ctx, h)
+		var core bool
+		if errors.Is(err, errHerdrMissing) {
+			found, findErr := findMux(ctx, a.newMuxHost(pl, "sh"))
+			if core = slices.Contains(found, kindHerdrCore); core {
+				err = nil
+			} else if findErr != nil {
+				log.Printf("find herdr-core on %s: %v", r.Name, findErr)
+			}
+		}
 		if cmdErr != nil {
 			err = cmdErr
 		}
 		a.update(func() {
-			st.version, st.err, st.at, st.work = version, err, time.Now(), workNone
+			st.version, st.core, st.err, st.at, st.work = version, core, err, time.Now(), workNone
 			if cmdErr != nil {
 				a.report(cmdErr)
 			}

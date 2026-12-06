@@ -495,7 +495,7 @@
   "labelNone": "None",
   "labelHint": "Shown beside the host in the sidebar. prod is highlighted in red.",
   "enableHerdr": "Enable herdr",
-  "enableHerdrCaption": "Offer herdr sessions on this host. herdr must be installed there.",
+  "enableHerdrCaption": "Offer herdr and project search on this host. herdr or herdr-core must be installed there.",
   "passwordKeepPlaceholder": "Leave blank to keep the saved password",
   "shortcuts": "Shortcuts",
   "shortcutsCaption": "Click a shortcut to record a new one.",
@@ -787,6 +787,15 @@
   "remotesWithHerdrCaption": "Turn herdr on or off per remote in Connections.",
   "openConnections": "Open Connections",
   "noHerdrRemotes": "No remotes use herdr.",
+  "herdrRemoteCore": "{address} · herdr-core",
+  "@herdrRemoteCore": {
+    "placeholders": {
+      "address": {
+        "type": "String",
+        "example": "deploy@10.0.1.21"
+      }
+    }
+  },
   "herdrRemoteVersion": "{address} · herdr {version}",
   "@herdrRemoteVersion": {
     "placeholders": {

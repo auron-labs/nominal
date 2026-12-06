@@ -244,6 +244,8 @@ func remoteHerdrDetail(r remote, st *remoteHerdr) string {
 		return locales.HerdrRemoteMissing(r.address())
 	case st.err != nil:
 		return locales.HerdrRemoteError(r.address(), st.err.Error())
+	case st.core:
+		return locales.HerdrRemoteCore(r.address())
 	}
 	return locales.HerdrRemoteVersion(r.address(), st.version)
 }

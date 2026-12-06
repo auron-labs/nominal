@@ -36,6 +36,11 @@ func (a *app) loadProjects() {
 			a.projectsLoading = map[int64]bool{}
 		}
 		a.projectsLoading[r.ID] = true
+		// Which of herdr and herdr-core is there decides what a project opens in.
+		var shell herdrHost
+		if a.muxFound[pl.key()] == nil {
+			shell = a.newMuxHost(pl, "sh")
+		}
 		go func() {
 			if owned {
 				defer h.release()
@@ -43,6 +48,13 @@ func (a *app) loadProjects() {
 			ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
 			defer cancel()
 			folders, err := listProjects(ctx, h, r.ProjectsPath)
+			var found []string
+			if shell != nil {
+				var findErr error
+				if found, findErr = findMux(ctx, shell); findErr != nil {
+					log.Printf("find multiplexers on %s: %v", r.Name, findErr)
+				}
+			}
 			a.update(func() {
 				delete(a.projectsLoading, r.ID)
 				if err != nil {
@@ -54,6 +66,12 @@ func (a *app) loadProjects() {
 					a.projects = map[int64][]string{}
 				}
 				a.projects[r.ID] = folders
+				if found != nil {
+					if a.muxFound == nil {
+						a.muxFound, a.muxDetecting = map[string][]string{}, map[string]bool{}
+					}
+					a.muxFound[pl.key()] = found
+				}
 			})
 		}()
 	}
@@ -89,14 +107,54 @@ func listProjects(ctx context.Context, h *sshHerdr, dir string) ([]string, error
 	return folders, nil
 }
 
-// openHerdrProject shows herdr at pl on the workspace labelled with the
-// folder's name, or on a new workspace in the folder.
-func (a *app) openHerdrProject(pl place, folder string) {
-	s := a.openSession(pl, kindHerdr, folder)
+// openProject shows the project in the herdr or herdr-core at pl: the one with
+// a session open, the shown one first, else the one installed there, herdr-core
+// before herdr.
+func (a *app) openProject(pl place, folder string) {
+	open := func(s *session) bool { return s.place.key() == pl.key() && hasWorkspaces(s.kind) }
+	kind := kindHerdr
+	i := slices.IndexFunc(a.sessions, func(s *session) bool { return open(s) && s.kind == kindHerdrCore })
+	if i < 0 {
+		i = slices.IndexFunc(a.sessions, open)
+	}
+	switch {
+	case a.selected != nil && open(a.selected):
+		kind = a.selected.kind
+	case i >= 0:
+		kind = a.sessions[i].kind
+	case slices.Contains(a.muxFound[pl.key()], kindHerdrCore):
+		kind = kindHerdrCore
+	}
+	s := a.openSession(pl, kind, folder)
 	s.pendingProject = folder
-	if s.started {
+	switch {
+	case !s.started:
+	case kind == kindHerdrCore:
+		a.syncMuxSession(s)
+	default:
 		a.syncHerdrSession(s)
 	}
+}
+
+// showPendingCoreProject shows the herdr-core workspace of the project the
+// session waits for: the one named after its folder, else one with a terminal
+// in it, else a new one.
+func (a *app) showPendingCoreProject(s *session, mp *muxPlace) {
+	folder := s.pendingProject
+	// As with herdr, the project's workspace stands in for an empty core's first.
+	s.pendingProject, s.workspaceAsked = "", true
+	name, dir := path.Base(folder), resolveHerdrFolder(folder, mp.home)
+	var id string
+	if i := slices.IndexFunc(mp.workspaces, func(w muxWorkspace) bool { return w.name == name }); i >= 0 {
+		id = mp.workspaces[i].id
+	} else if i := slices.IndexFunc(mp.items, func(it muxItem) bool { return it.dir == dir || strings.HasPrefix(it.dir, dir+"/") }); i >= 0 {
+		id = mp.items[i].workspace
+	}
+	if id == "" {
+		a.newMuxTab(s, folder, "")
+		return
+	}
+	s.workspace, s.pendingWorkspace = id, ""
 }
 
 // showPendingProject shows the workspace of the project the session waits

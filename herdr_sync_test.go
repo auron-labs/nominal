@@ -153,12 +153,12 @@ func TestHerdrEmptyPanelOffersTheFix(t *testing.T) {
 
 func TestHerdrProjectShowsItsWorkspaceOrCreatesOne(t *testing.T) {
 	a, tt, f, s := herdrFixtureApp(t, "~/src/app")
-	a.openHerdrProject(place{kind: placeLocal}, "~/src/boat")
+	a.openProject(place{kind: placeLocal}, "~/src/boat")
 	if s.workspace != "w9K" || s.pendingProject != "" || len(f.called("workspace", "create")) != 0 {
 		t.Fatalf("workspace %q, pending %q", s.workspace, s.pendingProject)
 	}
 
-	a.openHerdrProject(place{kind: placeLocal}, "~/src/kite")
+	a.openProject(place{kind: placeLocal}, "~/src/kite")
 	waitFor(t, tt, func() bool { return len(f.called("workspace", "create")) == 1 })
 	if got := f.called("workspace", "create")[0]; !slices.Contains(got, "/home/dev/src/kite") || !slices.Contains(got, "kite") {
 		t.Fatalf("create args = %v", got)
