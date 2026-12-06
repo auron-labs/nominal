@@ -36,6 +36,51 @@ type coreTerminal struct {
 		Name string `json:"name"`
 		Cwd  string `json:"cwd"`
 	} `json:"foreground"`
+	Title string `json:"title"`
+	// Turn goes up each time the status leaves working; Reported is set once
+	// the program ever sent a status.
+	Turn     uint64      `json:"turn"`
+	Reported bool        `json:"reported"`
+	Status   *coreStatus `json:"status"`
+}
+
+// coreStatus is the OSC 7501 report of the program in a terminal's front.
+type coreStatus struct {
+	State    string `json:"state"`
+	Kind     string `json:"kind"`
+	Msg      string `json:"msg"`
+	Progress *int   `json:"progress"`
+	App      string `json:"app"`
+	Title    string `json:"title"`
+}
+
+// coreAgent is the agent a terminal's status reports, or nil. The core keeps a
+// program's last report after it exits, so a shell in front means it is stale.
+func coreAgent(t coreTerminal) *herdrAgent {
+	if t.Status == nil {
+		return nil
+	}
+	var program string
+	if t.Foreground != nil {
+		program = t.Foreground.Name
+		if _, shell := shellNames[program]; shell {
+			return nil
+		}
+	}
+	ag := &herdrAgent{PaneID: t.Address, Name: program, Agent: cmp.Or(t.Status.App, program), Title: cmp.Or(t.Status.Title, t.Title)}
+	switch t.Status.State {
+	case "idle":
+		ag.AgentStatus = agentIdle
+	case "working":
+		ag.AgentStatus = agentWorking
+	case "blocked", "error":
+		ag.AgentStatus = agentBlocked
+	case "done":
+		ag.AgentStatus = agentDone
+	default:
+		ag.AgentStatus = agentUnknown
+	}
+	return ag
 }
 
 // coreRepoScript prints, for each folder given, the git directory its
@@ -66,7 +111,7 @@ func listHerdrCore(ctx context.Context, h herdrHost, home string, repos map[stri
 	var workspaces []muxWorkspace
 	folders := map[string]string{} // workspace id → its first terminal's folder
 	for _, t := range list.Terminals {
-		it := muxItem{id: t.Address, title: coreTitle(t, home), dir: t.Cwd, workspace: cmp.Or(t.Labels[coreWorkspaceLabel], t.Address), split: t.Labels[coreSplitLabel]}
+		it := muxItem{id: t.Address, title: coreTitle(t, home), dir: t.Cwd, workspace: cmp.Or(t.Labels[coreWorkspaceLabel], t.Address), split: t.Labels[coreSplitLabel], agent: coreAgent(t)}
 		if t.Foreground != nil {
 			it.dir = t.Foreground.Cwd
 		}

@@ -203,6 +203,14 @@ func (f *fakeCore) exec(addr, program string) {
 	ct.Foreground = &coreForeground{Name: program, Cwd: ct.Foreground.Cwd}
 }
 
+// report sets the status the program in front of addr reported.
+func (f *fakeCore) report(addr, state, app string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	ct := f.term(addr)
+	ct.Reported, ct.Status = true, &coreStatus{State: state, App: app}
+}
+
 func (f *fakeCore) lastRun() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()

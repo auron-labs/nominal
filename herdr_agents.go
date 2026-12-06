@@ -61,37 +61,89 @@ func agentStateLabel(status agentStatus) string {
 	return locales.AgentStateUnknown()
 }
 
-// projectPane is a pane of a workspace at the place of an open herdr
-// session, with its agent when it has one.
+// projectPane is a pane of a workspace at the place of an open herdr or
+// herdr-core session, with its agent when it has one. A herdr-core terminal
+// is a pane whose id is its address.
 type projectPane struct {
 	session   *session
 	workspace *herdrWorkspace
 	pane      herdrPane
 	agent     *herdrAgent
+	// title names the pane, and tabs counts the tabs of its workspace.
+	title string
+	tabs  int
 }
 
 func (pp projectPane) blocked() bool { return pp.agent != nil && pp.agent.AgentStatus == agentBlocked }
 
 // projectPanes lists the panes of every workspace at the places of the
-// started herdr sessions.
+// started herdr and herdr-core sessions.
 func (a *app) projectPanes() []projectPane {
 	var out []projectPane
 	for _, s := range a.sessions {
-		if s.kind != kindHerdr || !s.started {
-			continue
-		}
-		hp := a.herdr[s.place.key()]
-		if hp == nil || hp.snap == nil {
-			continue
-		}
-		for i := range hp.snap.Workspaces {
-			w := &hp.snap.Workspaces[i]
-			for _, p := range hp.snap.panesOf(w.ID) {
-				out = append(out, projectPane{session: s, workspace: w, pane: p, agent: hp.snap.agentOf(p.ID)})
-			}
+		switch {
+		case !s.started:
+		case s.kind == kindHerdr:
+			out = append(out, a.herdrProjectPanes(s)...)
+		case s.kind == kindHerdrCore:
+			out = append(out, a.coreProjectPanes(s)...)
 		}
 	}
 	return out
+}
+
+func (a *app) herdrProjectPanes(s *session) []projectPane {
+	hp := a.herdr[s.place.key()]
+	if hp == nil || hp.snap == nil {
+		return nil
+	}
+	var out []projectPane
+	for i := range hp.snap.Workspaces {
+		w := &hp.snap.Workspaces[i]
+		tabs := len(hp.snap.tabsOf(w.ID))
+		for _, p := range hp.snap.panesOf(w.ID) {
+			out = append(out, projectPane{session: s, workspace: w, pane: p, agent: hp.snap.agentOf(p.ID), title: herdrPaneTitle(hp.snap, &p), tabs: tabs})
+		}
+	}
+	return out
+}
+
+func (a *app) coreProjectPanes(s *session) []projectPane {
+	mp := a.mux[muxKey(s)]
+	if mp == nil || !mp.loaded {
+		return nil
+	}
+	var out []projectPane
+	for _, w := range mp.workspaces {
+		var items []muxItem
+		for _, it := range mp.items {
+			if it.workspace == w.id {
+				items = append(items, it)
+			}
+		}
+		tabs, _ := coreSplits(items)
+		ws := &herdrWorkspace{ID: w.id, Label: w.name}
+		for _, it := range items {
+			out = append(out, projectPane{session: s, workspace: ws, pane: herdrPane{ID: it.id, WorkspaceID: w.id}, agent: it.agent, title: it.title, tabs: len(tabs)})
+		}
+	}
+	return out
+}
+
+// showProjectPane shows the tab of a pane of a project.
+func (a *app) showProjectPane(pp projectPane) {
+	if pp.session.kind == kindHerdr {
+		a.showHerdrPane(pp.session, pp.pane.ID)
+		return
+	}
+	a.showMuxWorkspace(pp.session, pp.workspace.ID)
+	for i, t := range pp.session.tabs {
+		if j := slices.IndexFunc(t.panes, func(p *pane) bool { return p.muxID == pp.pane.ID }); j >= 0 {
+			a.selectTab(pp.session, i)
+			t.focus = j
+			return
+		}
+	}
 }
 
 // showHerdrPane shows the tab of a herdr pane at the session's place.
@@ -108,20 +160,28 @@ func (a *app) showHerdrPane(s *session, paneID string) {
 	a.selectTab(s, slices.IndexFunc(s.tabs, func(t *tab) bool { return t.panes[0].herdrPane == paneID }))
 }
 
-// notifyBlocked tells the user of agents at a place that started waiting for
-// them since the last sync. The first sync only records who is waiting.
-func (a *app) notifyBlocked(key string) {
-	hp := a.herdr[key]
+// attentionState is what notifyBlocked remembers of a place: the panes whose
+// agent waited for the user at the last sync, and whether a sync recorded
+// them yet.
+type attentionState struct {
+	blocked map[string]bool
+	synced  bool
+}
+
+// notifyBlocked tells the user of agents in the sessions match picks, which
+// share a place, that started waiting for them since the last sync. The first
+// sync only records who is waiting.
+func (a *app) notifyBlocked(st *attentionState, match func(*session) bool) {
 	seen, blocked := false, map[string]bool{}
 	var fresh []projectPane
 	for _, pp := range a.projectPanes() {
-		if pp.session.place.key() != key {
+		if !match(pp.session) {
 			continue
 		}
 		seen = true
 		if pp.blocked() {
 			blocked[pp.pane.ID] = true
-			if hp.synced && !hp.blocked[pp.pane.ID] {
+			if st.synced && !st.blocked[pp.pane.ID] {
 				fresh = append(fresh, pp)
 			}
 		}
@@ -129,17 +189,17 @@ func (a *app) notifyBlocked(key string) {
 	if !seen {
 		return
 	}
-	hp.blocked, hp.synced = blocked, true
+	st.blocked, st.synced = blocked, true
 	if !a.prefs.Get().HerdrNotify {
 		return
 	}
 	for _, pp := range fresh {
-		pane, s := pp.pane.ID, pp.session
+		s := pp.session
 		if a.notify != nil {
-			a.notify(agentTitle(pp.agent), locales.AgentWaiting(pp.workspace.Label, s.place.label()), func() { a.showHerdrPane(s, pane) })
+			a.notify(agentTitle(pp.agent), locales.AgentWaiting(pp.workspace.Label, s.place.label()), func() { a.showProjectPane(pp) })
 		}
 		for _, t := range s.tabs {
-			if t.panes[0].herdrPane == pane {
+			if slices.ContainsFunc(t.panes, func(p *pane) bool { return cmp.Or(p.herdrPane, p.muxID) == pp.pane.ID }) {
 				a.alert(t.panes[0])
 			}
 		}
@@ -227,13 +287,28 @@ func (a *app) defaultAgent() string {
 	}
 }
 
-// agentWorking reports whether an agent is working in a herdr pane.
-func (a *app) agentWorking(p *pane) bool {
+// paneAgent is the agent running in a herdr or herdr-core pane, or nil.
+func (a *app) paneAgent(p *pane) *herdrAgent {
+	if p.session.kind == kindHerdrCore {
+		mp := a.mux[muxKey(p.session)]
+		if mp == nil {
+			return nil
+		}
+		if i := slices.IndexFunc(mp.items, func(it muxItem) bool { return it.id == p.muxID }); i >= 0 {
+			return mp.items[i].agent
+		}
+		return nil
+	}
 	snap, info := a.herdrPaneInfo(p)
 	if info == nil {
-		return false
+		return nil
 	}
-	ag := snap.agentOf(info.ID)
+	return snap.agentOf(info.ID)
+}
+
+// agentWorking reports whether an agent is working in a pane.
+func (a *app) agentWorking(p *pane) bool {
+	ag := a.paneAgent(p)
 	return ag != nil && ag.AgentStatus == agentWorking
 }
 

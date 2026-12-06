@@ -61,8 +61,8 @@ func (a *app) agentList(c *ui.Context, p *palette) {
 func (a *app) agentRow(c *ui.Context, p *palette, pp projectPane) {
 	project := pp.workspace.Label
 	// Agents of one workspace are told apart by their tabs.
-	if snap := a.herdr[pp.session.place.key()].snap; len(snap.tabsOf(pp.workspace.ID)) > 1 {
-		project = locales.SessionCaption(project, herdrPaneTitle(snap, &pp.pane))
+	if pp.tabs > 1 {
+		project = locales.SessionCaption(project, pp.title)
 	}
 	detail := locales.SessionCaption(agentName(pp.agent), agentStateLabel(pp.agent.AgentStatus))
 	if pp.session.place.kind != placeLocal {
@@ -74,7 +74,7 @@ func (a *app) agentRow(c *ui.Context, p *palette, pp projectPane) {
 		row.Background(p.hover)
 	}
 	if row.Clicked() {
-		a.showHerdrPane(pp.session, pp.pane.ID)
+		a.showProjectPane(pp)
 	}
 	row.Children(func() {
 		ui.Row(c).Size(22, 22).Shrink(0).Radius(radiusXs).Background(p.raised).Center().Children(func() {

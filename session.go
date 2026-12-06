@@ -314,7 +314,7 @@ func (a *app) paneBusy(p *pane) bool {
 	if p.herdrPane != "" {
 		return a.agentWorking(p)
 	}
-	return p.busy
+	return p.busy || a.agentWorking(p)
 }
 
 func (a *app) tabBusy(t *tab) bool { return slices.ContainsFunc(t.panes, a.paneBusy) }

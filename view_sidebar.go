@@ -239,6 +239,12 @@ func (a *app) sessionRow(c *ui.Context, p *palette, s *session) {
 			herdrStateMark(c, p, status, failed)
 			return
 		}
+		if mp := a.mux[muxKey(s)]; s.kind == kindHerdrCore && mp != nil {
+			if status := coreAgentsStatus(mp, ""); status != agentIdle {
+				herdrStateMark(c, p, status, false)
+				return
+			}
+		}
 		stateDot(c, statusColor(p, s.status()))
 	})
 }

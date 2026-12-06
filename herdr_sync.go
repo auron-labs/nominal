@@ -30,7 +30,7 @@ func (a *app) syncHerdr(key string) {
 			a.syncHerdrSession(s)
 		}
 	}
-	a.notifyBlocked(key)
+	a.notifyBlocked(&a.herdr[key].attention, func(s *session) bool { return s.kind == kindHerdr && s.place.key() == key })
 	a.drainAgentQueue(a.herdr[key])
 	a.fetchHerdrPrograms(key)
 }

@@ -16,10 +16,32 @@ func (a *app) muxWorkspaces(c *ui.Context, p *palette, s *session) {
 	}
 	for _, w := range mp.workspaces {
 		selected := s == a.selected && !a.settingsOpen && s.workspace == w.id
-		if workspaceRow(c, p, s, w.id, w.name, "", selected, nil) {
+		if workspaceRow(c, p, s, w.id, w.name, "", selected, func() {
+			herdrStateMark(c, p, coreAgentsStatus(mp, w.id), mp.err != nil)
+		}) {
 			a.showMuxWorkspace(s, w.id)
 		}
 	}
+}
+
+// coreAgentsStatus is the state the agents of a herdr-core workspace show as,
+// or of all of them for workspace "": one waiting for the user, else one
+// working.
+func coreAgentsStatus(mp *muxPlace, workspace string) agentStatus {
+	status := agentIdle
+	for _, it := range mp.items {
+		if it.agent == nil || workspace != "" && it.workspace != workspace {
+			continue
+		}
+		switch it.agent.AgentStatus {
+		case agentBlocked:
+			return agentBlocked
+		case agentWorking:
+			status = agentWorking
+		case agentIdle, agentDone, agentUnknown:
+		}
+	}
+	return status
 }
 
 // muxEmpty is the panel of a multiplexer session that has no tab: what it

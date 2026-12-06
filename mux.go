@@ -49,6 +49,8 @@ type muxItem struct {
 	// workspace is the herdr-core workspace of a terminal, and split the
 	// terminal whose tab it is split from.
 	workspace, split string
+	// agent is the agent a herdr-core terminal reports, or nil.
+	agent *herdrAgent
 }
 
 func muxListArgs(kind string) []string {
@@ -187,6 +189,7 @@ type muxPlace struct {
 	err        error
 	home       string
 	poke       chan struct{}
+	attention  attentionState
 }
 
 func muxKey(s *session) string { return s.kind + "@" + s.place.key() }
@@ -269,6 +272,9 @@ func (a *app) pollMux(ctx context.Context, key, kind string, mp *muxPlace) {
 				if s.started && muxKey(s) == key {
 					a.syncMuxSession(s)
 				}
+			}
+			if kind == kindHerdrCore {
+				a.notifyBlocked(&mp.attention, func(s *session) bool { return muxKey(s) == key })
 			}
 		})
 		select {

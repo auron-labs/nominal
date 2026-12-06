@@ -29,12 +29,9 @@ type herdrPlace struct {
 	err  error
 	at   time.Time
 	// home is the host's home folder, which the sessions' "~" folders mean.
-	home  string
-	place place
-	// blocked holds the panes whose agent waited for the user at the last
-	// sync, and synced is set once a sync recorded them.
-	blocked map[string]bool
-	synced  bool
+	home      string
+	place     place
+	attention attentionState
 	// queued are agents waiting to start, and starting counts those being
 	// started.
 	queued   []queuedAgent

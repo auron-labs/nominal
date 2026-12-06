@@ -130,7 +130,7 @@ func (a *app) paletteItems() []paletteItem {
 		items = append(items, a.herdrPaneItem(pp))
 	}
 	for _, s := range a.sessions {
-		if s.kind == kindHerdr { // their panes are listed above
+		if s.kind == kindHerdr || s.kind == kindHerdrCore { // their panes are listed above
 			continue
 		}
 		for i, t := range s.tabs {
@@ -211,8 +211,8 @@ func (a *app) openTabAt(pl place, kind string) {
 
 // herdrPaneItem is the palette item of a pane in a herdr project.
 func (a *app) herdrPaneItem(pp projectPane) paletteItem {
-	s, snap := pp.session, a.herdr[pp.session.place.key()].snap
-	title, icon, status := herdrPaneTitle(snap, &pp.pane), lucide.SquareTerminal(), statusClosed
+	s := pp.session
+	title, icon, status := pp.title, lucide.SquareTerminal(), statusClosed
 	if pp.agent != nil {
 		icon = lucide.Bot()
 		if pp.blocked() {
@@ -225,7 +225,7 @@ func (a *app) herdrPaneItem(pp projectPane) paletteItem {
 		id: "pane:" + s.place.key() + ":" + pp.pane.ID, kind: paletteHerdrPane, title: title,
 		detail: locales.SessionCaption(pp.workspace.Label, s.place.label()),
 		place:  s.place, status: status, icon: icon,
-		switchTo: func() { a.showHerdrPane(s, pp.pane.ID) },
+		switchTo: func() { a.showProjectPane(pp) },
 	}
 }
 

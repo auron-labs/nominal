@@ -64,7 +64,7 @@ func (a *app) runHerdrKey(p *pane, cmd herdrCommand) {
 	case "open_notification_target":
 		for _, pp := range a.placeAgents(s) {
 			if pp.blocked() {
-				a.showHerdrPane(s, pp.pane.ID)
+				a.showProjectPane(pp)
 				break
 			}
 		}
