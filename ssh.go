@@ -238,7 +238,20 @@ func openPTY(client *ssh.Client, command string) (*sshPTY, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open session: %w", err)
 	}
-	p := &sshPTY{client: client, session: session}
+	p, err := startPTY(session, command)
+	if err != nil {
+		return nil, err
+	}
+	p.client = client
+	return p, nil
+}
+
+// startPTY runs command, or the account's shell when it is "", on a
+// pseudo-terminal of session. The terminal leaves the connection open when it
+// closes.
+func startPTY(session *ssh.Session, command string) (*sshPTY, error) {
+	p := &sshPTY{session: session}
+	var err error
 	if p.stdin, err = session.StdinPipe(); err == nil {
 		p.stdout, err = session.StdoutPipe()
 	}
@@ -274,9 +287,12 @@ func (p *sshPTY) Resize(cols, rows int) error {
 	return nil
 }
 
-// Close ends the shell and the connection under it.
+// Close ends the shell, and the connection under it unless that is shared.
 func (p *sshPTY) Close() error {
 	_ = p.session.Close()
+	if p.client == nil {
+		return nil
+	}
 	if err := p.client.Close(); err != nil {
 		return fmt.Errorf("close the ssh connection: %w", err)
 	}

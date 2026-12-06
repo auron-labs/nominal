@@ -89,32 +89,42 @@ func (a *app) herdrChildren(c *ui.Context, p *palette, s *session) {
 	for i := range hp.snap.Workspaces {
 		w := &hp.snap.Workspaces[i]
 		selected := s == a.selected && !a.settingsOpen && s.workspace == w.ID
-		row := ui.ButtonBase(c.Key("ws:"+s.place.key()+":"+w.ID)).Height(30).Shrink(0).Padding(0, 8, 0, 16).Gap(8).
-			AlignItems(ui.Center).Radius(radiusSm).Label(w.Label).AccessSelected(selected)
-		switch {
-		case selected:
-			row.Background(p.raised)
-		case row.Hovered():
-			row.Background(p.hover)
-		}
-		if row.Clicked() {
+		if workspaceRow(c, p, s, w.ID, w.Label, hp.snap.branch(w), selected, func() {
+			herdrStateMark(c, p, w.AgentStatus, hp.err != nil)
+		}) {
 			a.showHerdrWorkspace(s, w.ID)
 		}
-		row.Children(func() {
-			ui.Box(c).Size(1, 30).Shrink(0).Background(p.border)
-			ui.Box(c).Size(6, 1).Shrink(0)
-			ui.Row(c).Size(18, 18).Shrink(0).Radius(radiusXs).Background(p.raised).Center().Children(func() {
-				ui.Icon(c, lucide.Folder()).Size(12, 12).TextColor(p.textMuted)
-			})
-			ui.Row(c).Grow(1).MinWidth(0).Gap(6).AlignItems(ui.Center).Clip().Children(func() {
-				ui.Text(c, w.Label).FontSize(textSize(c, 13)).TextColor(p.text).SingleLine().Shrink(0)
-				if branch := hp.snap.branch(w); branch != "" {
-					ui.Text(c, branch).FontSize(textSize(c, 11)).TextColor(p.textSubtle).SingleLine().Ellipsis("…").MinWidth(0)
-				}
-			})
-			herdrStateMark(c, p, w.AgentStatus, hp.err != nil)
-		})
 	}
+}
+
+// workspaceRow is a workspace's row under its session in the sidebar, with
+// its branch when known and trailing after the name. It reports a click.
+func workspaceRow(c *ui.Context, p *palette, s *session, id, label, branch string, selected bool, trailing func()) bool {
+	row := ui.ButtonBase(c.Key("ws:"+s.place.key()+":"+id)).Height(30).Shrink(0).Padding(0, 8, 0, 16).Gap(8).
+		AlignItems(ui.Center).Radius(radiusSm).Label(label).AccessSelected(selected)
+	switch {
+	case selected:
+		row.Background(p.raised)
+	case row.Hovered():
+		row.Background(p.hover)
+	}
+	row.Children(func() {
+		ui.Box(c).Size(1, 30).Shrink(0).Background(p.border)
+		ui.Box(c).Size(6, 1).Shrink(0)
+		ui.Row(c).Size(18, 18).Shrink(0).Radius(radiusXs).Background(p.raised).Center().Children(func() {
+			ui.Icon(c, lucide.Folder()).Size(12, 12).TextColor(p.textMuted)
+		})
+		ui.Row(c).Grow(1).MinWidth(0).Gap(6).AlignItems(ui.Center).Clip().Children(func() {
+			ui.Text(c, label).FontSize(textSize(c, 13)).TextColor(p.text).SingleLine().Shrink(0)
+			if branch != "" {
+				ui.Text(c, branch).FontSize(textSize(c, 11)).TextColor(p.textSubtle).SingleLine().Ellipsis("…").MinWidth(0)
+			}
+		})
+		if trailing != nil {
+			trailing()
+		}
+	})
+	return row.Clicked()
 }
 
 // showHerdrWorkspace shows the session with the workspace id.

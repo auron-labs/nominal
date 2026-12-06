@@ -531,6 +531,19 @@ func TestNewSessionFocusesTerminal(t *testing.T) {
 	waitForTerminalFocus(t, tt)
 }
 
+func TestClosingAnEarlierTabKeepsTheOthers(t *testing.T) {
+	a, tt := newTestApp(t)
+	s := a.openSession(place{kind: placeLocal}, "", "~")
+	a.newTab(s)
+	kept := s.tabs[1]
+	tt.Frame()
+	click(t, tt, "Close tab")
+	tt.Frame()
+	if len(s.tabs) != 1 || s.tabs[0] != kept {
+		t.Fatalf("%d tabs", len(s.tabs))
+	}
+}
+
 func TestNewTabFocusesTerminal(t *testing.T) {
 	a, tt := newTestApp(t)
 	s := a.openSession(place{kind: placeLocal}, "", "~")

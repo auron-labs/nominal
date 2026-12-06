@@ -188,8 +188,26 @@ func (a *app) workspaceFolder(s *session) string {
 		if _, info := a.herdrPaneInfo(t.active()); info != nil && info.Cwd != "" {
 			return info.Cwd
 		}
+		if t.active().muxID != "" {
+			return t.active().dir
+		}
 	}
 	return s.folder
+}
+
+// hasWorkspaces reports whether sessions of kind group their tabs in
+// workspaces.
+func hasWorkspaces(kind string) bool { return kind == kindHerdr || kind == kindHerdrCore }
+
+// newWorkspace starts a workspace in the folder of the shown tab, and shows
+// it.
+func (a *app) newWorkspace(s *session) {
+	a.selectSession(s)
+	if s.kind == kindHerdrCore {
+		a.newMuxTab(s, a.workspaceFolder(s), "")
+		return
+	}
+	a.newHerdrWorkspace(s, a.workspaceFolder(s))
 }
 
 func (a *app) newHerdrWorkspace(s *session, cwd string) {

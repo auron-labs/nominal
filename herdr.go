@@ -353,9 +353,10 @@ type sshHerdr struct {
 	// credentials reads the remote's password when it signs in with one.
 	credentials func(ctx context.Context) (sshCredentials, error)
 
-	mu     sync.Mutex
-	client *ssh.Client
-	closed bool
+	mu        sync.Mutex
+	client    *ssh.Client
+	authLabel string
+	closed    bool
 }
 
 // session opens an SSH session, connecting first or again when the connection
@@ -395,8 +396,27 @@ func (h *sshHerdr) connect(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	h.client = d.client
+	h.client, h.authLabel = d.client, d.authLabel
 	return nil
+}
+
+// pty runs command on a pseudo-terminal over the host's connection, which
+// saves a terminal its own sign-in. Closing the terminal leaves the
+// connection open.
+func (h *sshHerdr) pty(ctx context.Context, command string) (*sshPTY, *dialed, error) {
+	s, err := h.session(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	h.mu.Lock()
+	d := &dialed{client: h.client, authLabel: h.authLabel}
+	h.mu.Unlock()
+	pty, err := startPTY(s, command)
+	if err != nil {
+		return nil, nil, err
+	}
+	d.elapsed, _ = ping(d.client) // the latency shown until the first keepalive
+	return pty, d, nil
 }
 
 // sshClient is the host's SSH connection, which the files panel lists over.

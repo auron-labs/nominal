@@ -43,13 +43,16 @@ type session struct {
 	restored bool
 	// confirmed is whether the user agreed to connect to a prod remote.
 	confirmed bool
-	// workspace is the herdr workspace a herdr session shows, "" for the
-	// project's own. workspaceAsked is set once herdr, or a multiplexer, was
+	// workspace is the herdr, or herdr-core, workspace the session shows; ""
+	// for a herdr project's own. workspaceAsked is set once herdr, or a multiplexer, was
 	// asked to open one for the folder.
 	workspace      string
 	workspaceAsked bool
-	// pendingWorkspace is a created worktree's workspace, shown once herdr
-	// lists it.
+	// muxCreating counts the multiplexer sessions, or terminals, being
+	// started for it.
+	muxCreating int
+	// pendingWorkspace is a created workspace or worktree's, shown once herdr
+	// or herdr-core lists it.
 	pendingWorkspace string
 	// pendingProject is a project folder whose workspace is shown once herdr
 	// lists its workspaces.
@@ -252,7 +255,7 @@ func (a *app) newTab(s *session) {
 	}
 	a.ensureStarted(s)
 	if isMux(s.kind) {
-		a.newMuxTab(s, dir)
+		a.newMuxTab(s, dir, s.workspace)
 		return
 	}
 	a.endFind()

@@ -94,9 +94,14 @@ func (a *app) start(p *pane) {
 	p.status, p.failure = statusConnecting, ""
 	ctx, cancel := context.WithCancel(context.Background())
 	p.cancel = cancel
-	var local terminal.Options
+	var (
+		local  terminal.Options
+		shared *sshHerdr
+	)
 	if p.remote() == nil {
 		local = a.localOptions(p)
+	} else if mp := a.mux[muxKey(p.session)]; p.muxID != "" && mp != nil {
+		shared, _ = mp.host.(*sshHerdr)
 	}
 	go func() {
 		defer errorreport.RecoverAndRepanicWithTags("session.start", "ssh")
@@ -107,7 +112,7 @@ func (a *app) start(p *pane) {
 		)
 		switch {
 		case p.remote() != nil:
-			term, d, err = a.connectRemote(ctx, p)
+			term, d, err = a.connectRemote(ctx, p, shared)
 		case p.muxID != "" && p.session.place.kind == placeLocal:
 			// Found here, off the main thread: it looks on the disk.
 			if local.Command[0], err = findProgram(local.Command[0]); err == nil {
@@ -237,8 +242,38 @@ func (a *app) localOptions(p *pane) terminal.Options {
 	return o
 }
 
-func (a *app) connectRemote(ctx context.Context, p *pane) (*terminal.Terminal, *dialed, error) {
-	r := *p.remote()
+// connectRemote starts the pane's terminal on its remote, over shared's
+// connection when it is not nil, else over one of its own.
+func (a *app) connectRemote(ctx context.Context, p *pane, shared *sshHerdr) (*terminal.Terminal, *dialed, error) {
+	command := remoteStartCommand(p.dir)
+	if p.muxID != "" {
+		mux := muxCommand(p)
+		command = commandLine(mux[0], mux[1:])
+	}
+	var (
+		pty *sshPTY
+		d   *dialed
+		err error
+	)
+	if shared != nil {
+		pty, d, err = shared.pty(ctx, command)
+	} else {
+		pty, d, err = a.dialPTY(ctx, *p.remote(), command)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	pty.stdout = newBusyTap(pty.stdout, func(busy bool) { a.update(func() { p.busy = busy }) })
+	term, err := terminal.New(a.termOptions(p, terminal.Options{Conn: pty})) //nolint:contextcheck // the notification click runs on the main thread, not under this context
+	if err != nil {
+		_ = pty.Close()
+		return nil, nil, fmt.Errorf("open terminal: %w", err)
+	}
+	return term, d, nil
+}
+
+// dialPTY signs in to r on a connection of its own and runs command there.
+func (a *app) dialPTY(ctx context.Context, r remote, command string) (*sshPTY, *dialed, error) {
 	var creds sshCredentials
 	if r.Auth == authPassword {
 		pw, err := a.store.password(ctx, r.ID)
@@ -251,23 +286,12 @@ func (a *app) connectRemote(ctx context.Context, p *pane) (*terminal.Terminal, *
 	if err != nil {
 		return nil, nil, err
 	}
-	command := remoteStartCommand(p.dir)
-	if p.muxID != "" {
-		mux := muxCommand(p)
-		command = commandLine(mux[0], mux[1:])
-	}
 	pty, err := openPTY(d.client, command)
 	if err != nil {
 		_ = d.client.Close()
 		return nil, nil, err
 	}
-	pty.stdout = newBusyTap(pty.stdout, func(busy bool) { a.update(func() { p.busy = busy }) })
-	term, err := terminal.New(a.termOptions(p, terminal.Options{Conn: pty})) //nolint:contextcheck // the notification click runs on the main thread, not under this context
-	if err != nil {
-		_ = pty.Close()
-		return nil, nil, fmt.Errorf("open terminal: %w", err)
-	}
-	return term, d, nil
+	return pty, d, nil
 }
 
 // termOptions adds what every pane's terminal shares to o.

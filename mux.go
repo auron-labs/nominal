@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -43,16 +42,15 @@ type muxItem struct {
 	id    string
 	title string
 	dir   string
+	// workspace is the herdr-core workspace of a terminal.
+	workspace string
 }
 
 func muxListArgs(kind string) []string {
-	switch kind {
-	case kindTmux:
+	if kind == kindTmux {
 		return []string{"list-sessions", "-F", "#{session_name}\t#{session_path}"}
-	case kindZellij:
-		return []string{"list-sessions", "--no-formatting"}
 	}
-	return []string{"ls", "--json"}
+	return []string{"list-sessions", "--no-formatting"}
 }
 
 func muxAttachArgs(kind, id string) []string {
@@ -92,21 +90,6 @@ func parseMuxList(kind string, out []byte) ([]muxItem, error) {
 				continue
 			}
 			items = append(items, muxItem{id: fields[0], title: fields[0]})
-		}
-	default:
-		var r struct {
-			Terminals []struct {
-				Address string `json:"address"`
-				Name    string `json:"name"`
-				Agent   string `json:"agent"`
-				Cwd     string `json:"cwd"`
-			} `json:"terminals"`
-		}
-		if err := json.Unmarshal(out, &r); err != nil {
-			return nil, fmt.Errorf("read herdr-core terminals: %w", err)
-		}
-		for _, t := range r.Terminals {
-			items = append(items, muxItem{id: t.Address, title: cmp.Or(t.Name, t.Agent, t.Address), dir: t.Cwd})
 		}
 	}
 	return items, nil
@@ -154,8 +137,9 @@ func muxName(dir string, items []muxItem) string {
 }
 
 // createMux starts a session, or terminal, of kind in dir without attaching
-// to it, and returns its id.
-func createMux(ctx context.Context, h herdrHost, kind, dir string, items []muxItem) (string, error) {
+// to it, and returns its id. A herdr-core terminal joins workspace, or starts
+// one when it is "".
+func createMux(ctx context.Context, h herdrHost, kind, dir, workspace string, items []muxItem) (string, error) {
 	switch kind {
 	case kindTmux:
 		out, err := h.run(ctx, "new-session", "-d", "-P", "-F", "#{session_name}", "-c", dir)
@@ -165,7 +149,11 @@ func createMux(ctx context.Context, h herdrHost, kind, dir string, items []muxIt
 		_, err := h.run(ctx, "attach", "--create-background", name, "options", "--default-cwd", dir)
 		return name, err
 	}
-	out, err := h.run(ctx, "run", "--bg", "--json", "--no-parent", "--cwd", dir)
+	args := []string{"run", "--bg", "--json", "--no-parent", "--cwd", dir}
+	if workspace != "" {
+		args = append(args, "--label", coreWorkspaceLabel+"="+workspace)
+	}
+	out, err := h.run(ctx, args...)
 	if err != nil {
 		return "", err
 	}
@@ -189,9 +177,11 @@ type muxPlace struct {
 	// last list's failure, which keeps the items.
 	items  []muxItem
 	loaded bool
-	err    error
-	home   string
-	poke   chan struct{}
+	// workspaces are herdr-core's, from the same list as items.
+	workspaces []muxWorkspace
+	err        error
+	home       string
+	poke       chan struct{}
 }
 
 func muxKey(s *session) string { return s.kind + "@" + s.place.key() }
@@ -241,16 +231,24 @@ func (a *app) pollMux(ctx context.Context, key, kind string, mp *muxPlace) {
 	tick := time.NewTicker(herdrPollInterval)
 	defer tick.Stop()
 	var home string
+	// shortcut: a folder's repository is looked up once, so a folder that
+	// becomes a repository later keeps its folder name until the next start.
+	repos := map[string]string{}
 	for {
 		pollCtx, cancel := context.WithTimeout(ctx, herdrTimeout)
 		var (
-			items []muxItem
-			err   error
+			items      []muxItem
+			workspaces []muxWorkspace
+			err        error
 		)
 		if home == "" {
 			home, err = mp.host.home(pollCtx)
 		}
-		if err == nil {
+		switch {
+		case err != nil:
+		case kind == kindHerdrCore:
+			items, workspaces, err = listHerdrCore(pollCtx, mp.host, home, repos)
+		default:
 			items, err = listMux(pollCtx, mp.host, kind)
 		}
 		cancel()
@@ -260,7 +258,7 @@ func (a *app) pollMux(ctx context.Context, key, kind string, mp *muxPlace) {
 			}
 			mp.err, mp.home = err, home
 			if err == nil {
-				mp.items, mp.loaded = items, true
+				mp.items, mp.workspaces, mp.loaded = items, workspaces, true
 			}
 			for _, s := range a.sessions {
 				if s.started && muxKey(s) == key {
@@ -312,18 +310,26 @@ func (a *app) syncMuxSession(s *session) {
 	}
 	if len(mp.items) == 0 && !s.workspaceAsked {
 		s.workspaceAsked = true
-		a.newMuxTab(s, s.folder)
+		a.newMuxTab(s, s.folder, "")
 		return
+	}
+	items := mp.items
+	if s.kind == kindHerdrCore {
+		var ok bool
+		if items, ok = coreWorkspaceItems(s, mp); !ok {
+			return
+		}
 	}
 	var shownID string
 	if t := s.activeTab(); t != nil {
 		shownID = t.panes[0].muxID
 	}
 	old := s.tabs
-	tabs := make([]*tab, 0, len(mp.items))
-	for _, it := range mp.items {
+	tabs := make([]*tab, 0, len(items))
+	for _, it := range items {
 		i := slices.IndexFunc(old, func(t *tab) bool { return t.panes[0].muxID == it.id })
 		if i >= 0 {
+			old[i].panes[0].dir = it.dir
 			tabs = append(tabs, old[i])
 			old = slices.Delete(old, i, i+1)
 			continue
@@ -343,6 +349,43 @@ func (a *app) syncMuxSession(s *session) {
 	}
 }
 
+// coreWorkspaceItems picks the herdr-core workspace s shows and returns its
+// terminals: a created workspace once it is listed, else the one shown so far
+// while it lasts, else the first. ok is false while a created workspace isn't
+// listed yet, when the tabs are left as they are.
+func coreWorkspaceItems(s *session, mp *muxPlace) (items []muxItem, ok bool) {
+	listed := func(id string) bool {
+		return slices.ContainsFunc(mp.workspaces, func(w muxWorkspace) bool { return w.id == id })
+	}
+	if s.pendingWorkspace != "" {
+		if !listed(s.pendingWorkspace) {
+			return nil, false
+		}
+		s.workspace, s.pendingWorkspace = s.pendingWorkspace, ""
+	}
+	if !listed(s.workspace) {
+		s.workspace = ""
+		if len(mp.workspaces) > 0 {
+			s.workspace = mp.workspaces[0].id
+		}
+	}
+	for _, it := range mp.items {
+		if it.workspace == s.workspace {
+			items = append(items, it)
+		}
+	}
+	return items, true
+}
+
+// showMuxWorkspace shows the session with the herdr-core workspace id.
+func (a *app) showMuxWorkspace(s *session, id string) {
+	a.selectSession(s)
+	s.workspace, s.pendingWorkspace = id, ""
+	if s.started {
+		a.syncMuxSession(s)
+	}
+}
+
 // newMuxTabFor makes the tab that attaches to it and starts its terminal.
 func (a *app) newMuxTabFor(s *session, it muxItem) *tab {
 	a.nextID++
@@ -352,12 +395,15 @@ func (a *app) newMuxTabFor(s *session, it muxItem) *tab {
 	return &tab{id: a.nextID, panes: []*pane{pn}, split: 50}
 }
 
-// newMuxTab starts a session, or terminal, in dir and shows its tab.
-func (a *app) newMuxTab(s *session, dir string) {
+// newMuxTab starts a session, or terminal, in dir and shows its tab. A
+// herdr-core terminal joins workspace, or starts and shows a new one when it
+// is "".
+func (a *app) newMuxTab(s *session, dir, workspace string) {
 	if !s.started {
 		return
 	}
 	s.workspaceAsked = true
+	s.muxCreating++
 	var it muxItem
 	a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
 		home, err := mp.host.home(ctx)
@@ -365,10 +411,11 @@ func (a *app) newMuxTab(s *session, dir string) {
 			return err
 		}
 		it.dir = resolveHerdrFolder(dir, home)
-		it.id, err = createMux(ctx, mp.host, s.kind, it.dir, mp.items)
+		it.id, err = createMux(ctx, mp.host, s.kind, it.dir, workspace, mp.items)
 		it.title = it.id
 		return err
 	}, func(err error) {
+		s.muxCreating--
 		a.pollMuxNow(s)
 		if err != nil {
 			a.report(err)
@@ -376,6 +423,15 @@ func (a *app) newMuxTab(s *session, dir string) {
 		}
 		if !slices.Contains(a.sessions, s) {
 			return
+		}
+		if s.kind == kindHerdrCore && workspace == "" {
+			for _, t := range s.tabs {
+				for _, p := range t.panes {
+					p.close()
+				}
+			}
+			s.tabs, s.active = nil, 0
+			s.workspace, s.pendingWorkspace = it.id, it.id
 		}
 		i := slices.IndexFunc(s.tabs, func(t *tab) bool { return t.panes[0].muxID == it.id })
 		if i < 0 {

@@ -183,3 +183,30 @@ func TestRemoteStartCommand(t *testing.T) {
 		}
 	}
 }
+
+func TestSSHHostTerminalsShareItsConnection(t *testing.T) {
+	server := startSSHServer(t, "secret")
+	h := &sshHerdr{remote: server.remote(), credentials: func(context.Context) (sshCredentials, error) {
+		return sshCredentials{password: "secret"}, nil
+	}}
+	defer h.release()
+	first, d1, err := h.pty(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, d2, err := h.pty(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = second.Close() }()
+	if d1.client != d2.client || d1.authLabel != "password" {
+		t.Fatalf("terminals got clients %p and %p, signed in by %q", d1.client, d2.client, d1.authLabel)
+	}
+	// Closing one terminal leaves the connection to the others.
+	_ = first.Close()
+	s, err := d2.client.NewSession()
+	if err != nil {
+		t.Fatalf("the connection closed with a terminal: %v", err)
+	}
+	_ = s.Close()
+}

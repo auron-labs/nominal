@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"mygo-terminal/locales"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -28,12 +29,6 @@ func TestParseMuxList(t *testing.T) {
 	}
 	if items, _ := parseMuxList(kindZellij, []byte("No active zellij sessions found.\n")); len(items) != 0 {
 		t.Errorf("zellij without sessions: %+v", items)
-	}
-
-	core := `{"hidden_finished":0,"terminals":[{"address":"t1","agent":"zsh","cwd":"/tmp","state":"live"},{"address":"t2","name":"api","agent":"claude","cwd":"/srv"}]}`
-	items, err = parseMuxList(kindHerdrCore, []byte(core))
-	if err != nil || len(items) != 2 || items[0] != (muxItem{id: "t1", title: "zsh", dir: "/tmp"}) || items[1].title != "api" {
-		t.Errorf("herdr-core: %+v, %v", items, err)
 	}
 }
 
@@ -142,12 +137,36 @@ func TestMuxTabsFollowSessions(t *testing.T) {
 	}
 }
 
+func TestMuxEmptyWaitsForTheStartedSession(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	a, tt := newTestApp(t)
+	f := &fakeMux{started: make(chan struct{})}
+	a.programHosts = func(place, string) herdrHost { return f }
+
+	// While the first session starts, there is nothing to click that would
+	// start another.
+	s := a.openSession(place{kind: placeLocal}, kindTmux, "~")
+	waitFor(t, tt, func() bool { return a.mux[muxKey(s)].loaded })
+	tt.Frame()
+	if tt.HasText(locales.MuxNone(kindTmux, s.place.label())) || !tt.HasText(locales.MuxStarting(kindTmux)) {
+		t.Fatal("the empty state offers to start a session while one starts")
+	}
+	close(f.started)
+	waitFor(t, tt, func() bool { return len(s.tabs) == 1 })
+	if created := f.called("new-session"); len(created) != 1 {
+		t.Fatalf("created %d sessions", len(created))
+	}
+}
+
 // fakeMux answers multiplexer commands with canned output and records them.
 type fakeMux struct {
 	mu     sync.Mutex
 	list   string
 	detect string
 	calls  [][]string
+	// started, when set, holds new-session until it is closed.
+	started chan struct{}
 }
 
 func (f *fakeMux) set(list string) {
@@ -157,6 +176,9 @@ func (f *fakeMux) set(list string) {
 }
 
 func (f *fakeMux) run(_ context.Context, args ...string) ([]byte, error) {
+	if args[0] == "new-session" && f.started != nil {
+		<-f.started
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, args)

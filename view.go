@@ -5,6 +5,7 @@ import (
 	"mygo-terminal/locales"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/auron-labs/mygo/onevra/components"
@@ -121,7 +122,8 @@ func (a *app) sessionCaption(s *session) string {
 // tabBar holds the session's tabs.
 func (a *app) tabBar(c *ui.Context, p *palette, s *session) {
 	ui.Row(c).Height(tabBarHeight).Shrink(0).Padding(8, 0, 0, 8).Gap(2).AlignItems(ui.Start).DragWindow().Children(func() {
-		for i, t := range s.tabs {
+		// A tab closed from its own row removes itself from s.tabs mid-loop.
+		for i, t := range slices.Clone(s.tabs) {
 			a.tabView(c, p, s, i, t)
 		}
 		a.newTabButton(c, s)
@@ -278,8 +280,8 @@ func (a *app) tabMenu(m *ui.Menu) {
 	if !mirrored(a.selected.kind) && m.Item(split).Chosen() {
 		a.toggleSplit()
 	}
-	if a.selected.kind == kindHerdr && m.Item(locales.NewWorkspace()).Chosen() {
-		a.newHerdrWorkspace(a.selected, a.workspaceFolder(a.selected))
+	if hasWorkspaces(a.selected.kind) && m.Item(locales.NewWorkspace()).Chosen() {
+		a.newWorkspace(a.selected)
 	}
 	if m.Item(locales.Find()).Chosen() {
 		a.startFind()

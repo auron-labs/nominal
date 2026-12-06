@@ -77,8 +77,11 @@ func (a *app) sidebar(c *ui.Context, p *palette) {
 					a.placeHeader(c, p, g.place)
 					for _, s := range g.sessions {
 						a.sessionRow(c, p, s)
-						if s.kind == kindHerdr {
+						switch s.kind {
+						case kindHerdr:
 							a.herdrChildren(c, p, s)
+						case kindHerdrCore:
+							a.muxWorkspaces(c, p, s)
 						}
 					}
 				}
@@ -196,9 +199,8 @@ func (a *app) sessionRow(c *ui.Context, p *palette, s *session) {
 			a.selectSession(s)
 			a.newTab(s)
 		}
-		if s.kind == kindHerdr && s.started && m.Item(locales.NewWorkspace()).Chosen() {
-			a.selectSession(s)
-			a.newHerdrWorkspace(s, a.workspaceFolder(s))
+		if hasWorkspaces(s.kind) && s.started && m.Item(locales.NewWorkspace()).Chosen() {
+			a.newWorkspace(s)
 		}
 		if s.kind == kindHerdr && a.canCreateWorktree(s) && m.Item(locales.NewWorktree()).Chosen() {
 			a.selectSession(s)
@@ -246,6 +248,9 @@ func (a *app) sessionRow(c *ui.Context, p *palette, s *session) {
 func (a *app) sessionSubtitle(s *session) string {
 	if s.kind == kindHerdr {
 		return a.herdrSubtitle(s)
+	}
+	if mp := a.mux[muxKey(s)]; s.kind == kindHerdrCore && mp != nil && mp.loaded {
+		return locales.WorkspaceCount(len(mp.workspaces))
 	}
 	if n := len(s.tabs); n > 1 || isMux(s.kind) {
 		return locales.SessionTerminals(a.kindName(s), n)

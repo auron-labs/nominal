@@ -8,6 +8,20 @@ import (
 	"github.com/auron-labs/mygo/ui"
 )
 
+// muxWorkspaces lists the workspaces of a herdr-core session under it.
+func (a *app) muxWorkspaces(c *ui.Context, p *palette, s *session) {
+	mp := a.mux[muxKey(s)]
+	if mp == nil {
+		return
+	}
+	for _, w := range mp.workspaces {
+		selected := s == a.selected && !a.settingsOpen && s.workspace == w.id
+		if workspaceRow(c, p, s, w.id, w.name, "", selected, nil) {
+			a.showMuxWorkspace(s, w.id)
+		}
+	}
+}
+
 // muxEmpty is the panel of a multiplexer session that has no tab: what it
 // waits for, or why it can't list.
 func (a *app) muxEmpty(c *ui.Context, p *palette, s *session) {
@@ -27,7 +41,7 @@ func (a *app) muxEmpty(c *ui.Context, p *palette, s *session) {
 			if components.Button(c.Key("retry-mux"), locales.Retry(), components.ButtonSecondary).Clicked() {
 				a.pollMuxNow(s)
 			}
-		case mp == nil || !mp.loaded:
+		case mp == nil || !mp.loaded || s.muxCreating > 0:
 			ui.Text(c, locales.MuxStarting(s.kind)).FontSize(textSize(c, 12)).TextColor(p.textMuted)
 		default:
 			ui.Text(c, locales.MuxNone(s.kind, place)).FontWeight(600).TextColor(p.text)
