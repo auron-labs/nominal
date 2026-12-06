@@ -208,14 +208,17 @@ func (a *app) confirmCloseBusy(c *ui.Context) {
 	case ask.t != nil:
 		title = locales.CloseBusyTitle(a.paneTitle(ask.t.panes[0]))
 		message = locales.CloseBusyCommand()
-		switch {
-		case ask.t.panes[0].herdrPane != "":
-			message = locales.CloseBusyMessage()
+		switch agents := a.agentsAtStake(ask.t); {
+		case len(agents) > 0:
+			message = closeAgentsMessage(agents)
 		case ask.t.panes[0].muxID != "":
 			message = locales.CloseMuxMessage(ask.s.kind)
 		}
 	case ask.s != nil:
 		title, message = locales.CloseBusyTitle(ask.s.title()), locales.CloseBusySession(a.busyTabs(ask.s))
+		if agents := a.agentsAtStake(ask.s.tabs...); len(agents) > 0 {
+			message = closeAgentsMessage(agents)
+		}
 	}
 	switch components.AlertDialog(c, &a.closeOpen, components.AlertDialogOptions{
 		Title: title, Message: message,

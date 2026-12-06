@@ -392,6 +392,37 @@ func (a *app) agentWorking(p *pane) bool {
 	return ag != nil && ag.AgentStatus == agentWorking
 }
 
+// atStake is whether closing the pane of an agent, or nil, would lose its
+// work: it works, or waits for the user.
+func atStake(ag *herdrAgent) bool {
+	return ag != nil && (ag.AgentStatus == agentWorking || ag.AgentStatus == agentBlocked)
+}
+
+// agentsAtStake are the agents in the panes of tabs that work or wait for the
+// user, whose work closing would lose.
+func (a *app) agentsAtStake(tabs ...*tab) []*herdrAgent {
+	var agents []*herdrAgent
+	for _, t := range tabs {
+		for _, p := range t.panes {
+			if ag := a.paneAgent(p); atStake(ag) {
+				agents = append(agents, ag)
+			}
+		}
+	}
+	return agents
+}
+
+// closeAgentsMessage says which agents closing would stop.
+func closeAgentsMessage(agents []*herdrAgent) string {
+	if len(agents) > 1 {
+		return locales.CloseAgentsBusy(len(agents))
+	}
+	if agents[0].AgentStatus == agentBlocked {
+		return locales.CloseAgentWaiting(agentName(agents[0]))
+	}
+	return locales.CloseAgentWorking(agentName(agents[0]))
+}
+
 // canCreateWorktree is whether the shown workspace is in a git repository.
 func (a *app) canCreateWorktree(s *session) bool {
 	_, w := a.herdrView(s)

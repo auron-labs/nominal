@@ -239,3 +239,39 @@ func TestPaletteListsHerdrPanes(t *testing.T) {
 		t.Fatalf("workspace %q", s.workspace)
 	}
 }
+
+func TestClosingAWaitingAgentsTabNamesIt(t *testing.T) {
+	a, tt, _, s := attentionApp(t)
+	a.herdr["local"].snap.Agents = a.herdr["local"].snap.Agents[:1] // only the waiting one
+	a.syncHerdr("local")
+
+	a.closeTab(s, s.tabs[0])
+	tt.Frame()
+	if !a.closeOpen || !tt.HasText("Claude Code is waiting for you.") {
+		t.Fatalf("open = %v, without the agent named", a.closeOpen)
+	}
+	click(t, tt, "Cancel")
+
+	a.herdr["local"].snap.Agents[0].AgentStatus = agentWorking
+	a.syncHerdr("local")
+	a.closeTab(s, s.tabs[0])
+	tt.Frame()
+	if !tt.HasText("Claude Code is working.") {
+		t.Fatal("a working agent is not named")
+	}
+	click(t, tt, "Cancel")
+
+	a.closeTab(s, s.tabs[1]) // no agent
+	if a.closeOpen {
+		t.Fatal("asked about a pane without an agent")
+	}
+}
+
+func TestClosingASessionCountsItsAgents(t *testing.T) {
+	a, tt, _, s := attentionApp(t)
+	a.requestCloseSession(s)
+	tt.Frame()
+	if !a.closeOpen || !tt.HasText("2 agents are working or waiting for you.") {
+		t.Fatalf("open = %v, without the agents counted", a.closeOpen)
+	}
+}

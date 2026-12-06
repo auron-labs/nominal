@@ -590,7 +590,33 @@
       }
     }
   },
-  "closeBusyMessage": "An agent is working in this tab. Closing it stops the agent.",
+  "closeAgentWorking": "{name} is working. Closing it stops the agent.",
+  "@closeAgentWorking": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "closeAgentWaiting": "{name} is waiting for you. Closing it stops the agent.",
+  "@closeAgentWaiting": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "closeAgentsBusy": "{count} agents are working or waiting for you. Closing stops them.",
+  "@closeAgentsBusy": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
   "closeBusyCommand": "A command is still running in it.",
   "closeBusySession": "{count, plural, one {# tab is still busy. Closing the session stops its work.} other {# tabs are still busy. Closing the session stops their work.}}",
   "@closeBusySession": {

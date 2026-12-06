@@ -2432,14 +2432,34 @@ func (msgs Messages) CloseBusyTitle(name string) string {
 	return Catalog.Format(msgs.locale, "closeBusyTitle", map[string]any{"name": name})
 }
 
-// CloseBusyMessage says "An agent is working in this tab. Closing it stops the agent."
+// CloseAgentWorking says "{name} is working. Closing it stops the agent."
 // in the language the app shows.
-func CloseBusyMessage() string { return In(i18n.Locale()).CloseBusyMessage() }
+func CloseAgentWorking(name string) string { return In(i18n.Locale()).CloseAgentWorking(name) }
 
-// CloseBusyMessage says "An agent is working in this tab. Closing it stops the agent."
+// CloseAgentWorking says "{name} is working. Closing it stops the agent."
 // in the language of msgs.
-func (msgs Messages) CloseBusyMessage() string {
-	return Catalog.Format(msgs.locale, "closeBusyMessage", nil)
+func (msgs Messages) CloseAgentWorking(name string) string {
+	return Catalog.Format(msgs.locale, "closeAgentWorking", map[string]any{"name": name})
+}
+
+// CloseAgentWaiting says "{name} is waiting for you. Closing it stops the agent."
+// in the language the app shows.
+func CloseAgentWaiting(name string) string { return In(i18n.Locale()).CloseAgentWaiting(name) }
+
+// CloseAgentWaiting says "{name} is waiting for you. Closing it stops the agent."
+// in the language of msgs.
+func (msgs Messages) CloseAgentWaiting(name string) string {
+	return Catalog.Format(msgs.locale, "closeAgentWaiting", map[string]any{"name": name})
+}
+
+// CloseAgentsBusy says "{count} agents are working or waiting for you. Closing stops them."
+// in the language the app shows.
+func CloseAgentsBusy(count int) string { return In(i18n.Locale()).CloseAgentsBusy(count) }
+
+// CloseAgentsBusy says "{count} agents are working or waiting for you. Closing stops them."
+// in the language of msgs.
+func (msgs Messages) CloseAgentsBusy(count int) string {
+	return Catalog.Format(msgs.locale, "closeAgentsBusy", map[string]any{"count": count})
 }
 
 // CloseBusyCommand says "A command is still running in it."
