@@ -777,6 +777,10 @@ func TestCoreTitleOfAgents(t *testing.T) {
 		{front("vim", nil), "vim"},
 		{front("zsh", &coreStatus{State: "idle"}), "~/app"},
 		{coreTerminal{Foreground: &coreForeground{Name: "codex"}}, "codex"},
+		// herdr's UI names the terminals it starts "herdr-ui".
+		{coreTerminal{Name: "herdr-ui", Title: "SBOM scanner", Status: &coreStatus{State: "done"}, Foreground: &coreForeground{Name: "claude"}}, "SBOM scanner"},
+		{coreTerminal{Name: "api", Foreground: &coreForeground{Name: "zsh"}}, "api"},
+		{coreTerminal{Name: "api", Foreground: &coreForeground{Name: "vim"}}, "api"},
 	} {
 		if got := coreTitle(c.term, "/home/dev"); got != c.want {
 			t.Errorf("coreTitle(%s, %+v) = %q, want %q", c.term.Foreground.Name, c.term.Status, got, c.want)

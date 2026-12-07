@@ -230,9 +230,18 @@
   "openCommandCaption": "Use {file}, {line} and {column} for the path and place, as in code --goto {file}:{line}:{column}",
   "@openCommandCaption": {
     "placeholders": {
-      "file": {"type": "String", "example": "{file}"},
-      "line": {"type": "String", "example": "{line}"},
-      "column": {"type": "String", "example": "{column}"}
+      "file": {
+        "type": "String",
+        "example": "{file}"
+      },
+      "line": {
+        "type": "String",
+        "example": "{line}"
+      },
+      "column": {
+        "type": "String",
+        "example": "{column}"
+      }
     }
   },
   "safety": "Safety",

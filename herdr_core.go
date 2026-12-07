@@ -416,19 +416,26 @@ func repoName(gitDir string) string {
 	return strings.TrimSuffix(path.Base(gitDir), ".git")
 }
 
-// coreTitle names a terminal's tab: the name it was given, else the program
-// in front unless that is a shell, else the folder it is in. An agent's own
-// title comes before its program name.
+// coreTitle names a terminal's tab: the title of the agent in front, else
+// the name it was given, else the program in front unless that is a shell,
+// else the folder it is in. The agent comes before the name, as a client
+// such as herdr's own UI names the terminals it starts after itself.
 func coreTitle(t coreTerminal, home string) string {
-	if t.Name != "" {
-		return t.Name
-	}
 	fg := t.Foreground
+	var agent string
+	if fg != nil {
+		if _, shell := shellNames[fg.Name]; !shell {
+			agent = coreAgentTitle(t)
+		}
+	}
+	if title := cmp.Or(agent, t.Name); title != "" {
+		return title
+	}
 	if fg == nil {
 		return abbreviateHome(t.Cwd, home)
 	}
 	if _, shell := shellNames[fg.Name]; !shell {
-		return cmp.Or(coreAgentTitle(t), fg.Name)
+		return fg.Name
 	}
 	return abbreviateHome(fg.Cwd, home)
 }
