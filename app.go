@@ -134,8 +134,11 @@ type app struct {
 	worktree     worktreeForm
 	worktreeOpen bool
 
-	// loads is the sampled load of each place (by place key) whose header is
-	// shown and that is connected, and loadEvery how often it is read.
+	// portsOpen shows the ports panel.
+	portsOpen bool
+	ports     portsPanel
+	// loads is the sampled load and ports of each place (by place key) that
+	// syncLoads samples, and loadEvery how often it is read.
 	loads     map[string]*placeLoad
 	loadEvery time.Duration
 	// forwards are the local ports that reach a remote's listening ports, and
@@ -161,6 +164,9 @@ type app struct {
 	// programHosts, when set, makes the hosts it runs on, which tests replace.
 	mux          map[string]*muxPlace
 	programHosts func(pl place, program string) herdrHost
+	// tools, when set, is how programs such as git run at a place in place of
+	// toolsAt's; tests replace it.
+	tools func(pl place) (toolRunner, bool)
 	// muxFound are the multiplexers installed at each place (by place key),
 	// once looked for, and muxDetecting the places being looked at.
 	muxFound     map[string][]string

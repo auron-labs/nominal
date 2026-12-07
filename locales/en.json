@@ -1081,5 +1081,108 @@
     }
   },
   "stopForwarding": "Stop forwarding",
-  "copyAddress": "Copy address"
+  "copyAddress": "Copy address",
+  "ports": "Ports",
+  "morePorts": "{count, plural, one {# more port} other {# more ports}}",
+  "@morePorts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "loadCPU": "CPU",
+  "loadMemoryShort": "MEM",
+  "durationDays": "{days}d {hours}h",
+  "@durationDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "durationHours": "{hours}h {minutes}m",
+  "@durationHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutes": "{minutes}m",
+  "@durationMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "sizeGB": "{size} GB",
+  "@sizeGB": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "sizeMB": "{size} MB",
+  "@sizeMB": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "noPorts": "No ports listening",
+  "portsListening": "{count} listening",
+  "@portsListening": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "portsOpenToNetwork": "{count} open to your network",
+  "@portsOpenToNetwork": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filterPorts": "Filter port, process or workspace",
+  "places": "Places",
+  "portsWorkspaces": "Workspaces",
+  "portsOpenNetwork": "Open to network",
+  "columnPort": "Port",
+  "columnProcess": "Process",
+  "columnWorkspace": "Workspace",
+  "columnCPU": "CPU",
+  "columnMemory": "Memory",
+  "columnUptime": "Uptime",
+  "portOnNetwork": "Other devices on your network can reach this port",
+  "portLAN": "LAN",
+  "openInBrowser": "Open in browser",
+  "copyURL": "Copy URL",
+  "stopProcess": "Stop process",
+  "coreWorkspacesAt": "{count, plural, one {# workspace} other {# workspaces}} on {place}",
+  "@coreWorkspacesAt": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "homeFolder": "Home folder",
+  "otherApps": "Other apps",
+  "otherAppsNote": "Not counted in the status bar"
 }

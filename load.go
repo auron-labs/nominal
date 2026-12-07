@@ -19,7 +19,7 @@ const (
 	loadInterval = 2 * time.Second
 	loadTimeout  = 5 * time.Second
 	// loadSamples is how many CPU readings the sparkline keeps.
-	loadSamples = 16
+	loadSamples = 10
 	// The load, in percent, from which the meters warn; the CPU and memory
 	// meters turn red from loadDanger.
 	cpuWarn    = 75
@@ -159,8 +159,8 @@ func cpuPercent(prev, cur reading) (float64, bool) {
 	return 100 * float64(cur.busy-prev.busy) / float64(cur.total-prev.total), true
 }
 
-// placeLoad is what the sidebar shows of a place's load, and the sampling
-// that feeds it.
+// placeLoad is what the status bar shows of a place's load and ports, and
+// the sampling that feeds it.
 type placeLoad struct {
 	// client is the SSH connection a remote is sampled over.
 	client *ssh.Client
@@ -169,8 +169,15 @@ type placeLoad struct {
 	cpu  []float64
 	last reading
 	have bool
-	// ports are the TCP ports the user's programs listen on, by number.
-	ports []listener
+	// run runs programs at the place, for its ports.
+	run toolRunner
+	// ports are the TCP ports the user's programs listen on, by number, once
+	// portsRead; home is the place's home folder they were read with.
+	ports     []listener
+	home      string
+	portsRead bool
+	// poke asks for the ports to be read again now.
+	poke chan struct{}
 	// failed is set when reading failed: the place shows no meter until its
 	// connection changes.
 	failed bool
@@ -248,14 +255,18 @@ func (a *app) loadSource(pl place) (*ssh.Client, bool) {
 	return nil, false
 }
 
-// syncLoads starts sampling the places whose header is shown and that are
-// connected, and stops it for the others. It runs with each frame.
+// syncLoads starts sampling the place of the shown session, and while the
+// ports panel is open every place with a session, when they are connected,
+// and stops it for the others. It runs with each frame.
 func (a *app) syncLoads() {
 	a.syncForwards()
 	shown := map[string]place{}
-	if !a.sidebarHidden {
-		for _, g := range a.placeGroups() {
-			shown[g.place.key()] = g.place
+	if s := a.shownSession(); s != nil {
+		shown[s.place.key()] = s.place
+	}
+	if a.portsOpen {
+		for _, s := range a.sessions {
+			shown[s.place.key()] = s.place
 		}
 	}
 	for key, l := range a.loads {
@@ -277,8 +288,9 @@ func (a *app) syncLoads() {
 		if !ok {
 			continue
 		}
+		run, _ := a.toolsAt(pl)
 		ctx, cancel := context.WithCancel(context.Background())
-		l = &placeLoad{client: client, cancel: cancel}
+		l = &placeLoad{client: client, run: run, cancel: cancel, poke: make(chan struct{}, 1)}
 		a.loads[key] = l
 		go a.sampleLoad(ctx, key, l, pl)
 	}
@@ -324,7 +336,7 @@ func (a *app) sampleLoad(ctx context.Context, key string, l *placeLoad, pl place
 				l.push(r)
 			}
 		})
-		if pl.kind == placeRemote && readings%portsEvery == 0 {
+		if l.run != nil && readings%portsEvery == 0 {
 			a.samplePorts(ctx, key, l)
 		}
 		readings++
@@ -332,6 +344,8 @@ func (a *app) sampleLoad(ctx context.Context, key string, l *placeLoad, pl place
 		case <-ctx.Done():
 			return
 		case <-tick.C:
+		case <-l.poke:
+			readings = 0
 		}
 	}
 }

@@ -516,15 +516,17 @@ func (a *app) statusBar(c *ui.Context, p *palette, pn *pane) {
 	caption := func(text string) ui.Element {
 		return ui.Text(c, text).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
 	}
-	where := locales.SessionCaption(pn.session.place.label(), a.shownDir(pn))
+	where := a.shownDir(pn)
+	pl := pn.session.place
 	ui.Row(c).Height(statusHeight).Shrink(0).Padding(0, 14).BorderWidth(1, 0, 0, 0).BorderColor(p.border).
-		Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-		ui.Row(c).Gap(16).AlignItems(ui.Center).MinWidth(0).Children(func() {
+		Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(12).Children(func() {
+		ui.Row(c).Gap(12).AlignItems(ui.Center).MinWidth(0).Children(func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
 				ui.Box(c).Size(6, 6).Radius(3).Background(statusColor(p, pn.status))
 				ui.Text(c, statusLabel(pn)).FontSize(textSize(c, 11)).FontWeight(500).TextColor(p.text).SingleLine().Shrink(0)
 			})
-			caption(where).Ellipsis("…").MinWidth(0)
+			caption(where).TruncateStart().MinWidth(0)
+			a.portsStatus(c, p, pl)
 			if pn.prefixed {
 				caption(locales.HerdrPrefixMode()).Shrink(0)
 			}
@@ -538,7 +540,8 @@ func (a *app) statusBar(c *ui.Context, p *palette, pn *pane) {
 				})
 			}
 		})
-		ui.Row(c).Gap(16).AlignItems(ui.Center).Shrink(0).Children(func() {
+		ui.Row(c).Gap(12).AlignItems(ui.Center).Shrink(0).Children(func() {
+			a.loadStatus(c, p, pl)
 			if pn.client != nil && pn.status == statusConnected {
 				caption(fmt.Sprintf("%d ms", pn.latency.Milliseconds()))
 			}

@@ -12,29 +12,52 @@ import (
 
 func TestParseSSListeners(t *testing.T) {
 	out := `user deploy
+home /home/deploy
 LISTEN 0      4096       127.0.0.1:3000       0.0.0.0:*    users:(("node",pid=812,fd=19))
 LISTEN 0      511                *:3000             *:*    users:(("node",pid=812,fd=20))
 LISTEN 0      128          0.0.0.0:22         0.0.0.0:*
 LISTEN 0      4096            [::]:5432          [::]:*
 LISTEN 0      4096       127.0.0.1:8080       0.0.0.0:*    users:(("my app",pid=900,fd=3))
+cwd 812 /home/deploy/src/web
+cwd 900 /
+proc 812  1.5 145408 01:02:03 node /home/deploy/src/web/node_modules/.bin/vite dev
+proc 900  0.0   2048 2-03:04:05 /usr/bin/my app
 `
-	want := []listener{{3000, "node"}, {8080, "my app"}}
-	if got := parseListeners(out); !reflect.DeepEqual(got, want) {
-		t.Fatalf("listeners = %v, want %v", got, want)
+	want := portsReading{home: "/home/deploy", listeners: []listener{
+		{port: 3000, program: "node", pid: 812, lan: true, cwd: "/home/deploy/src/web", command: "node /home/deploy/src/web/node_modules/.bin/vite dev", cpu: 1.5, rss: 145408 * 1024, uptime: time.Hour + 2*time.Minute + 3*time.Second},
+		{port: 8080, program: "my app", pid: 900, cwd: "/", command: "/usr/bin/my app", rss: 2048 * 1024, uptime: 51*time.Hour + 4*time.Minute + 5*time.Second},
+	}}
+	got := parseListeners(out)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("listeners = %+v, want %+v", got, want)
+	}
+	if got.listeners[0].background() || !got.listeners[1].background() {
+		t.Error("only a program in / is in the background")
+	}
+	if args := portArgs(got.listeners[0].command); args != "vite dev" {
+		t.Errorf("args = %q", args)
 	}
 }
 
 func TestParseLsofListenersKeepTheUsersOwn(t *testing.T) {
 	out := `user deploy
+home /Users/deploy
 COMMAND   PID   USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
-node      812 deploy   19u  IPv4 0x1234567890      0t0  TCP *:3000 (LISTEN)
+node      812 deploy   19u  IPv4 0x1234567890      0t0  TCP 127.0.0.1:3000 (LISTEN)
 node      812 deploy   20u  IPv6 0x1234567891      0t0  TCP [::1]:3000 (LISTEN)
 rapportd  400  other    8u  IPv4 0x1234567892      0t0  TCP *:49152 (LISTEN)
-python    950 deploy    5u  IPv4 0x1234567893      0t0  TCP 127.0.0.1:8000 (LISTEN)
+Code Helper 950 deploy    5u  IPv4 0x1234567893      0t0  TCP *:8000 (LISTEN)
+cwdpid 812
+cwdpath /Users/deploy/src/my app
+cwdpid 950
+cwdpath /
 `
-	want := []listener{{3000, "node"}, {8000, "python"}}
-	if got := parseListeners(out); !reflect.DeepEqual(got, want) {
-		t.Fatalf("listeners = %v, want %v", got, want)
+	want := []listener{
+		{port: 3000, program: "node", pid: 812, cwd: "/Users/deploy/src/my app"},
+		{port: 8000, program: "Code Helper", pid: 950, lan: true, cwd: "/"},
+	}
+	if got := parseListeners(out).listeners; !reflect.DeepEqual(got, want) {
+		t.Fatalf("listeners = %+v, want %+v", got, want)
 	}
 }
 
@@ -129,5 +152,33 @@ func TestForwardEndsWhenItsPortStopsListening(t *testing.T) {
 	waitFor(t, tt, func() bool { return len(a.forwards) == 0 })
 	if _, ok := tt.Access(chip); ok {
 		t.Error("a port nothing listens on is still shown")
+	}
+}
+
+func TestPortsPanelListsTheUsersPrograms(t *testing.T) {
+	a, tt := newTestApp(t)
+	f := &fakeTools{out: map[string]string{"ports": `user dev
+home /home/dev
+LISTEN 0 511 *:3000 *:* users:(("node",pid=812,fd=20))
+LISTEN 0 511 127.0.0.1:7000 *:* users:(("Helper",pid=900,fd=3))
+cwd 812 /home/dev/shop/web
+cwd 900 /
+proc 812 1.5 145408 01:02:03 node /home/dev/shop/node_modules/.bin/vite dev
+`}}
+	withTools(a, f)
+	a.openSession(place{kind: placeLocal}, "", "/home/dev/shop")
+	waitFor(t, tt, func() bool { _, ok := tt.Access(":3000"); return ok })
+	if _, ok := tt.Access(":7000"); ok {
+		t.Error("the status bar counts a background app's port")
+	}
+	click(t, tt, locales.Ports())
+	if !a.portsOpen {
+		t.Fatal("the ports panel did not open")
+	}
+	tt.Frame()
+	for _, label := range []string{"vite dev", "shop", locales.OtherApps(), locales.SessionCaption(locales.PortsListening(1), locales.PortsOpenToNetwork(1)), locales.PortLAN()} {
+		if _, ok := tt.Access(label); !ok {
+			t.Errorf("the panel does not show %q", label)
+		}
 	}
 }

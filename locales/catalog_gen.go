@@ -3721,3 +3721,317 @@ func CopyAddress() string { return In(i18n.Locale()).CopyAddress() }
 func (msgs Messages) CopyAddress() string {
 	return Catalog.Format(msgs.locale, "copyAddress", nil)
 }
+
+// Ports says "Ports"
+// in the language the app shows.
+func Ports() string { return In(i18n.Locale()).Ports() }
+
+// Ports says "Ports"
+// in the language of msgs.
+func (msgs Messages) Ports() string {
+	return Catalog.Format(msgs.locale, "ports", nil)
+}
+
+// MorePorts says "{count, plural, one {# more port} other {# more ports}}"
+// in the language the app shows.
+func MorePorts(count int) string { return In(i18n.Locale()).MorePorts(count) }
+
+// MorePorts says "{count, plural, one {# more port} other {# more ports}}"
+// in the language of msgs.
+func (msgs Messages) MorePorts(count int) string {
+	return Catalog.Format(msgs.locale, "morePorts", map[string]any{"count": count})
+}
+
+// LoadCPU says "CPU"
+// in the language the app shows.
+func LoadCPU() string { return In(i18n.Locale()).LoadCPU() }
+
+// LoadCPU says "CPU"
+// in the language of msgs.
+func (msgs Messages) LoadCPU() string {
+	return Catalog.Format(msgs.locale, "loadCPU", nil)
+}
+
+// LoadMemoryShort says "MEM"
+// in the language the app shows.
+func LoadMemoryShort() string { return In(i18n.Locale()).LoadMemoryShort() }
+
+// LoadMemoryShort says "MEM"
+// in the language of msgs.
+func (msgs Messages) LoadMemoryShort() string {
+	return Catalog.Format(msgs.locale, "loadMemoryShort", nil)
+}
+
+// DurationDays says "{days}d {hours}h"
+// in the language the app shows.
+func DurationDays(days int, hours int) string { return In(i18n.Locale()).DurationDays(days, hours) }
+
+// DurationDays says "{days}d {hours}h"
+// in the language of msgs.
+func (msgs Messages) DurationDays(days int, hours int) string {
+	return Catalog.Format(msgs.locale, "durationDays", map[string]any{"days": days, "hours": hours})
+}
+
+// DurationHours says "{hours}h {minutes}m"
+// in the language the app shows.
+func DurationHours(hours int, minutes int) string {
+	return In(i18n.Locale()).DurationHours(hours, minutes)
+}
+
+// DurationHours says "{hours}h {minutes}m"
+// in the language of msgs.
+func (msgs Messages) DurationHours(hours int, minutes int) string {
+	return Catalog.Format(msgs.locale, "durationHours", map[string]any{"hours": hours, "minutes": minutes})
+}
+
+// DurationMinutes says "{minutes}m"
+// in the language the app shows.
+func DurationMinutes(minutes int) string { return In(i18n.Locale()).DurationMinutes(minutes) }
+
+// DurationMinutes says "{minutes}m"
+// in the language of msgs.
+func (msgs Messages) DurationMinutes(minutes int) string {
+	return Catalog.Format(msgs.locale, "durationMinutes", map[string]any{"minutes": minutes})
+}
+
+// SizeGB says "{size} GB"
+// in the language the app shows.
+func SizeGB(size string) string { return In(i18n.Locale()).SizeGB(size) }
+
+// SizeGB says "{size} GB"
+// in the language of msgs.
+func (msgs Messages) SizeGB(size string) string {
+	return Catalog.Format(msgs.locale, "sizeGB", map[string]any{"size": size})
+}
+
+// SizeMB says "{size} MB"
+// in the language the app shows.
+func SizeMB(size int) string { return In(i18n.Locale()).SizeMB(size) }
+
+// SizeMB says "{size} MB"
+// in the language of msgs.
+func (msgs Messages) SizeMB(size int) string {
+	return Catalog.Format(msgs.locale, "sizeMB", map[string]any{"size": size})
+}
+
+// NoPorts says "No ports listening"
+// in the language the app shows.
+func NoPorts() string { return In(i18n.Locale()).NoPorts() }
+
+// NoPorts says "No ports listening"
+// in the language of msgs.
+func (msgs Messages) NoPorts() string {
+	return Catalog.Format(msgs.locale, "noPorts", nil)
+}
+
+// PortsListening says "{count} listening"
+// in the language the app shows.
+func PortsListening(count int) string { return In(i18n.Locale()).PortsListening(count) }
+
+// PortsListening says "{count} listening"
+// in the language of msgs.
+func (msgs Messages) PortsListening(count int) string {
+	return Catalog.Format(msgs.locale, "portsListening", map[string]any{"count": count})
+}
+
+// PortsOpenToNetwork says "{count} open to your network"
+// in the language the app shows.
+func PortsOpenToNetwork(count int) string { return In(i18n.Locale()).PortsOpenToNetwork(count) }
+
+// PortsOpenToNetwork says "{count} open to your network"
+// in the language of msgs.
+func (msgs Messages) PortsOpenToNetwork(count int) string {
+	return Catalog.Format(msgs.locale, "portsOpenToNetwork", map[string]any{"count": count})
+}
+
+// FilterPorts says "Filter port, process or workspace"
+// in the language the app shows.
+func FilterPorts() string { return In(i18n.Locale()).FilterPorts() }
+
+// FilterPorts says "Filter port, process or workspace"
+// in the language of msgs.
+func (msgs Messages) FilterPorts() string {
+	return Catalog.Format(msgs.locale, "filterPorts", nil)
+}
+
+// Places says "Places"
+// in the language the app shows.
+func Places() string { return In(i18n.Locale()).Places() }
+
+// Places says "Places"
+// in the language of msgs.
+func (msgs Messages) Places() string {
+	return Catalog.Format(msgs.locale, "places", nil)
+}
+
+// PortsWorkspaces says "Workspaces"
+// in the language the app shows.
+func PortsWorkspaces() string { return In(i18n.Locale()).PortsWorkspaces() }
+
+// PortsWorkspaces says "Workspaces"
+// in the language of msgs.
+func (msgs Messages) PortsWorkspaces() string {
+	return Catalog.Format(msgs.locale, "portsWorkspaces", nil)
+}
+
+// PortsOpenNetwork says "Open to network"
+// in the language the app shows.
+func PortsOpenNetwork() string { return In(i18n.Locale()).PortsOpenNetwork() }
+
+// PortsOpenNetwork says "Open to network"
+// in the language of msgs.
+func (msgs Messages) PortsOpenNetwork() string {
+	return Catalog.Format(msgs.locale, "portsOpenNetwork", nil)
+}
+
+// ColumnPort says "Port"
+// in the language the app shows.
+func ColumnPort() string { return In(i18n.Locale()).ColumnPort() }
+
+// ColumnPort says "Port"
+// in the language of msgs.
+func (msgs Messages) ColumnPort() string {
+	return Catalog.Format(msgs.locale, "columnPort", nil)
+}
+
+// ColumnProcess says "Process"
+// in the language the app shows.
+func ColumnProcess() string { return In(i18n.Locale()).ColumnProcess() }
+
+// ColumnProcess says "Process"
+// in the language of msgs.
+func (msgs Messages) ColumnProcess() string {
+	return Catalog.Format(msgs.locale, "columnProcess", nil)
+}
+
+// ColumnWorkspace says "Workspace"
+// in the language the app shows.
+func ColumnWorkspace() string { return In(i18n.Locale()).ColumnWorkspace() }
+
+// ColumnWorkspace says "Workspace"
+// in the language of msgs.
+func (msgs Messages) ColumnWorkspace() string {
+	return Catalog.Format(msgs.locale, "columnWorkspace", nil)
+}
+
+// ColumnCPU says "CPU"
+// in the language the app shows.
+func ColumnCPU() string { return In(i18n.Locale()).ColumnCPU() }
+
+// ColumnCPU says "CPU"
+// in the language of msgs.
+func (msgs Messages) ColumnCPU() string {
+	return Catalog.Format(msgs.locale, "columnCPU", nil)
+}
+
+// ColumnMemory says "Memory"
+// in the language the app shows.
+func ColumnMemory() string { return In(i18n.Locale()).ColumnMemory() }
+
+// ColumnMemory says "Memory"
+// in the language of msgs.
+func (msgs Messages) ColumnMemory() string {
+	return Catalog.Format(msgs.locale, "columnMemory", nil)
+}
+
+// ColumnUptime says "Uptime"
+// in the language the app shows.
+func ColumnUptime() string { return In(i18n.Locale()).ColumnUptime() }
+
+// ColumnUptime says "Uptime"
+// in the language of msgs.
+func (msgs Messages) ColumnUptime() string {
+	return Catalog.Format(msgs.locale, "columnUptime", nil)
+}
+
+// PortOnNetwork says "Other devices on your network can reach this port"
+// in the language the app shows.
+func PortOnNetwork() string { return In(i18n.Locale()).PortOnNetwork() }
+
+// PortOnNetwork says "Other devices on your network can reach this port"
+// in the language of msgs.
+func (msgs Messages) PortOnNetwork() string {
+	return Catalog.Format(msgs.locale, "portOnNetwork", nil)
+}
+
+// PortLAN says "LAN"
+// in the language the app shows.
+func PortLAN() string { return In(i18n.Locale()).PortLAN() }
+
+// PortLAN says "LAN"
+// in the language of msgs.
+func (msgs Messages) PortLAN() string {
+	return Catalog.Format(msgs.locale, "portLAN", nil)
+}
+
+// OpenInBrowser says "Open in browser"
+// in the language the app shows.
+func OpenInBrowser() string { return In(i18n.Locale()).OpenInBrowser() }
+
+// OpenInBrowser says "Open in browser"
+// in the language of msgs.
+func (msgs Messages) OpenInBrowser() string {
+	return Catalog.Format(msgs.locale, "openInBrowser", nil)
+}
+
+// CopyURL says "Copy URL"
+// in the language the app shows.
+func CopyURL() string { return In(i18n.Locale()).CopyURL() }
+
+// CopyURL says "Copy URL"
+// in the language of msgs.
+func (msgs Messages) CopyURL() string {
+	return Catalog.Format(msgs.locale, "copyURL", nil)
+}
+
+// StopProcess says "Stop process"
+// in the language the app shows.
+func StopProcess() string { return In(i18n.Locale()).StopProcess() }
+
+// StopProcess says "Stop process"
+// in the language of msgs.
+func (msgs Messages) StopProcess() string {
+	return Catalog.Format(msgs.locale, "stopProcess", nil)
+}
+
+// CoreWorkspacesAt says "{count, plural, one {# workspace} other {# workspaces}} on {place}"
+// in the language the app shows.
+func CoreWorkspacesAt(count int, place string) string {
+	return In(i18n.Locale()).CoreWorkspacesAt(count, place)
+}
+
+// CoreWorkspacesAt says "{count, plural, one {# workspace} other {# workspaces}} on {place}"
+// in the language of msgs.
+func (msgs Messages) CoreWorkspacesAt(count int, place string) string {
+	return Catalog.Format(msgs.locale, "coreWorkspacesAt", map[string]any{"count": count, "place": place})
+}
+
+// HomeFolder says "Home folder"
+// in the language the app shows.
+func HomeFolder() string { return In(i18n.Locale()).HomeFolder() }
+
+// HomeFolder says "Home folder"
+// in the language of msgs.
+func (msgs Messages) HomeFolder() string {
+	return Catalog.Format(msgs.locale, "homeFolder", nil)
+}
+
+// OtherApps says "Other apps"
+// in the language the app shows.
+func OtherApps() string { return In(i18n.Locale()).OtherApps() }
+
+// OtherApps says "Other apps"
+// in the language of msgs.
+func (msgs Messages) OtherApps() string {
+	return Catalog.Format(msgs.locale, "otherApps", nil)
+}
+
+// OtherAppsNote says "Not counted in the status bar"
+// in the language the app shows.
+func OtherAppsNote() string { return In(i18n.Locale()).OtherAppsNote() }
+
+// OtherAppsNote says "Not counted in the status bar"
+// in the language of msgs.
+func (msgs Messages) OtherAppsNote() string {
+	return Catalog.Format(msgs.locale, "otherAppsNote", nil)
+}

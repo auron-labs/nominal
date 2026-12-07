@@ -44,10 +44,17 @@ func (a *app) inFilter(s *session) bool {
 
 // placeGroups lists the places that have a session shown by the filter: this
 // computer, then WSL distributions, then remotes, each by name.
-func (a *app) placeGroups() []placeGroup {
+func (a *app) placeGroups() []placeGroup { return a.groupPlaces(a.inFilter) }
+
+// allPlaceGroups lists every place with a session, in placeGroups' order.
+func (a *app) allPlaceGroups() []placeGroup {
+	return a.groupPlaces(func(*session) bool { return true })
+}
+
+func (a *app) groupPlaces(include func(*session) bool) []placeGroup {
 	var groups []placeGroup
 	for _, s := range a.sessions {
-		if !a.inFilter(s) {
+		if !include(s) {
 			continue
 		}
 		i := slices.IndexFunc(groups, func(g placeGroup) bool { return g.place.key() == s.place.key() })
@@ -75,7 +82,6 @@ func (a *app) sidebar(c *ui.Context, p *palette) {
 			ui.Column(c).Gap(2).Children(func() {
 				for _, g := range a.placeGroups() {
 					a.placeHeader(c, p, g.place)
-					a.portChips(c, p, g.place)
 					for _, s := range g.sessions {
 						a.sessionRow(c, p, s)
 						switch s.kind {
@@ -159,33 +165,9 @@ func (a *app) placeHeader(c *ui.Context, p *palette, pl place) {
 				}
 			}
 			ui.Spacer(c)
-			a.loadMeter(c, p, pl)
 			if r != nil {
 				stateDot(c, statusColor(p, a.placeStatus(pl)))
 			}
-		})
-	})
-}
-
-// loadMeter shows a place's CPU as a sparkline and its memory as a bar, and
-// nothing until the place has been read.
-func (a *app) loadMeter(c *ui.Context, p *palette, pl place) {
-	l := a.loads[pl.key()]
-	if l == nil || !l.have || l.failed {
-		return
-	}
-	ui.Row(c.Key("load:" + pl.key())).Shrink(0).Gap(6).AlignItems(ui.End).Tooltip(l.tooltip()).Children(func() {
-		ui.Row(c).Gap(1).Height(12).AlignItems(ui.End).Children(func() {
-			for i := range loadSamples {
-				bar := ui.Box(c).Width(2).Height(2).Radius(1).Background(p.border)
-				if j := i - (loadSamples - len(l.cpu)); j >= 0 {
-					bar.Height(max(2, 12*float32(l.cpu[j])/100)).Background(loadColor(p, l.cpu[j], cpuWarn))
-				}
-			}
-		})
-		mem := l.memoryPercent()
-		ui.Row(c).Size(24, 4).Radius(2).Background(p.border).Margin(0, 0, 4, 0).Children(func() {
-			ui.Box(c).Width(24 * float32(mem) / 100).Height(4).Radius(2).Background(loadColor(p, mem, memoryWarn))
 		})
 	})
 }
