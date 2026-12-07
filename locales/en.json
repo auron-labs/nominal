@@ -914,6 +914,7 @@
   "paletteProjects": "Projects",
   "projectsCaption": "Folders in it can be opened from search.",
   "newWorkspace": "New workspace",
+  "closeWorkspace": "Close workspace",
   "keyboardShortcuts": "Keyboard shortcuts",
   "muxCaption": "Sessions on {place}.",
   "@muxCaption": {

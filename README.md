@@ -39,7 +39,9 @@ Onevra from [auron-labs/mygo](https://github.com/auron-labs/mygo).
   own terminal, on this computer, in WSL or on a remote. New session offers
   them where they are installed. A new tab starts one in the shown tab's
   folder; closing a tab ends it, and closing the sidebar session leaves them
-  running.
+  running. In herdr-core, Ctrl+Alt+Shift+N (Cmd+Shift+N on macOS) opens a
+  workspace and Ctrl+Alt+Shift+W (Cmd+Shift+W) closes the shown one, and an
+  agent's tab takes the agent's title.
 - Press **Shift twice** to open the command palette and jump to any session,
   tab or herdr pane, or open a shell or SSH tab at any place. App shortcuts use Ctrl+Shift (Cmd on macOS) so plain Ctrl
   keys reach the shell; change them in Settings → Keyboard.

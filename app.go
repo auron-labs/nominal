@@ -120,6 +120,9 @@ type app struct {
 	// notify shows a desktop notification whose click calls click on the main
 	// thread; nil shows none. The window sets it.
 	notify func(title, body string, click func())
+	// unseen counts the notifications posted since the window last had the
+	// focus, for the macOS Dock badge.
+	unseen int
 	// closeAsk is the tab, or session, waiting for the user to confirm closing
 	// it while something runs in it, and closeOpen shows the question.
 	closeAsk struct {

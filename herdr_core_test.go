@@ -762,3 +762,58 @@ func (r *refusingCore) run(ctx context.Context, args ...string) ([]byte, error) 
 	}
 	return r.fakeCore.run(ctx, args...)
 }
+
+func TestCoreTitleOfAgents(t *testing.T) {
+	front := func(program string, status *coreStatus) coreTerminal {
+		return coreTerminal{Title: "Fix the build", Status: status, Foreground: &coreForeground{Name: program, Cwd: "/home/dev/app"}}
+	}
+	for _, c := range []struct {
+		term coreTerminal
+		want string
+	}{
+		{front("claude", nil), "Fix the build"},
+		{front("node", &coreStatus{State: "working"}), "Fix the build"},
+		{front("node", &coreStatus{State: "working", Title: "Review"}), "Review"},
+		{front("vim", nil), "vim"},
+		{front("zsh", &coreStatus{State: "idle"}), "~/app"},
+		{coreTerminal{Foreground: &coreForeground{Name: "codex"}}, "codex"},
+	} {
+		if got := coreTitle(c.term, "/home/dev"); got != c.want {
+			t.Errorf("coreTitle(%s, %+v) = %q, want %q", c.term.Foreground.Name, c.term.Status, got, c.want)
+		}
+	}
+}
+
+func TestHerdrCoreWorkspaceShortcuts(t *testing.T) {
+	// No herdr-core to attach with: the tabs' terminals fail to start.
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	a, tt := newTestApp(t)
+	f := &fakeCore{}
+	f.add("/home/dev/src/foo", "")
+	a.programHosts = func(place, string) herdrHost { return f }
+
+	s := a.openSession(place{kind: placeLocal}, kindHerdrCore, "~")
+	waitFor(t, tt, func() bool { return s.workspace == "t1" && len(s.tabs) == 1 })
+	press := func(id action) {
+		tt.Frame()
+		tt.Key(defaultBinding(id).mods, defaultBinding(id).key)
+	}
+
+	press(actNewWorkspace)
+	waitFor(t, tt, func() bool { return s.workspace == "t2" && len(s.tabs) == 1 })
+
+	press(actCloseWorkspace)
+	tt.Frame()
+	click(t, tt, "Close")
+	waitFor(t, tt, func() bool { return s.workspace == "t1" && len(f.list()) == 1 })
+
+	// Closing the last one leaves none rather than starting another.
+	press(actCloseWorkspace)
+	tt.Frame()
+	click(t, tt, "Close")
+	waitFor(t, tt, func() bool { return len(s.tabs) == 0 && len(f.list()) == 0 })
+	if s.muxCreating != 0 || len(f.runs) != 1 {
+		t.Fatalf("started %d terminals", len(f.runs))
+	}
+}

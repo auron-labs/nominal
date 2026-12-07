@@ -417,7 +417,8 @@ func repoName(gitDir string) string {
 }
 
 // coreTitle names a terminal's tab: the name it was given, else the program
-// in front unless that is a shell, else the folder it is in.
+// in front unless that is a shell, else the folder it is in. An agent's own
+// title comes before its program name.
 func coreTitle(t coreTerminal, home string) string {
 	if t.Name != "" {
 		return t.Name
@@ -427,9 +428,24 @@ func coreTitle(t coreTerminal, home string) string {
 		return abbreviateHome(t.Cwd, home)
 	}
 	if _, shell := shellNames[fg.Name]; !shell {
-		return fg.Name
+		return cmp.Or(coreAgentTitle(t), fg.Name)
 	}
 	return abbreviateHome(fg.Cwd, home)
+}
+
+// coreAgentTitle is the title of the agent in front of a terminal, or "". An
+// agent is a program that reports a status, or one known by name; other
+// programs' titles are left out.
+func coreAgentTitle(t coreTerminal) string {
+	if t.Status != nil {
+		return cmp.Or(t.Status.Title, t.Title)
+	}
+	// shortcut: an agent run through an interpreter shows as "node" and keeps
+	// that name until it reports a status.
+	if slices.ContainsFunc(herdrAgentKinds, func(k struct{ kind, name string }) bool { return k.kind == t.Foreground.Name }) {
+		return t.Title
+	}
+	return ""
 }
 
 // coreRPC calls herdr-core's JSON-RPC API, one line each way.

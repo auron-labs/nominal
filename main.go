@@ -198,6 +198,12 @@ func run(dataDir string) (err error) {
 		a.load()
 		go a.autoCheckLoop(stopUpdateChecks)
 		mygo.App.SetMenu(a.menu())
+		win.OnFocus(func() {
+			if a.unseen > 0 {
+				a.unseen = 0
+				mygo.App.SetBadgeCount(0)
+			}
+		})
 		win.OnMaximize(win.Invalidate)
 		win.OnUnmaximize(win.Invalidate)
 		win.OnClose(func(event *mygo.CloseEvent) {
@@ -284,6 +290,10 @@ func (a *app) closeAll() {
 // desktopNotify shows a desktop notification; clicking it brings the window
 // forward and calls click.
 func (a *app) desktopNotify(title, body string, click func()) {
+	if runtime.GOOS == "darwin" && !a.win.IsFocused() {
+		a.unseen++
+		mygo.App.SetBadgeCount(a.unseen)
+	}
 	n := mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: body})
 	n.OnClick(func() {
 		a.win.Restore()

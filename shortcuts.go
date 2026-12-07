@@ -28,6 +28,9 @@ const (
 	actCopy          action = "copy"
 	actPaste         action = "paste"
 	actSettings      action = "settings"
+
+	actNewWorkspace   action = "newWorkspace"
+	actCloseWorkspace action = "closeWorkspace"
 )
 
 // shortcutActions are the rebindable actions in the order the Keyboard page
@@ -53,6 +56,16 @@ var shortcutActions = []struct {
 	}},
 	{actNextTab, locales.NextTab, func(a *app) { a.stepTab(1) }},
 	{actPrevTab, locales.PreviousTab, func(a *app) { a.stepTab(-1) }},
+	{actNewWorkspace, locales.NewWorkspace, func(a *app) {
+		if s := a.shownSession(); s != nil && s.kind == kindHerdrCore && s.started {
+			a.newWorkspace(s)
+		}
+	}},
+	{actCloseWorkspace, locales.CloseWorkspace, func(a *app) {
+		if s := a.shownSession(); s != nil && s.kind == kindHerdrCore {
+			a.askCloseCoreWorkspace(s)
+		}
+	}},
 	{actToggleSidebar, locales.ToggleSidebar, func(a *app) { a.sidebarHidden = !a.sidebarHidden }},
 	{actSwitchView, locales.SwitchView, nil},
 	{actFind, locales.FindInTerminal, func(a *app) {
@@ -104,6 +117,15 @@ func shortcutMods() ui.Modifiers {
 	return ui.Ctrl | ui.Shift
 }
 
+// workspaceMods are shortcutMods with one more modifier, as N and W alone are
+// New session and Close tab.
+func workspaceMods() ui.Modifiers {
+	if ui.Cmd == ui.Super {
+		return ui.Super | ui.Shift
+	}
+	return ui.Ctrl | ui.Alt | ui.Shift
+}
+
 var defaultKeys = map[action]ui.Key{
 	actNewSession: ui.KeyN, actNewTab: ui.KeyT, actCloseTab: ui.KeyW,
 	actToggleSidebar: ui.KeyB, actSwitchView: ui.KeyJ, actFind: ui.KeyF,
@@ -115,6 +137,9 @@ var otherDefaults = map[action]binding{
 	actNextTab:  {ui.Ctrl, ui.KeyTab},
 	actPrevTab:  {ui.Ctrl | ui.Shift, ui.KeyTab},
 	actSettings: {ui.Cmd, ui.KeyComma},
+
+	actNewWorkspace:   {workspaceMods(), ui.KeyN},
+	actCloseWorkspace: {workspaceMods(), ui.KeyW},
 }
 
 func defaultBinding(id action) binding {

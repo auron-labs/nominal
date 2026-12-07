@@ -695,6 +695,34 @@ func (a *app) renameCoreWorkspace(s *session, id, name string) {
 	})
 }
 
+// askCloseCoreWorkspace asks to end the terminals of the shown herdr-core
+// workspace.
+func (a *app) askCloseCoreWorkspace(s *session) {
+	mp := a.mux[muxKey(s)]
+	if mp == nil {
+		return
+	}
+	i := slices.IndexFunc(mp.workspaces, func(w muxWorkspace) bool { return w.id == s.workspace })
+	if i < 0 {
+		return
+	}
+	w := mp.workspaces[i]
+	a.question, a.questionOpen = herdrQuestion{
+		title: locales.CloseWorkspaceTitle(w.name), message: locales.CloseWorkspaceMessage(),
+		apply: func(string) {
+			var panes []*pane
+			for _, it := range mp.items {
+				if it.workspace == w.id {
+					panes = append(panes, &pane{muxID: it.id})
+				}
+			}
+			// Closing the last workspace must not start another.
+			s.workspaceAsked = true
+			a.endMux(s, panes...)
+		},
+	}, true
+}
+
 // endMux ends the sessions, or terminals, panes attach to.
 func (a *app) endMux(s *session, panes ...*pane) {
 	ids := make([]string, len(panes))

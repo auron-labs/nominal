@@ -3536,6 +3536,16 @@ func (msgs Messages) NewWorkspace() string {
 	return Catalog.Format(msgs.locale, "newWorkspace", nil)
 }
 
+// CloseWorkspace says "Close workspace"
+// in the language the app shows.
+func CloseWorkspace() string { return In(i18n.Locale()).CloseWorkspace() }
+
+// CloseWorkspace says "Close workspace"
+// in the language of msgs.
+func (msgs Messages) CloseWorkspace() string {
+	return Catalog.Format(msgs.locale, "closeWorkspace", nil)
+}
+
 // KeyboardShortcuts says "Keyboard shortcuts"
 // in the language the app shows.
 func KeyboardShortcuts() string { return In(i18n.Locale()).KeyboardShortcuts() }
