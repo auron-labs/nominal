@@ -1234,5 +1234,8 @@
   "pitchforkFollow": "Follow",
   "pitchforkCopyLogs": "Copy logs",
   "pitchforkLogsInTab": "Open in a terminal tab",
-  "pitchforkNoLogs": "No logs yet"
+  "pitchforkNoLogs": "No logs yet",
+  "agentsGrouped": "Grouped",
+  "agentsByPlace": "By place",
+  "agentsOrder": "Order agents"
 }

@@ -4325,3 +4325,33 @@ func PitchforkNoLogs() string { return In(i18n.Locale()).PitchforkNoLogs() }
 func (msgs Messages) PitchforkNoLogs() string {
 	return Catalog.Format(msgs.locale, "pitchforkNoLogs", nil)
 }
+
+// AgentsGrouped says "Grouped"
+// in the language the app shows.
+func AgentsGrouped() string { return In(i18n.Locale()).AgentsGrouped() }
+
+// AgentsGrouped says "Grouped"
+// in the language of msgs.
+func (msgs Messages) AgentsGrouped() string {
+	return Catalog.Format(msgs.locale, "agentsGrouped", nil)
+}
+
+// AgentsByPlace says "By place"
+// in the language the app shows.
+func AgentsByPlace() string { return In(i18n.Locale()).AgentsByPlace() }
+
+// AgentsByPlace says "By place"
+// in the language of msgs.
+func (msgs Messages) AgentsByPlace() string {
+	return Catalog.Format(msgs.locale, "agentsByPlace", nil)
+}
+
+// AgentsOrder says "Order agents"
+// in the language the app shows.
+func AgentsOrder() string { return In(i18n.Locale()).AgentsOrder() }
+
+// AgentsOrder says "Order agents"
+// in the language of msgs.
+func (msgs Messages) AgentsOrder() string {
+	return Catalog.Format(msgs.locale, "agentsOrder", nil)
+}

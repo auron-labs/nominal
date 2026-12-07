@@ -46,6 +46,15 @@ func agentName(ag *herdrAgent) string {
 	return cmp.Or(ag.Agent, ag.Name)
 }
 
+// agentProgram is the program an agent runs as: its kind when herdr knows
+// it, else the program in front of its terminal.
+func agentProgram(ag *herdrAgent) string {
+	if slices.ContainsFunc(herdrAgentKinds, func(k struct{ kind, name string }) bool { return k.kind == ag.Agent }) {
+		return ag.Agent
+	}
+	return cmp.Or(ag.Name, ag.Agent)
+}
+
 // agentStateLabel is what an agent's state reads as.
 func agentStateLabel(status agentStatus) string {
 	switch status {

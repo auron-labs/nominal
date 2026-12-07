@@ -144,6 +144,9 @@ type app struct {
 	git     folderWatch[gitChanges]
 	gitOpen bool
 	gitUI   gitPanel
+	// agentOrder is how the sidebar orders its agents: agentsGrouped or
+	// agentsByPlace.
+	agentOrder int
 	// portsOpen shows the ports panel.
 	portsOpen bool
 	ports     portsPanel

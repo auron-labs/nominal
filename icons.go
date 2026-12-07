@@ -30,7 +30,32 @@ var (
 	logoUbuntu     = logo("ubuntu")
 	logoWindows    = logo("windows")
 	logoZsh        = logo("zsh")
+
+	logoClaude   = logo("claude")
+	logoOpenAI   = logo("openai")
+	logoGemini   = logo("googlegemini")
+	logoCursor   = logo("cursor")
+	logoCopilot  = logo("githubcopilot")
+	logoOpenCode = logo("opencode")
+	logoPi       = logo("pi")
 )
+
+// agentLogo is the logo of the company behind an agent program, or a robot.
+func agentLogo(program string) *ui.SVG {
+	for _, l := range []struct {
+		name string
+		logo *ui.SVG
+	}{{"claude", logoClaude}, {"codex", logoOpenAI}, {"gemini", logoGemini}, {"cursor", logoCursor}, {"copilot", logoCopilot}, {"opencode", logoOpenCode}} {
+		if strings.Contains(strings.ToLower(program), l.name) {
+			return l.logo
+		}
+	}
+	// "pi" is too short to look for inside other names.
+	if strings.EqualFold(program, "pi") {
+		return logoPi
+	}
+	return lucide.Bot()
+}
 
 // shellIcon is the logo of the shell a session runs, or the generic terminal.
 func shellIcon(sh *localShell) *ui.SVG {

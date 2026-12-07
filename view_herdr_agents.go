@@ -15,38 +15,60 @@ import (
 // scrolls.
 const agentListHeight = 220
 
+// How the sidebar's agent list is ordered.
+const (
+	agentsGrouped = iota // needing you, then working, then idle
+	agentsByPlace        // by place, as the sidebar lists them
+)
+
 // agentList lists the agents of the open herdr projects above the sidebar's
-// footer, those needing the user first.
+// footer, those needing the user first unless ordered by place.
 func (a *app) agentList(c *ui.Context, p *palette) {
 	if !a.prefs.Get().HerdrShowAttention {
 		return
 	}
 	var agents []projectPane
-	blocked := 0
 	for _, pp := range a.projectPanes() {
-		if pp.agent == nil {
-			continue
-		}
-		agents = append(agents, pp)
-		if pp.blocked() {
-			blocked++
+		if pp.agent != nil {
+			agents = append(agents, pp)
 		}
 	}
 	if len(agents) == 0 {
 		return
 	}
-	slices.SortStableFunc(agents, func(x, y projectPane) int {
-		return cmp.Compare(agentRank(x.agent.AgentStatus), agentRank(y.agent.AgentStatus))
-	})
-	ui.Column(c.Key("agents")).Shrink(0).Padding(4, 0, 4, 0).Gap(2).Children(func() {
+	if a.agentOrder == agentsByPlace {
+		places := a.allPlaceGroups()
+		slices.SortStableFunc(agents, func(x, y projectPane) int {
+			at := func(pp projectPane) int {
+				return slices.IndexFunc(places, func(g placeGroup) bool { return g.place.key() == pp.session.place.key() })
+			}
+			return cmp.Compare(at(x), at(y))
+		})
+	} else {
+		slices.SortStableFunc(agents, func(x, y projectPane) int {
+			return cmp.Compare(agentRank(x.agent.AgentStatus), agentRank(y.agent.AgentStatus))
+		})
+	}
+	orders := []string{locales.AgentsGrouped(), locales.AgentsByPlace()}
+	ui.Column(c.Key("agents")).Shrink(0).Padding(4, 0, 4, 0).Gap(2).BorderWidth(1, 0, 0, 0).BorderColor(p.border).Children(func() {
 		ui.Row(c).Height(28).Padding(0, 8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, locales.AgentsSection()).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
 			ui.Spacer(c)
-			count := locales.AgentCount(len(agents))
-			if blocked > 0 {
-				count = locales.AttentionCount(blocked, len(agents))
+			order := ui.ButtonBase(c.Key("agent-order")).Height(22).Padding(0, 4).Gap(4).Radius(radiusXs).AlignItems(ui.Center).Label(locales.AgentsOrder())
+			if order.Hovered() {
+				order.Background(p.hover)
 			}
-			ui.Text(c, count).FontSize(textSize(c, 11)).TextColor(p.textSubtle).SingleLine()
+			order.Children(func() {
+				ui.Text(c, orders[a.agentOrder]).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
+				ui.Icon(c, lucide.ChevronDown()).Size(12, 12).TextColor(p.textMuted)
+			})
+			order.PopoverMenuButton(func(m *ui.Menu) {
+				for i, label := range orders {
+					if m.Item(label).Checked(i == a.agentOrder).Chosen() {
+						a.agentOrder = i
+					}
+				}
+			})
 		})
 		ui.Scroll(c.Key("agent-rows")).MaxHeight(agentListHeight).Scrollbars(false).Children(func() {
 			ui.Column(c).Gap(2).Children(func() {
@@ -58,25 +80,28 @@ func (a *app) agentList(c *ui.Context, p *palette) {
 	})
 }
 
-// agentRow names an agent's project, the agent and its state; clicking it
-// shows its pane.
+// agentRow names an agent's workspace and task, the agent and its place;
+// clicking it shows its pane.
 func (a *app) agentRow(c *ui.Context, p *palette, pp projectPane) {
 	project := pp.workspace.Label
+	named := project
 	// Agents of one workspace are told apart by their tabs.
 	if pp.tabs > 1 {
-		project = locales.SessionCaption(project, pp.title)
+		named = locales.SessionCaption(project, pp.title)
 	}
+	program := agentProgram(pp.agent)
+	place := pp.session.place.label()
+	unread := a.unread(pp.session, pp.pane.ID)
 	detail := locales.SessionCaption(agentName(pp.agent), agentStateLabel(pp.agent.AgentStatus))
 	if pp.session.place.kind != placeLocal {
-		detail = locales.SessionCaption(pp.session.place.label(), detail)
+		detail = locales.SessionCaption(place, detail)
 	}
-	unread := a.unread(pp.session, pp.pane.ID)
-	label := locales.SessionCaption(project, detail)
+	label := locales.SessionCaption(named, detail)
 	if unread {
 		label = locales.SessionCaption(label, locales.AgentUnread())
 	}
-	row := ui.ButtonBase(c.Key("agent:"+pp.session.place.key()+":"+pp.pane.ID)).Height(42).Shrink(0).Padding(0, 8).Gap(10).
-		AlignItems(ui.Center).Radius(radiusSm).Label(label)
+	row := ui.ButtonBase(c.Key("agent:"+pp.session.place.key()+":"+pp.pane.ID)).Height(46).Shrink(0).Padding(0, 8, 0, 4).Gap(4).
+		AlignItems(ui.Start).Radius(radiusSm).Label(label)
 	if row.Hovered() {
 		row.Background(p.hover)
 	}
@@ -84,17 +109,24 @@ func (a *app) agentRow(c *ui.Context, p *palette, pp projectPane) {
 		a.showProjectPane(pp)
 	}
 	row.Children(func() {
-		ui.Row(c).Size(22, 22).Shrink(0).Radius(radiusXs).Background(p.raised).Center().Children(func() {
-			ui.Icon(c, lucide.Bot()).Size(14, 14).TextColor(p.textMuted)
+		ui.Column(c).PaddingTop(6).Shrink(0).Children(func() {
+			herdrStateMark(c, p, pp.agent.AgentStatus, false)
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, project).FontSize(textSize(c, 13)).TextColor(p.text).SingleLine().Ellipsis("…")
-			ui.Text(c, detail).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine().Ellipsis("…")
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).PaddingTop(6).Children(func() {
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, project).FontSize(textSize(c, 13)).FontWeight(600).TextColor(p.text).SingleLine().Ellipsis("…").Shrink(0).MaxWidth(140)
+				ui.Text(c, pp.agent.Title).FontSize(textSize(c, 13)).TextColor(p.textMuted).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+				if unread {
+					ui.Row(c).Size(8, 8).Shrink(0).Radius(4).Background(p.badge)
+				}
+			})
+			ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, agentLogo(program)).Size(11, 11).TextColor(p.textMuted).Shrink(0)
+				ui.Text(c, program).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine().Ellipsis("…").MinWidth(0)
+				ui.Spacer(c)
+				ui.Text(c, place).FontSize(textSize(c, 11)).TextColor(p.textSubtle).SingleLine().Ellipsis("…").Shrink(0).MaxWidth(120)
+			})
 		})
-		if unread {
-			ui.Row(c).Size(8, 8).Shrink(0).Radius(4).Background(p.badge)
-		}
-		herdrStateMark(c, p, pp.agent.AgentStatus, false)
 	})
 }
 
