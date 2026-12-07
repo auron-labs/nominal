@@ -211,12 +211,14 @@ func (a *app) tabView(c *ui.Context, p *palette, s *session, i int, t *tab) {
 }
 
 // tabLabel is what a tab shows: the program running in it, else the folder
-// it is in, else its title. Only herdr and herdr-core say which program runs
-// in a pane.
+// it is in, else its title. SSH panes don't say which program runs in them.
 func (a *app) tabLabel(pn *pane) (label string, isPath bool) {
 	if pn.muxID != "" && pn.session.kind == kindHerdrCore {
 		title := a.muxTitle(pn) // a name, a program or a folder
 		return title, strings.HasPrefix(title, homeFolder) || strings.HasPrefix(title, "/")
+	}
+	if pn.command.name != "" {
+		return pn.command.name, false
 	}
 	dir := a.shownDir(pn)
 	if snap, info := a.herdrPaneInfo(pn); info != nil {

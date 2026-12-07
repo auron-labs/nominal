@@ -625,11 +625,11 @@ func TestLocalCommandFinishes(t *testing.T) {
 
 	p.term.Send([]byte("sleep 2\r"))
 	waitFor(t, tt, func() bool { return p.command.running() })
-	if p.command.name != "sleep" || !a.paneBusy(p) {
-		t.Fatalf("running %+v", p.command)
+	if label, _ := a.tabLabel(p); p.command.name != "[sleep] 2" || label != p.command.name || !a.paneBusy(p) {
+		t.Fatalf("running %+v, tab %q", p.command, label)
 	}
 	waitFor(t, tt, func() bool { return !p.command.running() })
-	if !slices.Equal(notes, []string{"sleep"}) {
+	if !slices.Equal(notes, []string{"[sleep] 2"}) {
 		t.Fatalf("notes %q", notes)
 	}
 }

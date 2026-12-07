@@ -3,8 +3,10 @@ package main
 import (
 	"cmp"
 	"mygo-terminal/locales"
+	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/auron-labs/mygo/framework/errorreport"
@@ -18,7 +20,55 @@ const commandNotice = 30 * time.Second
 // foregroundPoll is how often the program in front of a local shell is read.
 const foregroundPoll = time.Second
 
-// commandRun is the command in front of a shell: its program, "" when the
+// commandWrappers run the command after them, which names the run instead.
+var commandWrappers = map[string]bool{"sudo": true, "doas": true, "env": true, "nohup": true, "time": true, "exec": true, "command": true}
+
+// commandRunners are subcommands that run the argument after them, as "run"
+// in "npm run build".
+var commandRunners = map[string]bool{"run": true, "run-script": true, "exec": true, "x": true}
+
+// commandLabel names a command from its arguments: its program, without
+// folders or ".exe", and the first argument saying what it runs, as "[bun]
+// dev" for "bun run dev --port=34" and "[go] server" for "go run
+// ./cmd/server". Variables, flags, wrappers such as sudo and runners such as
+// "run" are passed over, and a path is shown by its last part. It is "" for
+// no arguments.
+func commandLabel(args []string) string {
+	// A program that retitled itself, as npm does, has one argument holding it all.
+	if len(args) == 1 {
+		args = strings.Fields(args[0])
+	}
+	var program, runner string
+	for _, arg := range args {
+		if arg == "--" { // what follows is passed on to something else
+			break
+		}
+		name := strings.TrimRight(arg, `/\`)
+		name = name[strings.LastIndexAny(name, `/\`)+1:]
+		switch {
+		case strings.HasPrefix(arg, "-") || strings.Contains(arg, "="):
+		case program == "":
+			// shortcut: a wrapper's flag value, as "root" in "sudo -u root", is taken for the
+			// program; learn wrappers' flags if such labels show up.
+			if !commandWrappers[name] {
+				program = name
+				if ext := filepath.Ext(name); strings.EqualFold(ext, ".exe") {
+					program = strings.TrimSuffix(name, ext)
+				}
+			}
+		case runner == "" && commandRunners[arg]:
+			runner = arg
+		case strings.Trim(name, ".") != "": // not ".", "./..." or "/"
+			return "[" + program + "] " + name
+		}
+	}
+	if program != "" && runner != "" {
+		return "[" + program + "] " + runner
+	}
+	return program
+}
+
+// commandRun is the command in front of a shell: its label, "" when the
 // shell doesn't say, and when it started. It is zero while the shell is in
 // front.
 type commandRun struct {
@@ -66,7 +116,11 @@ func (a *app) watchForeground(p *pane, term *terminal.Terminal) {
 			return
 		case <-tick.C:
 		}
-		if name := term.Foreground(); name != last {
+		name := term.Foreground()
+		if name != "" {
+			name = cmp.Or(commandLabel(term.ForegroundArgs()), name)
+		}
+		if name != last {
 			last = name
 			a.update(func() {
 				if p.term == term {

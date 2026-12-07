@@ -44,8 +44,9 @@ type coreTerminal struct {
 
 // coreForeground is the program in front of a terminal, and where it is.
 type coreForeground struct {
-	Name string `json:"name"`
-	Cwd  string `json:"cwd"`
+	Name string   `json:"name"`
+	Argv []string `json:"argv"`
+	Cwd  string   `json:"cwd"`
 }
 
 // coreStatus is the OSC 7501 report of the program in a terminal's front.
@@ -245,7 +246,7 @@ func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos map[str
 				if t.Foreground != nil {
 					it.dir = t.Foreground.Cwd
 					if _, shell := shellNames[t.Foreground.Name]; !shell {
-						it.program = t.Foreground.Name
+						it.program = cmp.Or(commandLabel(t.Foreground.Argv), t.Foreground.Name)
 					}
 				}
 				if i == 0 {
@@ -435,7 +436,7 @@ func coreTitle(t coreTerminal, home string) string {
 		return abbreviateHome(t.Cwd, home)
 	}
 	if _, shell := shellNames[fg.Name]; !shell {
-		return fg.Name
+		return cmp.Or(commandLabel(fg.Argv), fg.Name)
 	}
 	return abbreviateHome(fg.Cwd, home)
 }
