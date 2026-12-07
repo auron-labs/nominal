@@ -139,6 +139,11 @@ type app struct {
 	pitchfork     folderWatch[pitchforkProject]
 	pitchforkOpen bool
 	pitchforkUI   pitchforkPanel
+	// git is the git changes of the shown pane's folder, and gitOpen shows
+	// them beside the terminal.
+	git     folderWatch[gitChanges]
+	gitOpen bool
+	gitUI   gitPanel
 	// portsOpen shows the ports panel.
 	portsOpen bool
 	ports     portsPanel

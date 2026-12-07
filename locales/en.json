@@ -1185,6 +1185,28 @@
   "homeFolder": "Home folder",
   "otherApps": "Other apps",
   "otherAppsNote": "Not counted in the status bar",
+  "gitChanges": "Changes",
+  "gitDetached": "Detached HEAD",
+  "gitAhead": "{count, plural, one {# commit ahead of its upstream} other {# commits ahead of its upstream}}",
+  "@gitAhead": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "closeChanges": "Close changes",
+  "gitFileCount": "{count, plural, one {# file} other {# files}}",
+  "@gitFileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gitClean": "No uncommitted changes",
+  "gitBinary": "Binary",
+  "openFile": "Open file",
   "pitchfork": "Pitchfork",
   "pitchforkNoDaemons": "No daemons in this project",
   "pitchforkStartAll": "Start all",

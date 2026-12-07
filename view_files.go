@@ -28,6 +28,7 @@ type filesPanel struct {
 func (a *app) toggleFiles() {
 	a.filesOpen = !a.filesOpen
 	if a.filesOpen {
+		a.gitOpen = false
 		a.files = filesPanel{}
 		a.filesFollow(a.activePane())
 	}

@@ -50,6 +50,7 @@ func (a *app) view(c *ui.Context) {
 	a.shortcuts(c)
 	a.watchShown()
 	a.syncLoads()
+	follow(a, &a.git, "the git changes", readGit)
 	follow(a, &a.pitchfork, "the pitchfork project", readPitchfork)
 	ui.Row(c).Fill().Background(p.chrome).AlignItems(ui.Stretch).Children(func() {
 		if !a.sidebarHidden {
@@ -110,6 +111,7 @@ func (a *app) titleBar(c *ui.Context, p *palette) {
 					a.viewSwitch(c, p)
 				}
 				a.pitchforkButton(c, p)
+				a.changesButton(c, p)
 				a.toolbar(c)
 			})
 		}
@@ -379,8 +381,11 @@ func (a *app) panel(c *ui.Context, p *palette) {
 		a.findBar(c)
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			a.panes(c, p, t)
-			if a.filesOpen {
+			switch {
+			case a.filesOpen:
 				a.filesView(c, p, t.active())
+			case a.gitOpen:
+				a.gitView(c, p, t.active())
 			}
 		})
 		a.statusBar(c, p, t.active())

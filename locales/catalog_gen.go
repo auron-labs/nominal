@@ -4036,6 +4036,86 @@ func (msgs Messages) OtherAppsNote() string {
 	return Catalog.Format(msgs.locale, "otherAppsNote", nil)
 }
 
+// GitChanges says "Changes"
+// in the language the app shows.
+func GitChanges() string { return In(i18n.Locale()).GitChanges() }
+
+// GitChanges says "Changes"
+// in the language of msgs.
+func (msgs Messages) GitChanges() string {
+	return Catalog.Format(msgs.locale, "gitChanges", nil)
+}
+
+// GitDetached says "Detached HEAD"
+// in the language the app shows.
+func GitDetached() string { return In(i18n.Locale()).GitDetached() }
+
+// GitDetached says "Detached HEAD"
+// in the language of msgs.
+func (msgs Messages) GitDetached() string {
+	return Catalog.Format(msgs.locale, "gitDetached", nil)
+}
+
+// GitAhead says "{count, plural, one {# commit ahead of its upstream} other {# commits ahead of its upstream}}"
+// in the language the app shows.
+func GitAhead(count int) string { return In(i18n.Locale()).GitAhead(count) }
+
+// GitAhead says "{count, plural, one {# commit ahead of its upstream} other {# commits ahead of its upstream}}"
+// in the language of msgs.
+func (msgs Messages) GitAhead(count int) string {
+	return Catalog.Format(msgs.locale, "gitAhead", map[string]any{"count": count})
+}
+
+// CloseChanges says "Close changes"
+// in the language the app shows.
+func CloseChanges() string { return In(i18n.Locale()).CloseChanges() }
+
+// CloseChanges says "Close changes"
+// in the language of msgs.
+func (msgs Messages) CloseChanges() string {
+	return Catalog.Format(msgs.locale, "closeChanges", nil)
+}
+
+// GitFileCount says "{count, plural, one {# file} other {# files}}"
+// in the language the app shows.
+func GitFileCount(count int) string { return In(i18n.Locale()).GitFileCount(count) }
+
+// GitFileCount says "{count, plural, one {# file} other {# files}}"
+// in the language of msgs.
+func (msgs Messages) GitFileCount(count int) string {
+	return Catalog.Format(msgs.locale, "gitFileCount", map[string]any{"count": count})
+}
+
+// GitClean says "No uncommitted changes"
+// in the language the app shows.
+func GitClean() string { return In(i18n.Locale()).GitClean() }
+
+// GitClean says "No uncommitted changes"
+// in the language of msgs.
+func (msgs Messages) GitClean() string {
+	return Catalog.Format(msgs.locale, "gitClean", nil)
+}
+
+// GitBinary says "Binary"
+// in the language the app shows.
+func GitBinary() string { return In(i18n.Locale()).GitBinary() }
+
+// GitBinary says "Binary"
+// in the language of msgs.
+func (msgs Messages) GitBinary() string {
+	return Catalog.Format(msgs.locale, "gitBinary", nil)
+}
+
+// OpenFile says "Open file"
+// in the language the app shows.
+func OpenFile() string { return In(i18n.Locale()).OpenFile() }
+
+// OpenFile says "Open file"
+// in the language of msgs.
+func (msgs Messages) OpenFile() string {
+	return Catalog.Format(msgs.locale, "openFile", nil)
+}
+
 // Pitchfork says "Pitchfork"
 // in the language the app shows.
 func Pitchfork() string { return In(i18n.Locale()).Pitchfork() }
