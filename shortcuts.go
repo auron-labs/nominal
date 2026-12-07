@@ -50,9 +50,13 @@ var shortcutActions = []struct {
 		}
 	}},
 	{actCloseTab, locales.CloseTab, func(a *app) {
-		if s := a.shownSession(); s != nil {
-			a.closeTab(s, s.activeTab())
+		s := a.shownSession()
+		if s == nil || s.activeTab() == nil {
+			return
 		}
+		// A split tab closes its focused pane first, as terminals do.
+		t := s.activeTab()
+		a.closePane(s, t, t.active())
 	}},
 	{actNextTab, locales.NextTab, func(a *app) { a.stepTab(1) }},
 	{actPrevTab, locales.PreviousTab, func(a *app) { a.stepTab(-1) }},

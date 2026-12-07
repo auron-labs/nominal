@@ -205,6 +205,12 @@ func (a *app) confirmCloseBusy(c *ui.Context) {
 	ask := &a.closeAsk
 	var title, message string
 	switch {
+	case ask.p != nil:
+		title = locales.CloseBusyTitle(a.paneTitle(ask.p))
+		message = locales.CloseBusyCommand()
+		if ag := a.paneAgent(ask.p); atStake(ag) {
+			message = closeAgentsMessage([]*herdrAgent{ag})
+		}
 	case ask.t != nil:
 		title = locales.CloseBusyTitle(a.paneTitle(ask.t.panes[0]))
 		message = locales.CloseBusyCommand()
@@ -225,14 +231,17 @@ func (a *app) confirmCloseBusy(c *ui.Context) {
 		ConfirmLabel: locales.Close(), CancelLabel: locales.Cancel(),
 	}) {
 	case components.DialogConfirmed:
-		if ask.t != nil {
+		switch {
+		case ask.p != nil:
+			a.removePane(ask.s, ask.t, ask.p)
+		case ask.t != nil:
 			a.removeTab(ask.s, ask.t)
-		} else {
+		default:
 			a.closeSession(ask.s)
 		}
-		ask.s, ask.t = nil, nil
+		ask.s, ask.t, ask.p = nil, nil, nil
 	case components.DialogCancelled:
-		ask.s, ask.t = nil, nil
+		ask.s, ask.t, ask.p = nil, nil, nil
 	case components.DialogNone:
 	}
 }

@@ -412,8 +412,39 @@ func (a *app) removeTab(s *session, t *tab) {
 	a.saveSessions()
 }
 
+// closePane closes one pane of a split tab, after asking when it is busy, or
+// else the whole tab.
+func (a *app) closePane(s *session, t *tab, p *pane) {
+	if len(t.panes) < 2 {
+		a.closeTab(s, t)
+		return
+	}
+	if a.prefs.Get().WarnBusy && a.paneBusy(p) {
+		a.closeAsk.s, a.closeAsk.t, a.closeAsk.p, a.closeOpen = s, t, p, true
+		return
+	}
+	a.removePane(s, t, p)
+}
+
+// removePane closes one pane of a split tab without asking.
+func (a *app) removePane(s *session, t *tab, p *pane) {
+	i := slices.Index(t.panes, p)
+	if i < 0 || len(t.panes) < 2 {
+		return
+	}
+	if s.kind == kindHerdrCore {
+		a.endMux(s, p)
+	}
+	p.close()
+	t.panes, t.focus = slices.Delete(t.panes, i, i+1), 0
+	a.focusTerminal = true
+	if s == a.selected {
+		a.filesFollow(a.activePane())
+	}
+}
+
 // toggleSplit opens a second terminal beside the shown tab's, in the same
-// folder, or closes the second pane of a split tab.
+// folder, or closes the focused pane of a split tab.
 func (a *app) toggleSplit() {
 	if a.selected == nil {
 		return
@@ -424,11 +455,7 @@ func (a *app) toggleSplit() {
 	}
 	t := s.activeTab()
 	if len(t.panes) > 1 {
-		if s.kind == kindHerdrCore {
-			a.endMux(s, t.panes[1])
-		}
-		t.panes[1].close()
-		t.panes, t.focus = t.panes[:1], 0
+		a.closePane(s, t, t.panes[t.focus])
 		return
 	}
 	if s.kind == kindHerdrCore {

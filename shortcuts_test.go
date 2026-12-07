@@ -157,3 +157,27 @@ func TestMenuLeavesCloseTabKey(t *testing.T) {
 	}
 	check((&app{}).menu().Items())
 }
+
+func TestCloseTabShortcutClosesTheFocusedPaneOfASplit(t *testing.T) {
+	a, tt := newTestApp(t)
+	s := a.openSession(place{kind: placeLocal}, "", "~")
+	a.toggleSplit()
+	tab := s.tabs[0]
+	first, second := tab.panes[0], tab.panes[1]
+	tab.focus = 0
+	tt.Frame()
+	var closeTab func(*app)
+	for _, sa := range shortcutActions {
+		if sa.id == actCloseTab {
+			closeTab = sa.run
+		}
+	}
+	closeTab(a)
+	if len(s.tabs) != 1 || len(tab.panes) != 1 || tab.panes[0] != second || !first.closed {
+		t.Fatalf("tabs %d, panes %d, kept the second %v, closed the first %v", len(s.tabs), len(tab.panes), tab.panes[0] == second, first.closed)
+	}
+	closeTab(a)
+	if len(a.sessions) != 0 {
+		t.Fatal("closing the last pane kept its tab")
+	}
+}

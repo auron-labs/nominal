@@ -152,14 +152,14 @@ func (msgs Messages) SplitPane() string {
 	return Catalog.Format(msgs.locale, "splitPane", nil)
 }
 
-// CloseSplit says "Close split"
+// ClosePane says "Close pane"
 // in the language the app shows.
-func CloseSplit() string { return In(i18n.Locale()).CloseSplit() }
+func ClosePane() string { return In(i18n.Locale()).ClosePane() }
 
-// CloseSplit says "Close split"
+// ClosePane says "Close pane"
 // in the language of msgs.
-func (msgs Messages) CloseSplit() string {
-	return Catalog.Format(msgs.locale, "closeSplit", nil)
+func (msgs Messages) ClosePane() string {
+	return Catalog.Format(msgs.locale, "closePane", nil)
 }
 
 // Files says "Files"

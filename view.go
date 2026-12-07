@@ -302,7 +302,7 @@ func (a *app) tabMenu(m *ui.Menu) {
 	pn := t.active()
 	split := locales.SplitPane()
 	if len(t.panes) > 1 {
-		split = locales.CloseSplit()
+		split = locales.ClosePane()
 	}
 	if canSplit(a.selected.kind) && m.Item(split).Chosen() {
 		a.toggleSplit()

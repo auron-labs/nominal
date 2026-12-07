@@ -123,11 +123,12 @@ type app struct {
 	// unseen counts the notifications posted since the window last had the
 	// focus, for the macOS Dock badge.
 	unseen int
-	// closeAsk is the tab, or session, waiting for the user to confirm closing
-	// it while something runs in it, and closeOpen shows the question.
+	// closeAsk is the pane, tab or session waiting for the user to confirm
+	// closing it while something runs in it, and closeOpen shows the question.
 	closeAsk struct {
 		s *session
-		t *tab // nil asks about the whole session
+		t *tab  // nil asks about the whole session
+		p *pane // set asks about this pane of t alone
 	}
 	closeOpen    bool
 	worktree     worktreeForm

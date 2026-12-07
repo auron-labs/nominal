@@ -12,7 +12,7 @@
   "closeTab": "Close tab",
   "reconnect": "Reconnect",
   "splitPane": "Split pane",
-  "closeSplit": "Close split",
+  "closePane": "Close pane",
   "files": "Files",
   "find": "Find",
   "minimizeWindow": "Minimize",
