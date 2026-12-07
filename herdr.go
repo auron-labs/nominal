@@ -143,7 +143,7 @@ func herdrInstallPaths() []string {
 // programDirs are where programs are often installed outside the PATH an app
 // started from the desktop, or a non-login shell, has.
 func programDirs(home string) []string {
-	return []string{filepath.Join(home, ".local", "bin"), filepath.Join(home, ".cargo", "bin"), "/opt/homebrew/bin", "/usr/local/bin"}
+	return []string{filepath.Join(home, ".local", "bin"), filepath.Join(home, ".cargo", "bin"), filepath.Join(home, ".local", "share", "mise", "shims"), "/opt/homebrew/bin", "/usr/local/bin"}
 }
 
 // findProgram locates a program on this computer: on the PATH, else in
@@ -327,7 +327,7 @@ const programScript = programPath + `exec "$0" "$@"`
 // started it.
 const startServerScript = programPath + `setsid -f herdr server >/dev/null 2>&1 </dev/null || nohup herdr server >/dev/null 2>&1 </dev/null &`
 
-const programPath = `PATH="$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"; `
+const programPath = `PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:$PATH"; `
 
 // posixQuote quotes s as one word for a POSIX shell and for fish, which a
 // remote may run a command in. Quotes and backslashes go outside the single

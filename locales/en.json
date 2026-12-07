@@ -1184,5 +1184,33 @@
   },
   "homeFolder": "Home folder",
   "otherApps": "Other apps",
-  "otherAppsNote": "Not counted in the status bar"
+  "otherAppsNote": "Not counted in the status bar",
+  "pitchfork": "Pitchfork",
+  "pitchforkNoDaemons": "No daemons in this project",
+  "pitchforkStartAll": "Start all",
+  "pitchforkOpenConfig": "Open the pitchfork config",
+  "columnService": "Service",
+  "columnStatus": "Status",
+  "pitchforkWorking": "Working…",
+  "pitchforkDisabled": "Disabled",
+  "pitchforkStopping": "Stopping",
+  "pitchforkStarting": "Starting",
+  "pitchforkErrored": "Errored",
+  "pitchforkStopped": "Stopped",
+  "pitchforkWaitingFor": "Waiting for :{port}",
+  "@pitchforkWaitingFor": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "pitchforkLogs": "Logs",
+  "pitchforkStop": "Stop",
+  "pitchforkRestart": "Restart",
+  "pitchforkStart": "Start",
+  "pitchforkFollow": "Follow",
+  "pitchforkCopyLogs": "Copy logs",
+  "pitchforkLogsInTab": "Open in a terminal tab",
+  "pitchforkNoLogs": "No logs yet"
 }

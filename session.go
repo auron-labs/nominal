@@ -56,6 +56,9 @@ type session struct {
 	// asked to open one for the folder.
 	workspace      string
 	workspaceAsked bool
+	// typeAhead is typed into the next terminal the session opens, once it
+	// starts.
+	typeAhead string
 	// muxCreating counts the multiplexer sessions, or terminals, being
 	// started for it.
 	muxCreating int
@@ -221,7 +224,23 @@ func (a *app) addTab(s *session, dir string) {
 
 func (a *app) newPane(s *session, dir string) *pane {
 	a.nextID++
-	return &pane{id: a.nextID, session: s, dir: dir}
+	p := &pane{id: a.nextID, session: s, dir: dir, typeAhead: s.typeAhead}
+	s.typeAhead = ""
+	return p
+}
+
+// runInNewTab opens a tab in the shown session and runs command in its shell.
+func (a *app) runInNewTab(command string) {
+	s := a.shownSession()
+	if s == nil {
+		return
+	}
+	s.typeAhead = command + "\r"
+	if s.kind == kindHerdr {
+		a.newHerdrTab(s, "")
+		return
+	}
+	a.newTab(s)
 }
 
 // selectSession shows s, or nothing for nil.

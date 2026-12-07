@@ -134,6 +134,11 @@ type app struct {
 	worktree     worktreeForm
 	worktreeOpen bool
 
+	// pitchfork is the pitchfork project of the shown pane's folder, and
+	// pitchforkOpen shows its panel.
+	pitchfork     folderWatch[pitchforkProject]
+	pitchforkOpen bool
+	pitchforkUI   pitchforkPanel
 	// portsOpen shows the ports panel.
 	portsOpen bool
 	ports     portsPanel

@@ -50,6 +50,7 @@ func (a *app) view(c *ui.Context) {
 	a.shortcuts(c)
 	a.watchShown()
 	a.syncLoads()
+	follow(a, &a.pitchfork, "the pitchfork project", readPitchfork)
 	ui.Row(c).Fill().Background(p.chrome).AlignItems(ui.Stretch).Children(func() {
 		if !a.sidebarHidden {
 			a.sidebar(c, p)
@@ -108,6 +109,7 @@ func (a *app) titleBar(c *ui.Context, p *palette) {
 				if s.kind == kindHerdr {
 					a.viewSwitch(c, p)
 				}
+				a.pitchforkButton(c, p)
 				a.toolbar(c)
 			})
 		}

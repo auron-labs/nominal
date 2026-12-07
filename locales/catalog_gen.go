@@ -4035,3 +4035,213 @@ func OtherAppsNote() string { return In(i18n.Locale()).OtherAppsNote() }
 func (msgs Messages) OtherAppsNote() string {
 	return Catalog.Format(msgs.locale, "otherAppsNote", nil)
 }
+
+// Pitchfork says "Pitchfork"
+// in the language the app shows.
+func Pitchfork() string { return In(i18n.Locale()).Pitchfork() }
+
+// Pitchfork says "Pitchfork"
+// in the language of msgs.
+func (msgs Messages) Pitchfork() string {
+	return Catalog.Format(msgs.locale, "pitchfork", nil)
+}
+
+// PitchforkNoDaemons says "No daemons in this project"
+// in the language the app shows.
+func PitchforkNoDaemons() string { return In(i18n.Locale()).PitchforkNoDaemons() }
+
+// PitchforkNoDaemons says "No daemons in this project"
+// in the language of msgs.
+func (msgs Messages) PitchforkNoDaemons() string {
+	return Catalog.Format(msgs.locale, "pitchforkNoDaemons", nil)
+}
+
+// PitchforkStartAll says "Start all"
+// in the language the app shows.
+func PitchforkStartAll() string { return In(i18n.Locale()).PitchforkStartAll() }
+
+// PitchforkStartAll says "Start all"
+// in the language of msgs.
+func (msgs Messages) PitchforkStartAll() string {
+	return Catalog.Format(msgs.locale, "pitchforkStartAll", nil)
+}
+
+// PitchforkOpenConfig says "Open the pitchfork config"
+// in the language the app shows.
+func PitchforkOpenConfig() string { return In(i18n.Locale()).PitchforkOpenConfig() }
+
+// PitchforkOpenConfig says "Open the pitchfork config"
+// in the language of msgs.
+func (msgs Messages) PitchforkOpenConfig() string {
+	return Catalog.Format(msgs.locale, "pitchforkOpenConfig", nil)
+}
+
+// ColumnService says "Service"
+// in the language the app shows.
+func ColumnService() string { return In(i18n.Locale()).ColumnService() }
+
+// ColumnService says "Service"
+// in the language of msgs.
+func (msgs Messages) ColumnService() string {
+	return Catalog.Format(msgs.locale, "columnService", nil)
+}
+
+// ColumnStatus says "Status"
+// in the language the app shows.
+func ColumnStatus() string { return In(i18n.Locale()).ColumnStatus() }
+
+// ColumnStatus says "Status"
+// in the language of msgs.
+func (msgs Messages) ColumnStatus() string {
+	return Catalog.Format(msgs.locale, "columnStatus", nil)
+}
+
+// PitchforkWorking says "Working…"
+// in the language the app shows.
+func PitchforkWorking() string { return In(i18n.Locale()).PitchforkWorking() }
+
+// PitchforkWorking says "Working…"
+// in the language of msgs.
+func (msgs Messages) PitchforkWorking() string {
+	return Catalog.Format(msgs.locale, "pitchforkWorking", nil)
+}
+
+// PitchforkDisabled says "Disabled"
+// in the language the app shows.
+func PitchforkDisabled() string { return In(i18n.Locale()).PitchforkDisabled() }
+
+// PitchforkDisabled says "Disabled"
+// in the language of msgs.
+func (msgs Messages) PitchforkDisabled() string {
+	return Catalog.Format(msgs.locale, "pitchforkDisabled", nil)
+}
+
+// PitchforkStopping says "Stopping"
+// in the language the app shows.
+func PitchforkStopping() string { return In(i18n.Locale()).PitchforkStopping() }
+
+// PitchforkStopping says "Stopping"
+// in the language of msgs.
+func (msgs Messages) PitchforkStopping() string {
+	return Catalog.Format(msgs.locale, "pitchforkStopping", nil)
+}
+
+// PitchforkStarting says "Starting"
+// in the language the app shows.
+func PitchforkStarting() string { return In(i18n.Locale()).PitchforkStarting() }
+
+// PitchforkStarting says "Starting"
+// in the language of msgs.
+func (msgs Messages) PitchforkStarting() string {
+	return Catalog.Format(msgs.locale, "pitchforkStarting", nil)
+}
+
+// PitchforkErrored says "Errored"
+// in the language the app shows.
+func PitchforkErrored() string { return In(i18n.Locale()).PitchforkErrored() }
+
+// PitchforkErrored says "Errored"
+// in the language of msgs.
+func (msgs Messages) PitchforkErrored() string {
+	return Catalog.Format(msgs.locale, "pitchforkErrored", nil)
+}
+
+// PitchforkStopped says "Stopped"
+// in the language the app shows.
+func PitchforkStopped() string { return In(i18n.Locale()).PitchforkStopped() }
+
+// PitchforkStopped says "Stopped"
+// in the language of msgs.
+func (msgs Messages) PitchforkStopped() string {
+	return Catalog.Format(msgs.locale, "pitchforkStopped", nil)
+}
+
+// PitchforkWaitingFor says "Waiting for :{port}"
+// in the language the app shows.
+func PitchforkWaitingFor(port int) string { return In(i18n.Locale()).PitchforkWaitingFor(port) }
+
+// PitchforkWaitingFor says "Waiting for :{port}"
+// in the language of msgs.
+func (msgs Messages) PitchforkWaitingFor(port int) string {
+	return Catalog.Format(msgs.locale, "pitchforkWaitingFor", map[string]any{"port": port})
+}
+
+// PitchforkLogs says "Logs"
+// in the language the app shows.
+func PitchforkLogs() string { return In(i18n.Locale()).PitchforkLogs() }
+
+// PitchforkLogs says "Logs"
+// in the language of msgs.
+func (msgs Messages) PitchforkLogs() string {
+	return Catalog.Format(msgs.locale, "pitchforkLogs", nil)
+}
+
+// PitchforkStop says "Stop"
+// in the language the app shows.
+func PitchforkStop() string { return In(i18n.Locale()).PitchforkStop() }
+
+// PitchforkStop says "Stop"
+// in the language of msgs.
+func (msgs Messages) PitchforkStop() string {
+	return Catalog.Format(msgs.locale, "pitchforkStop", nil)
+}
+
+// PitchforkRestart says "Restart"
+// in the language the app shows.
+func PitchforkRestart() string { return In(i18n.Locale()).PitchforkRestart() }
+
+// PitchforkRestart says "Restart"
+// in the language of msgs.
+func (msgs Messages) PitchforkRestart() string {
+	return Catalog.Format(msgs.locale, "pitchforkRestart", nil)
+}
+
+// PitchforkStart says "Start"
+// in the language the app shows.
+func PitchforkStart() string { return In(i18n.Locale()).PitchforkStart() }
+
+// PitchforkStart says "Start"
+// in the language of msgs.
+func (msgs Messages) PitchforkStart() string {
+	return Catalog.Format(msgs.locale, "pitchforkStart", nil)
+}
+
+// PitchforkFollow says "Follow"
+// in the language the app shows.
+func PitchforkFollow() string { return In(i18n.Locale()).PitchforkFollow() }
+
+// PitchforkFollow says "Follow"
+// in the language of msgs.
+func (msgs Messages) PitchforkFollow() string {
+	return Catalog.Format(msgs.locale, "pitchforkFollow", nil)
+}
+
+// PitchforkCopyLogs says "Copy logs"
+// in the language the app shows.
+func PitchforkCopyLogs() string { return In(i18n.Locale()).PitchforkCopyLogs() }
+
+// PitchforkCopyLogs says "Copy logs"
+// in the language of msgs.
+func (msgs Messages) PitchforkCopyLogs() string {
+	return Catalog.Format(msgs.locale, "pitchforkCopyLogs", nil)
+}
+
+// PitchforkLogsInTab says "Open in a terminal tab"
+// in the language the app shows.
+func PitchforkLogsInTab() string { return In(i18n.Locale()).PitchforkLogsInTab() }
+
+// PitchforkLogsInTab says "Open in a terminal tab"
+// in the language of msgs.
+func (msgs Messages) PitchforkLogsInTab() string {
+	return Catalog.Format(msgs.locale, "pitchforkLogsInTab", nil)
+}
+
+// PitchforkNoLogs says "No logs yet"
+// in the language the app shows.
+func PitchforkNoLogs() string { return In(i18n.Locale()).PitchforkNoLogs() }
+
+// PitchforkNoLogs says "No logs yet"
+// in the language of msgs.
+func (msgs Messages) PitchforkNoLogs() string {
+	return Catalog.Format(msgs.locale, "pitchforkNoLogs", nil)
+}

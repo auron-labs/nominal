@@ -76,6 +76,17 @@ type pane struct {
 	// recon is set while an SSH pane that lost its connection shows its last
 	// frame, with term the ended terminal, until it connects again.
 	recon *reconnection
+	// typeAhead is typed into the terminal once it starts.
+	typeAhead string
+}
+
+// started takes the pane's new terminal and types its type-ahead into it.
+func (p *pane) started(term *terminal.Terminal) {
+	p.term, p.status = term, statusConnected
+	if p.typeAhead != "" {
+		term.Send([]byte(p.typeAhead))
+		p.typeAhead = ""
+	}
 }
 
 func (p *pane) remote() *remote { return p.session.place.remote }
@@ -154,7 +165,7 @@ func (a *app) start(p *pane) {
 				p.recon = nil
 				_ = p.term.Close()
 			}
-			p.term, p.status = term, statusConnected
+			p.started(term)
 			a.startCommandWatch(p)
 			if d != nil {
 				p.client, p.authLabel, p.latency = d.client, d.authLabel, d.elapsed
@@ -227,7 +238,8 @@ func (a *app) startHerdrPane(p *pane) {
 				log.Printf("herdr pane on %s: %v", pl.label(), err)
 				return
 			}
-			p.term, p.herdr, p.status = term, conn, statusConnected
+			p.herdr = conn
+			p.started(term)
 		})
 	}()
 }
