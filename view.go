@@ -539,6 +539,9 @@ func (a *app) statusBar(c *ui.Context, p *palette, pn *pane) {
 			if pn.prefixed {
 				caption(locales.HerdrPrefixMode()).Shrink(0)
 			}
+			if pn.sending > 0 {
+				caption(locales.Uploading()).Shrink(0)
+			}
 			if running, queued := a.queuedAgentOf(pn); queued {
 				caption(locales.AgentQueued(running))
 			}

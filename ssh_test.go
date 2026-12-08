@@ -16,6 +16,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -38,6 +39,26 @@ type sshState struct {
 	execOut string
 	// portsOut is what the command that lists listening ports prints.
 	portsOut string
+	// files is the filesystem SFTP serves, in memory, and modes the
+	// permissions set there.
+	files sftp.Handlers
+	modes []os.FileMode
+}
+
+// chmodFiles records the chmods the in-memory filesystem refuses.
+type chmodFiles struct {
+	sftp.FileCmder
+	state *sshState
+}
+
+func (c chmodFiles) Filecmd(r *sftp.Request) error {
+	if r.Method != "Setstat" {
+		return c.FileCmder.Filecmd(r) //nolint:wrapcheck // the SFTP status goes to the client as it is
+	}
+	c.state.mu.Lock()
+	defer c.state.mu.Unlock()
+	c.state.modes = append(c.state.modes, r.Attributes().FileMode().Perm())
+	return nil
 }
 
 // drop closes every connection, as a network failure does.
@@ -83,7 +104,8 @@ func startSSHServer(t *testing.T, password string) sshServer {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
-	state := &sshState{execOut: linuxLoad}
+	state := &sshState{execOut: linuxLoad, files: sftp.InMemHandler()}
+	state.files.FileCmd = chmodFiles{state.files.FileCmd, state}
 	go func() {
 		for {
 			conn, err := ln.Accept()
@@ -126,6 +148,12 @@ func serveSSH(conn net.Conn, config *ssh.ServerConfig, state *sshState) {
 		go func() {
 			for req := range chReqs {
 				_ = req.Reply(true, nil)
+				if req.Type == "subsystem" {
+					go func() {
+						_ = sftp.NewRequestServer(ch, state.files).Serve()
+						_ = ch.Close()
+					}()
+				}
 				if req.Type == "exec" {
 					state.mu.Lock()
 					state.execs++

@@ -4355,3 +4355,23 @@ func AgentsOrder() string { return In(i18n.Locale()).AgentsOrder() }
 func (msgs Messages) AgentsOrder() string {
 	return Catalog.Format(msgs.locale, "agentsOrder", nil)
 }
+
+// Uploading says "Uploading…"
+// in the language the app shows.
+func Uploading() string { return In(i18n.Locale()).Uploading() }
+
+// Uploading says "Uploading…"
+// in the language of msgs.
+func (msgs Messages) Uploading() string {
+	return Catalog.Format(msgs.locale, "uploading", nil)
+}
+
+// FoldersNotUploaded says "Folders can't be uploaded."
+// in the language the app shows.
+func FoldersNotUploaded() string { return In(i18n.Locale()).FoldersNotUploaded() }
+
+// FoldersNotUploaded says "Folders can't be uploaded."
+// in the language of msgs.
+func (msgs Messages) FoldersNotUploaded() string {
+	return Catalog.Format(msgs.locale, "foldersNotUploaded", nil)
+}

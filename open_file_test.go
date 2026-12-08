@@ -128,6 +128,30 @@ func TestOpenLinkOpensFileInEditor(t *testing.T) {
 	}
 }
 
+// A shell that doesn't report its folder leaves the one the pane started in,
+// which may name the home folder, or none.
+func TestOpenLinkResolvesFromTheHomeFolder(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if err := os.MkdirAll(filepath.Join(home, "src"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for dir, file := range map[string]string{"": "a.txt", "~": "a.txt", "~/src": filepath.Join("src", "a.txt")} {
+		a, tt, p, opened := linkPane(t, place{kind: placeLocal})
+		p.dir = dir
+		want := filepath.Join(home, file)
+		if err := os.WriteFile(want, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		a.openLink(p, "a.txt")
+		waitFor(t, tt, func() bool { return len(*opened) > 0 })
+		if got := (*opened)[0].path; got != want {
+			t.Errorf("from %q opened %s, want %s", dir, got, want)
+		}
+	}
+}
+
 func TestOpenLinkReportsMissingFile(t *testing.T) {
 	failures = nil
 	a, tt, p, opened := linkPane(t, place{kind: placeLocal})

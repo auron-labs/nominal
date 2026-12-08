@@ -191,7 +191,7 @@ func (a *app) openLink(p *pane, link string) bool {
 	pl, dir := p.session.place, p.dirNow()
 	words, system := a.openWith(a.prefs.Get())
 	a.background(func(ctx context.Context) error {
-		home, err := linkHome(ctx, pl, link)
+		home, err := linkHome(ctx, pl, link, dir)
 		if err != nil {
 			return err
 		}
@@ -213,10 +213,10 @@ func (a *app) openLink(p *pane, link string) bool {
 	return true
 }
 
-// linkHome is the home folder of pl's system that link's ~ names, or "" for
-// a link without one.
-func linkHome(ctx context.Context, pl place, link string) (string, error) {
-	if !strings.HasPrefix(link, "~") {
+// linkHome is the home folder of pl's system that resolving link in dir needs,
+// or "" when neither names it. An unknown dir is the home folder.
+func linkHome(ctx context.Context, pl place, link, dir string) (string, error) {
+	if !strings.HasPrefix(link, "~") && dir != "" && !strings.HasPrefix(dir, "~") {
 		return "", nil
 	}
 	if pl.kind != placeWSL {

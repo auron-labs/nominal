@@ -1237,5 +1237,7 @@
   "pitchforkNoLogs": "No logs yet",
   "agentsGrouped": "Grouped",
   "agentsByPlace": "By place",
-  "agentsOrder": "Order agents"
+  "agentsOrder": "Order agents",
+  "uploading": "Uploading…",
+  "foldersNotUploaded": "Folders can't be uploaded."
 }

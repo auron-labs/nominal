@@ -12,6 +12,7 @@ import (
 
 	"github.com/auron-labs/mygo/framework/errorreport"
 	"github.com/auron-labs/mygo/plugins/terminal"
+	"github.com/auron-labs/mygo/transfer"
 	"github.com/auron-labs/mygo/ui"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
@@ -78,6 +79,8 @@ type pane struct {
 	recon *reconnection
 	// typeAhead is typed into the terminal once it starts.
 	typeAhead string
+	// sending counts the pastes whose files are on the way to the pane's system.
+	sending int
 }
 
 // started takes the pane's new terminal and types its type-ahead into it.
@@ -364,6 +367,8 @@ func (a *app) termOptions(p *pane, o terminal.Options) terminal.Options {
 	o.OnNotify = func(title, body string) { a.update(func() { a.terminalNotify(p, title, body) }) }
 	o.ClipboardRead = terminal.ClipboardAsk
 	o.OpenLink = func(link string) bool { return a.openLink(p, link) }
+	o.OnPaste = func(d transfer.Data) bool { return a.pasteClipboard(p, d) }
+	o.OnDrop = func(files []string) bool { return a.dropFiles(p, files) }
 	o.OnSearch = func(st terminal.SearchStatus) { a.searchStatus(p, st) }
 	return o
 }
