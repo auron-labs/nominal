@@ -6,6 +6,7 @@ import (
 
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -14,16 +15,16 @@ const (
 	aboutLicenseBox = 320
 )
 
-func (a *app) aboutPage(c *ui.Context, p *palette) {
+func (a *app) aboutPage(p *palette) {
 	a.loadSystem()
-	a.aboutHeader(c, p)
-	settingsSection(c, p, locales.Help(), "", nil, func() {
-		settingsCard(c, p,
-			linkRow(c, p, "release-notes", locales.ReleaseNotes(), "", lucide.ExternalLink(),
+	a.aboutHeader(p)
+	settingsSection(p, locales.Help(), "", nil, func() {
+		settingsCard(p,
+			a.linkRow(p, "release-notes", locales.ReleaseNotes(), "", lucide.ExternalLink(),
 				func() { a.openExternal(repoURL + "/releases") }),
-			linkRow(c, p, "report", locales.ReportProblem(), locales.ReportProblemCaption(), lucide.ExternalLink(),
+			a.linkRow(p, "report", locales.ReportProblem(), locales.ReportProblemCaption(), lucide.ExternalLink(),
 				func() { a.openExternal(issueURL(mygo.App.Version(), a.about.systemLabel())) }),
-			linkRow(c, p, "logs", locales.OpenLogsFolder(), "", lucide.FolderOpen(), a.openLogs),
+			a.linkRow(p, "logs", locales.OpenLogsFolder(), "", lucide.FolderOpen(), a.openLogs),
 		)
 	})
 	rows := make([]func(), len(acknowledgements))
@@ -32,31 +33,35 @@ func (a *app) aboutPage(c *ui.Context, p *palette) {
 		if ack.author != "" {
 			caption = locales.SessionCaption(ack.author, ack.license)
 		}
-		rows[i] = linkRow(c, p, ack.name, ack.name, caption, lucide.FileText(), func() { a.openLicense(ack) })
+		rows[i] = a.linkRow(p, ack.name, ack.name, caption, lucide.FileText(), func() { a.openLicense(ack) })
 	}
-	settingsSection(c, p, locales.Acknowledgements(), "", nil, func() { settingsCard(c, p, rows...) })
+	settingsSection(p, locales.Acknowledgements(), "", nil, func() { settingsCard(p, rows...) })
 }
 
-func (a *app) aboutHeader(c *ui.Context, p *palette) {
-	ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Width(aboutTile).Height(aboutTile).Shrink(0).Radius(radiusMd).Background(p.raised).Center().Children(func() {
-			ui.Icon(c, lucide.SquareTerminal()).Size(24, 24).TextColor(p.text)
+func (a *app) aboutHeader(p *palette) {
+	ui.Row().Style(style.Gap(16), style.Align(style.Center)).Children(func() {
+		ui.Box().Style(style.Width(aboutTile), style.Height(aboutTile), style.NoShrink(true), style.Radius(radiusMd), style.Background(p.raised), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Icon(lucide.SquareTerminal()).Style(style.Width(24), style.Height(24), style.TextColor(p.text))
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, mygo.App.Name()).FontSize(textSize(c, 13)).FontWeight(600).TextColor(p.text)
-			ui.Text(c, locales.AboutVersion(mygo.App.Version(), a.about.systemLabel())).FontSize(textSize(c, 11)).TextColor(p.textMuted)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Text(mygo.App.Name()).Style(style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text))
+			ui.Text(locales.AboutVersion(mygo.App.Version(), a.about.systemLabel())).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted))
+			a.dynamic(func() {
+				if a.updatesEnabled() {
+					a.updateStatus(p)
+				}
+			})
+		})
+		a.dynamic(func() {
 			if a.updatesEnabled() {
-				a.updateStatus(c, p)
+				a.updateButton(p)
 			}
 		})
-		if a.updatesEnabled() {
-			a.updateButton(c, p)
-		}
 	})
 }
 
 // updateStatus is the line that says whether the app is up to date.
-func (a *app) updateStatus(c *ui.Context, p *palette) {
+func (a *app) updateStatus(p *palette) {
 	s := &a.about
 	text, dot := locales.UpdateUpToDate(time.Unix(a.prefs.Get().LastUpdateCheck, 0).Format("2 Jan 2006")), p.connected
 	switch {
@@ -71,61 +76,57 @@ func (a *app) updateStatus(c *ui.Context, p *palette) {
 	case a.prefs.Get().LastUpdateCheck == 0:
 		text, dot = locales.UpdateNeverChecked(), p.offline
 	}
-	ui.Row(c.Key("update-status")).Gap(6).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Width(6).Height(6).Shrink(0).Radius(3).Background(dot)
-		ui.Text(c, text).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
+	ui.Row().Key("update-status").Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+		ui.Box().Style(style.Width(6), style.Height(6), style.NoShrink(true), style.Radius(3), style.Background(dot))
+		ui.Text(text).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
 	})
 }
 
 // updateButton checks for updates, and once one is found installs it.
-func (a *app) updateButton(c *ui.Context, p *palette) {
+func (a *app) updateButton(p *palette) {
 	s := &a.about
 	if s.available != nil {
-		if primaryButton(c, "install", locales.InstallAndRestart(), nil).Disabled(s.installing).Clicked() {
+		primaryButton("install", locales.InstallAndRestart(), nil).Disabled(s.installing).OnClick(func() {
 			a.installUpdate()
-		}
+		})
 		return
 	}
-	if raisedButton(c, p, "check", nil, locales.CheckForUpdates()).Disabled(s.checking).Clicked() {
+	raisedButton(p, "check", nil, locales.CheckForUpdates()).Disabled(s.checking).OnClick(func() {
 		a.checkForUpdates(true)
-	}
+	})
 }
 
 // linkRow is a full-width button row of a card: the title and caption, and
 // the icon of what it opens at its end.
-func linkRow(c *ui.Context, p *palette, key, title, caption string, icon *ui.SVG, open func()) func() {
+func (a *app) linkRow(p *palette, key, title, caption string, icon *ui.SVG, open func()) func() {
 	return func() {
-		row := ui.ButtonBase(c.Key(key)).MinHeight(51).Padding(12).Gap(16).AlignItems(ui.Center).Shrink(0).Justify(ui.Start).Label(title)
-		if row.Hovered() {
-			row.Background(p.hover)
-		}
-		if row.Clicked() {
-			open()
-		}
+		row := ui.ButtonBase().Key(key).Style(style.MinHeight(51), style.Padding(12), style.Gap(16), style.Align(style.Center), style.NoShrink(true), style.Justify(style.Start), style.Hover(style.Background(p.hover))).Label(title)
+		row.OnClick(a.act(open))
 		row.Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, title).FontSize(textSize(c, 13)).TextColor(p.text).SingleLine()
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+				ui.Text(title).Style(style.FontSize(textSize(13)), style.TextColor(p.text), style.SingleLine(true))
 				if caption != "" {
-					ui.Text(c, caption).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
+					ui.Text(caption).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
 				}
 			})
-			ui.Icon(c, icon).Size(14, 14).TextColor(p.textMuted).Shrink(0)
+			ui.Icon(icon).Style(style.Width(14), style.Height(14), style.TextColor(p.textMuted), style.NoShrink(true))
 		})
 	}
 }
 
 // licenseSheet shows the license text of the acknowledgement picked.
-func (a *app) licenseSheet(c *ui.Context, p *palette) {
-	s := &a.about
-	sheet(c, p, &s.licenseOpen, 560, s.license.name, func() {
-		sheetHeader(c, p, s.license.name, "")
-		ui.Scroll(c.Key("license")).Height(aboutLicenseBox).Padding(0, 12, 0, 0).Children(func() {
-			ui.Text(c, s.licenseText).FontSize(textSize(c, 11)).TextColor(p.textMuted).Wrap()
+func (a *app) licenseSheet(p *palette) {
+	a.sheet(p, &a.about.licenseOpen, 560, func() string { return a.about.license.name }, func() {
+		sheetHeader(p, a.about.license.name, "")
+		ui.ScrollView().Key("license").TrackScroll(a.scrollFor("license")).Style(style.Height(aboutLicenseBox), style.Padding(0, 12, 0, 0)).Children(func() {
+			a.dynamic(func() {
+				ui.Text(a.about.licenseText).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted))
+			})
 		})
-		ui.Row(c).Justify(ui.End).Children(func() {
-			if raisedButton(c, p, "close", nil, locales.Close()).Clicked() {
-				s.licenseOpen = false
-			}
+		ui.Row().Style(style.Justify(style.End)).Children(func() {
+			raisedButton(p, "close", nil, locales.Close()).OnClick(a.act(func() {
+				a.about.licenseOpen = false
+			}))
 		})
 	})
 }

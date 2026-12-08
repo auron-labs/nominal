@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -25,49 +26,55 @@ const (
 // last is herdr's own default.
 var worktreePresets = []string{defaultWorktreePattern, ".worktrees", "~/.herdr/worktrees/{repo}", "~/.herdr/worktrees"}
 
-func (a *app) herdrPage(c *ui.Context, p *palette) {
+func (a *app) herdrPage(p *palette) {
 	prefs := a.prefs.Get()
-	settingsSection(c, p, place{kind: placeLocal}.label(), "", nil, func() {
-		settingsCard(c, p,
-			a.executableRow(c, p, prefs.HerdrPath),
+	settingsSection(p, place{kind: placeLocal}.label(), "", nil, func() {
+		settingsCard(p,
+			func() { a.dynamic(func() { a.executableRowView(p, prefs.HerdrPath) }) },
 			func() {
-				settingsRow(c, p, "projects", locales.FieldProjects(), locales.ProjectsCaption(), func() {
-					dir := prefs.HerdrProjectsPath
-					components.TextBox(c.Key("projects"), &dir, components.TextBoxOptions{}).Width(settingsControl).Placeholder("~/code").Label(locales.FieldProjects())
-					if dir != prefs.HerdrProjectsPath {
-						a.prefs.Update(func(p *preferences) { p.HerdrProjectsPath = dir })
+				settingsRow(p, "projects", locales.FieldProjects(), locales.ProjectsCaption(), func() {
+					dir := a.quietPref(prefs.HerdrProjectsPath, func(p *preferences, v string) {
+						p.HerdrProjectsPath = v
 						delete(a.projects, place{kind: placeLocal}.key()) // listed again by the next search
-					}
+					})
+					in := components.TextBox(dir, components.TextBoxOptions{})
+					in.Placeholder("~/code").Label(locales.FieldProjects())
+					in.Key("projects").Style(s.Width(settingsControl))
 				})
 			},
-			a.choiceRow(c, p, "worktrees", locales.WorktreeFolder(), locales.WorktreeFolderCaption(), prefs.HerdrWorktreePattern,
-				presetOptions(worktreePresets, prefs.HerdrWorktreePattern),
-				func(p *preferences, v string) { p.HerdrWorktreePattern = v }),
+			func() {
+				a.dynamic(func() {
+					a.choiceRow(p, "worktrees", locales.WorktreeFolder(), locales.WorktreeFolderCaption(), prefs.HerdrWorktreePattern,
+						presetOptions(worktreePresets, prefs.HerdrWorktreePattern),
+						func(p *preferences, v string) { p.HerdrWorktreePattern = v })
+				})
+			},
 		)
 	})
-	settingsSection(c, p, locales.AgentsSection(), "", nil, func() {
-		settingsCard(c, p,
-			a.choiceRow(c, p, "agent", locales.DefaultAgentCommand(), locales.DefaultAgentCommandCaption(), prefs.HerdrDefaultAgent,
-				agentOptions(prefs.HerdrDefaultAgent),
-				func(p *preferences, v string) { p.HerdrDefaultAgent = v }),
-			a.switchRow(c, p, "notify", locales.NotifyAgent(), notifyCaption(), prefs.HerdrNotify,
+	settingsSection(p, locales.AgentsSection(), "", nil, func() {
+		settingsCard(p,
+			func() {
+				a.dynamic(func() {
+					a.choiceRow(p, "agent", locales.DefaultAgentCommand(), locales.DefaultAgentCommandCaption(), prefs.HerdrDefaultAgent,
+						agentOptions(prefs.HerdrDefaultAgent),
+						func(p *preferences, v string) { p.HerdrDefaultAgent = v })
+				})
+			},
+			a.switchRow(p, "notify", locales.NotifyAgent(), notifyCaption(), prefs.HerdrNotify,
 				func(p *preferences, v bool) { p.HerdrNotify = v }),
-			a.switchRow(c, p, "notify-done", locales.NotifyAgentDone(), notifyDoneCaption(), prefs.HerdrNotifyDone,
+			a.switchRow(p, "notify-done", locales.NotifyAgentDone(), notifyDoneCaption(), prefs.HerdrNotifyDone,
 				func(p *preferences, v bool) { p.HerdrNotifyDone = v }),
-			a.switchRow(c, p, "attention", locales.ShowAgents(), "", prefs.HerdrShowAttention,
+			a.switchRow(p, "attention", locales.ShowAgents(), "", prefs.HerdrShowAttention,
 				func(p *preferences, v bool) { p.HerdrShowAttention = v }),
 			func() {
-				settingsRow(c, p, "per-host", locales.AgentsPerHost(), locales.AgentsPerHostCaption(), func() {
-					n := float64(prefs.HerdrAgentsPerHost)
-					components.NumberInput(c.Key("per-host"), &n, minAgentsPerHost, maxAgentsPerHost, 1).Width(settingsControl / 2).Label(locales.AgentsPerHost())
-					if int(n) != prefs.HerdrAgentsPerHost {
-						a.prefs.Update(func(p *preferences) { p.HerdrAgentsPerHost = int(n) })
-					}
+				settingsRow(p, "per-host", locales.AgentsPerHost(), locales.AgentsPerHostCaption(), func() {
+					n := a.quietPref(float64(prefs.HerdrAgentsPerHost), func(p *preferences, v float64) { p.HerdrAgentsPerHost = int(v) })
+					components.NumberInput(n, minAgentsPerHost, maxAgentsPerHost, 1).Key("per-host").Style(s.Width(settingsControl / 2)).Label(locales.AgentsPerHost())
 				})
 			},
 		)
 	})
-	a.herdrRemotes(c, p)
+	a.dynamic(func() { a.herdrRemotes(p) })
 }
 
 func notifyCaption() string {
@@ -123,33 +130,29 @@ func agentOptions(current string) []components.NativeSelectOption[string] {
 
 // executableRow is the local herdr: where it was found, and the menu that picks
 // another, with Install when there is none.
-func (a *app) executableRow(c *ui.Context, p *palette, setting string) func() {
-	return func() {
-		info := a.herdrSetup.local
-		settingsRow(c, p, "executable", locales.HerdrExecutable(), herdrCaption(info), func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
-				if info.loaded && info.path == "" {
-					label := locales.HerdrInstall()
-					if info.installing {
-						label = locales.HerdrInstalling()
-					}
-					if raisedButton(c, p, "install", nil, label).Disabled(info.installing).Clicked() {
-						a.installLocalHerdr()
-					}
+func (a *app) executableRowView(p *palette, setting string) {
+	info := a.herdrSetup.local
+	settingsRow(p, "executable", locales.HerdrExecutable(), herdrCaption(info), func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			if info.loaded && info.path == "" {
+				label := locales.HerdrInstall()
+				if info.installing {
+					label = locales.HerdrInstalling()
 				}
-				choice := setting
-				sel := components.NativeSelect(c.Key("select"), &choice, executableOptions(setting, info))
-				sel.Trigger.Width(settingsControl).Label(locales.HerdrExecutable())
-				if sel.Changed() {
-					if choice == chooseHerdr {
-						go a.chooseHerdrPath()
-					} else {
-						a.setHerdrPath(choice)
-					}
+				raisedButton(p, "install", nil, label).Disabled(info.installing).OnClick(a.act(a.installLocalHerdr))
+			}
+			choice := ui.NewSignal(setting)
+			sel := components.NativeSelect(choice, executableOptions(setting, info)).OnChange(func() {
+				if choice.Peek() == chooseHerdr {
+					go a.chooseHerdrPath()
+				} else {
+					a.setHerdrPath(choice.Peek())
 				}
+				a.changed()
 			})
+			sel.Trigger.Key("select").Style(s.Width(settingsControl)).Label(locales.HerdrExecutable())
 		})
-	}
+	})
 }
 
 // executableOptions are Automatic, which shows the path it resolved to, the
@@ -191,27 +194,27 @@ func herdrCaption(info localHerdrInfo) string {
 
 // herdrRemotes lists the remotes that have herdr turned on with its state
 // there.
-func (a *app) herdrRemotes(c *ui.Context, p *palette) {
+func (a *app) herdrRemotes(p *palette) {
 	var rows []func()
 	for _, r := range a.remotes {
 		if r.Herdr {
-			rows = append(rows, func() { a.herdrRemoteRow(c, p, r) })
+			rows = append(rows, func() { a.herdrRemoteRow(p, r) })
 		}
 	}
-	settingsSection(c, p, locales.RemotesWithHerdr(), locales.RemotesWithHerdrCaption(), func() {
-		if raisedButton(c, p, "open-connections", nil, locales.OpenConnections()).Clicked() {
+	settingsSection(p, locales.RemotesWithHerdr(), locales.RemotesWithHerdrCaption(), func() {
+		raisedButton(p, "open-connections", nil, locales.OpenConnections()).OnClick(a.act(func() {
 			a.showSettingsPage(pageConnections)
-		}
+		}))
 	}, func() {
 		if len(rows) == 0 {
-			ui.Text(c, locales.NoHerdrRemotes()).FontSize(textSize(c, 11)).TextColor(p.textMuted)
+			ui.Text(locales.NoHerdrRemotes()).Style(s.FontSize(textSize(11)), s.TextColor(p.textMuted))
 			return
 		}
-		settingsCard(c, p, rows...)
+		settingsCard(p, rows...)
 	})
 }
 
-func (a *app) herdrRemoteRow(c *ui.Context, p *palette, r remote) {
+func (a *app) herdrRemoteRow(p *palette, r remote) {
 	st := a.herdrSetup.remotes[r.ID]
 	dot, text, action := p.offline, locales.HerdrChecking(), ""
 	var act func()
@@ -230,17 +233,17 @@ func (a *app) herdrRemoteRow(c *ui.Context, p *palette, r remote) {
 		text, action, act = locales.HerdrUnreachable(), locales.Retry(), func() { a.checkRemoteHerdr(r) }
 	case statusChecking:
 	}
-	ui.Row(c.Key(r.ID)).Padding(10, 12).Gap(12).AlignItems(ui.Center).Shrink(0).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, r.Name).FontSize(textSize(c, 13)).TextColor(p.text).SingleLine().Ellipsis("…")
-			ui.Text(c, remoteHerdrDetail(r, st)).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine().Ellipsis("…")
+	ui.Row().Key(r.ID).Style(s.Padding(10, 12), s.Gap(12), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(r.Name).Style(s.FontSize(textSize(13)), s.TextColor(p.text), s.SingleLine(true), s.Ellipsis("…"))
+			ui.Text(remoteHerdrDetail(r, st)).Style(s.FontSize(textSize(11)), s.TextColor(p.textMuted), s.SingleLine(true), s.Ellipsis("…"))
 		})
-		ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-			stateDot(c, dot)
-			ui.Text(c, text).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
+		ui.Row().Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			stateDot(dot)
+			ui.Text(text).Style(s.FontSize(textSize(11)), s.TextColor(p.textMuted), s.SingleLine(true))
 		})
-		if act != nil && raisedButton(c, p, "action", nil, action).Width(herdrActionColumn).Shrink(0).Clicked() {
-			act()
+		if act != nil {
+			raisedButton(p, "action", nil, action).Style(s.Width(herdrActionColumn), s.NoShrink(true)).OnClick(a.act(act))
 		}
 	})
 }

@@ -140,7 +140,7 @@ func clickButton(t *testing.T, tt *ui.Tester, label string) {
 	if !ok {
 		t.Fatalf("no %q button", label)
 	}
-	tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
 	tt.Advance(300 * time.Millisecond)
 }
 

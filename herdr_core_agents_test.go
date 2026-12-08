@@ -54,7 +54,7 @@ func TestHerdrCoreAgents(t *testing.T) {
 
 	setState("blocked")
 	setState("blocked")
-	if len(notes) != 1 || notes[0] != "foo · This computer · waiting for you" {
+	if len(notes) != 1 || notes[0] != "foo · "+(place{kind: placeLocal}).label()+" · waiting for you" {
 		t.Fatalf("notifications = %q", notes)
 	}
 	setState("working")
@@ -93,7 +93,7 @@ func TestHerdrCoreCommandFinishes(t *testing.T) {
 	f.cd("t2", "/home/dev/src/bar")
 	a.pollMuxNow(s)
 	waitFor(t, tt, func() bool { return len(notes) == 1 })
-	if notes[0] != "cargo: bar · This computer · finished" || coreAgentsStatus(mp, "t2") != agentIdle {
+	if notes[0] != "cargo: bar · "+(place{kind: placeLocal}).label()+" · finished" || coreAgentsStatus(mp, "t2") != agentIdle {
 		t.Fatalf("notes %q", notes)
 	}
 	show()

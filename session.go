@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/auron-labs/mygo/ui"
 )
 
 // What a session runs besides a local shell, whose kind is its localShell.key().
@@ -21,7 +23,7 @@ type tab struct {
 	panes []*pane
 	focus int
 	// split is the first pane's share of a split tab's width, in percent.
-	split float32
+	split *ui.Signal[float32]
 	// docSplit is the split, in percent, the layout document of a herdr-core
 	// tab last had; splitTimer waits to write a split that differs, and
 	// splitWait is the split it has waited on since it last changed.
@@ -100,6 +102,7 @@ func (s *session) tabMuted(t *tab) bool { return s.mutedPanes[paneKey(t.panes[0]
 func (a *app) toggleSessionMute(s *session) {
 	s.muted = !s.muted
 	a.saveSessions()
+	a.changed()
 }
 
 // toggleTabMute mutes or unmutes the notifications of a tab's agents.
@@ -114,6 +117,7 @@ func (a *app) toggleTabMute(s *session, t *tab) {
 		s.mutedPanes[key] = true
 	}
 	a.saveSessions()
+	a.changed()
 }
 
 // activeTab is the shown tab, or nil for a herdr session that has none yet.
@@ -199,6 +203,7 @@ func (a *app) openSession(pl place, kind, folder string) *session {
 	}
 	a.selectSession(s)
 	a.saveSessions()
+	a.changed()
 	return s
 }
 
@@ -213,7 +218,7 @@ func (a *app) addSession(pl place, kind, folder string) *session {
 // starts with the session's.
 func (a *app) addTab(s *session, dir string) {
 	a.nextID++
-	t := &tab{id: a.nextID, panes: []*pane{a.newPane(s, dir)}, split: 50}
+	t := &tab{id: a.nextID, panes: []*pane{a.newPane(s, dir)}, split: ui.NewSignal(float32(50))}
 	s.tabs = append(s.tabs, t)
 	s.active = len(s.tabs) - 1
 	a.focusTerminal = true
@@ -259,6 +264,7 @@ func (a *app) selectSession(s *session) {
 		a.ensureStarted(s)
 		a.filesFollow(a.activePane())
 	}
+	a.changed()
 }
 
 // ensureStarted starts the terminals of a session the first time it is shown,
@@ -312,6 +318,7 @@ func (a *app) closeSession(s *session) {
 		}
 	}
 	a.saveSessions()
+	a.changed()
 }
 
 // newTab opens a tab in s, in the folder the shown tab is in.
@@ -333,6 +340,7 @@ func (a *app) newTab(s *session) {
 	a.addTab(s, dir)
 	a.filesFollow(a.activePane())
 	a.saveSessions()
+	a.changed()
 }
 
 func (a *app) selectTab(s *session, i int) {
@@ -351,6 +359,7 @@ func (a *app) selectTab(s *session, i int) {
 	if s == a.selected {
 		a.filesFollow(a.activePane())
 	}
+	a.changed()
 }
 
 // closeTab closes a tab and its terminals, and the session with its last tab.
@@ -363,9 +372,11 @@ func (a *app) closeTab(s *session, t *tab) {
 	// in it, which the app can't see.
 	if a.prefs.Get().WarnBusy && (a.tabBusy(t) || isMux(s.kind)) {
 		a.closeAsk.s, a.closeAsk.t, a.closeOpen = s, t, true
+		a.changed()
 		return
 	}
 	a.removeTab(s, t)
+	a.changed()
 }
 
 // requestCloseSession closes a session the user asked to close, after asking
@@ -373,9 +384,11 @@ func (a *app) closeTab(s *session, t *tab) {
 func (a *app) requestCloseSession(s *session) {
 	if a.prefs.Get().WarnBusy && a.busyTabs(s) > 0 {
 		a.closeAsk.s, a.closeAsk.t, a.closeOpen = s, nil, true
+		a.changed()
 		return
 	}
 	a.closeSession(s)
+	a.changed()
 }
 
 // paneBusy is whether a command runs in a pane, or an agent works or waits for
@@ -440,6 +453,7 @@ func (a *app) closePane(s *session, t *tab, p *pane) {
 	}
 	if a.prefs.Get().WarnBusy && a.paneBusy(p) {
 		a.closeAsk.s, a.closeAsk.t, a.closeAsk.p, a.closeOpen = s, t, p, true
+		a.changed()
 		return
 	}
 	a.removePane(s, t, p)
@@ -484,6 +498,7 @@ func (a *app) toggleSplit() {
 	p := a.newPane(s, t.panes[0].dirNow())
 	t.panes, t.focus = append(t.panes, p), 1
 	a.start(p)
+	a.changed()
 }
 
 // reconnect starts a failed or ended pane again in place.

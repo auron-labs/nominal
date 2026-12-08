@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"maps"
 	"mygo-terminal/locales"
 	"slices"
@@ -346,20 +347,36 @@ func (s *shiftTap) update(now time.Time, shift, other bool) bool {
 
 // shortcuts runs the app's shortcuts and watches for two taps of Shift. It
 // stays out of the way while the Keyboard page records a key.
-func (a *app) shortcuts(c *ui.Context) {
-	mods := c.Modifiers()
-	if a.shift.update(c.Now(), mods&ui.Shift != 0, mods&^ui.Shift != 0 || len(c.KeysDown()) > 0) {
-		a.openPalette()
-	}
+func (a *app) shortcuts() {
+	c := ui.Current()
+	// The modifiers are a binding: it runs as they change, as a frame did
+	// before 1.0, which is how two taps of Shift are told.
+	ui.Watch(func() ui.Modifiers { return c.Modifiers() }, func(mods, _ ui.Modifiers) {
+		if a.shift.update(c.Now(), mods&ui.Shift != 0, mods&^ui.Shift != 0 || len(c.KeysDown()) > 0) {
+			a.openPalette()
+		}
+	})
 	if a.recording != "" && (!a.settingsOpen || a.settingsPage != pageKeyboard) {
 		a.recording = ""
 	}
 	if a.recording != "" {
 		return
 	}
-	for _, s := range shortcutActions {
-		if b := a.binding(s.id); s.run != nil && c.Shortcut(b.mods, b.key) {
-			s.run(a)
+	// The shortcuts follow the keymap: a change of it remakes them.
+	keyed(a, func() string { return fmt.Sprint(a.prefs.Get().Shortcuts) }, func(_ string) {
+		for _, act := range shortcutActions {
+			if act.run == nil {
+				continue
+			}
+			b := a.binding(act.id)
+			run := act.run
+			ui.Shortcut(b.mods, b.key, func() {
+				if a.recording != "" {
+					return
+				}
+				run(a)
+				a.changed()
+			})
 		}
-	}
+	})
 }

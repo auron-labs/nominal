@@ -8,13 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/auron-labs/mygo/framework/database"
 	"github.com/auron-labs/mygo/framework/secrets/memory"
 	"github.com/auron-labs/mygo/framework/state"
+	"github.com/auron-labs/mygo/ui"
 
 	mygomcp "github.com/auron-labs/mygo/mygomcp"
-	"github.com/auron-labs/mygo/ui"
 )
 
 // updateQueue stands in for Window.Update where a Tester runs the view: work
@@ -30,7 +31,7 @@ func (q *updateQueue) add(fn func()) {
 	q.mu.Unlock()
 }
 
-func (q *updateQueue) run() {
+func (q *updateQueue) run() bool {
 	q.mu.Lock()
 	pending := q.pending
 	q.pending = nil
@@ -38,11 +39,12 @@ func (q *updateQueue) run() {
 	for _, fn := range pending {
 		fn()
 	}
+	return len(pending) > 0
 }
 
 // headlessApp is the app over a throwaway database, with sample remotes, for
 // the MCP harness and the tests. It never touches the user's data.
-func headlessApp() (a *app, view func(*ui.Context), cleanup func(), err error) {
+func headlessApp() (a *app, view func(), cleanup func(), err error) {
 	dir, err := os.MkdirTemp("", "mygo-terminal-*")
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("create the sample database folder: %w", err)
@@ -54,10 +56,20 @@ func headlessApp() (a *app, view func(*ui.Context), cleanup func(), err error) {
 	cleanup = func() { _ = db.Close(); _ = os.RemoveAll(dir) }
 	q := &updateQueue{}
 	a = newApp(&store{db: db.SQL, secrets: memory.New()}, state.NewCell(defaultPreferences()))
-	a.update, a.herdrConfig = q.add, ""
-	view = func(c *ui.Context) {
-		q.run()
-		a.view(c)
+	a.dispatch, a.herdrConfig = q.add, ""
+	view = func() {
+		a.view()
+		// Work queued off the main thread waits for the next frame, as
+		// Window.Update runs it there.
+		c := ui.Current()
+		var drain func()
+		drain = func() {
+			if q.run() {
+				a.changed()
+			}
+			c.After(time.Millisecond, drain)
+		}
+		c.After(time.Millisecond, drain)
 	}
 	return a, view, cleanup, nil
 }
@@ -65,7 +77,7 @@ func headlessApp() (a *app, view func(*ui.Context), cleanup func(), err error) {
 func nativeFixture() mygomcp.Fixture {
 	return mygomcp.Fixture{
 		Name: appName, Width: 1280, Height: 800,
-		Factory: func() (func(*ui.Context), func(), error) {
+		Factory: func() (func(), func(), error) {
 			a, view, cleanup, err := headlessApp()
 			if err != nil {
 				return nil, nil, err

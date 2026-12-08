@@ -140,10 +140,14 @@ func herdrInstallPaths() []string {
 	return nil
 }
 
+// systemProgramDirs are the programDirs outside the home folder; tests empty
+// it to hide what this computer has installed.
+var systemProgramDirs = []string{"/opt/homebrew/bin", "/usr/local/bin"}
+
 // programDirs are where programs are often installed outside the PATH an app
 // started from the desktop, or a non-login shell, has.
 func programDirs(home string) []string {
-	return []string{filepath.Join(home, ".local", "bin"), filepath.Join(home, ".cargo", "bin"), filepath.Join(home, ".local", "share", "mise", "shims"), "/opt/homebrew/bin", "/usr/local/bin"}
+	return append([]string{filepath.Join(home, ".local", "bin"), filepath.Join(home, ".cargo", "bin"), filepath.Join(home, ".local", "share", "mise", "shims")}, systemProgramDirs...)
 }
 
 // findProgram locates a program on this computer: on the PATH, else in

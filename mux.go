@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/framework/errorreport"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // A multiplexer session shows the tmux or zellij sessions, or the herdr-core
@@ -363,6 +364,7 @@ func (a *app) pollMuxNow(s *session) {
 		default:
 		}
 	}
+	a.changed()
 }
 
 // muxAsync runs work against the host of s off the main thread and calls done
@@ -457,6 +459,7 @@ func (a *app) syncMuxSession(s *session) {
 		a.endFind()
 		a.filesFollow(a.activePane())
 	}
+	a.changed()
 }
 
 // syncCoreLost shows a pane whose terminal's program was lost as reconnecting:
@@ -523,12 +526,13 @@ func (a *app) showMuxWorkspace(s *session, id string) {
 	if s.started {
 		a.syncMuxSession(s)
 	}
+	a.changed()
 }
 
 // newMuxTabFor makes the tab that attaches to it and starts its terminal.
 func (a *app) newMuxTabFor(s *session, it muxItem) *tab {
 	a.nextID++
-	t := &tab{id: a.nextID, panes: []*pane{a.newMuxPane(s, it)}, split: 50, docSplit: 50}
+	t := &tab{id: a.nextID, panes: []*pane{a.newMuxPane(s, it)}, split: ui.NewSignal(float32(50)), docSplit: 50}
 	syncCoreSplit(t, it.splitPercent)
 	return t
 }
@@ -540,12 +544,12 @@ func syncCoreSplit(t *tab, percent int) {
 		return
 	}
 	if splitPercent(t) == t.docSplit {
-		t.split = float32(percent)
+		t.split.Set(float32(percent))
 	}
 	t.docSplit = percent
 }
 
-func splitPercent(t *tab) int { return int(math.Round(float64(t.split))) }
+func splitPercent(t *tab) int { return int(math.Round(float64(t.split.Get()))) }
 
 // coreSplitDelay is how long a split stays as it is before it is written.
 var coreSplitDelay = 500 * time.Millisecond
@@ -632,6 +636,8 @@ func (a *app) newMuxTab(s *session, dir, workspace string) {
 			}
 			s.tabs, s.active = nil, 0
 			s.workspace, s.pendingWorkspace = it.id, it.id
+			// The list holding it may have come already, with none to follow.
+			a.syncMuxSession(s)
 		}
 		i := slices.IndexFunc(s.tabs, func(t *tab) bool { return t.panes[0].muxID == it.id })
 		if i < 0 && s.kind == kindHerdrCore && workspace != "" {

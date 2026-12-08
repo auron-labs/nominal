@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -30,9 +31,9 @@ type herdrMouse struct {
 // pointer: herdr gets the presses beside the terminal's own selection, and
 // passes them on only when the pane's program asked for the mouse. The right
 // button opens the terminal's menu, and Shift keeps the pointer for selecting.
-func forwardHerdrMouse(c *ui.Context, view ui.Element, pn *pane) {
+func forwardHerdrMouse(view ui.Element, pn *pane) {
 	m, conn := &pn.mouse, pn.herdr
-	ui.Box(c.Key("mouse-scale")).Absolute().Size(1, 1).Draw(func(p *ui.Painter, _ ui.Rect) { m.scale = p.Scale() })
+	ui.Box().Key("mouse-scale").Style(s.Position(s.Absolute), s.Width(1), s.Height(1)).Draw(func(p *ui.Painter, _ ui.Rect) { m.scale = p.Scale() })
 
 	cell := func(x, y float32) (col, row int, ok bool) {
 		cellW, cellH := conn.cellSize()
@@ -78,25 +79,25 @@ func forwardHerdrMouse(c *ui.Context, view ui.Element, pn *pane) {
 		}
 	})
 
-	x, y, over := view.PointerPosition()
-	col, row, ok := cell(x, y)
-	if !ok {
-		return
-	}
-	if over {
+	view.OnPointerMove(func(x, y float32) {
+		col, row, ok := cell(x, y)
+		if !ok {
+			return
+		}
 		conn.pointAt(col, row) // where the wheel scrolls
-	}
-	if m.held == "" {
-		return
-	}
-	if _, pressed := view.PressedButton(); !pressed {
+		if m.held == "" {
+			return
+		}
+		if col != m.col || row != m.row {
+			m.col, m.row = col, row
+			conn.mouse("drag", m.held, col, row, m.modifiers)
+		}
+	})
+	view.OnPointer(func(ev ui.PointerEvent) {
 		// Let go outside the terminal, which observes no release there.
-		conn.mouse("up", m.held, m.col, m.row, m.modifiers)
-		m.held = ""
-		return
-	}
-	if col != m.col || row != m.row {
-		m.col, m.row = col, row
-		conn.mouse("drag", m.held, col, row, m.modifiers)
-	}
+		if ev.Kind == ui.PointerMove && ev.Button < 0 && m.held != "" {
+			conn.mouse("up", m.held, m.col, m.row, m.modifiers)
+			m.held = ""
+		}
+	})
 }

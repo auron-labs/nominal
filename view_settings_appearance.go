@@ -6,10 +6,12 @@ import (
 	"mygo-terminal/locales"
 	"runtime"
 	"slices"
+	"strconv"
 	"sync"
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/plugins/terminal"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -55,79 +57,64 @@ func (a *app) loadFonts() {
 	}()
 }
 
-func (a *app) appearancePage(c *ui.Context, p *palette) {
+func (a *app) appearancePage(p *palette) {
 	prefs := a.prefs.Get()
-	settingsSection(c, p, locales.Theme(), "", nil, func() {
-		settingsCard(c, p, func() {
-			settingsRow(c, p, "theme", locales.Appearance(), locales.ThemeSystemCaption(platformName()), func() {
-				theme := slices.Index(themeOrder, prefs.Theme)
+	settingsSection(p, locales.Theme(), "", nil, func() {
+		settingsCard(p, func() {
+			settingsRow(p, "theme", locales.Appearance(), locales.ThemeSystemCaption(platformName()), func() {
+				theme := a.prefChoice(slices.Index(themeOrder, prefs.Theme), func(p *preferences, i int) { p.Theme = themeOrder[i] })
 				labels := []string{locales.ThemeSystem(), locales.ThemeLight(), locales.ThemeDark()}
-				segmentedTrack(c, p, "theme", &theme, labels, locales.Appearance(), p.chrome, 32, 11).Width(settingsControl)
-				if next := themeOrder[theme]; next != prefs.Theme {
-					a.prefs.Update(func(p *preferences) { p.Theme = next })
-				}
+				segmentedTrack(p, "theme", theme, labels, locales.Appearance(), p.chrome, 32, 11).Style(style.Width(settingsControl))
 			})
 		})
 	})
-	settingsSection(c, p, locales.Fonts(), locales.FontsCaption(), nil, func() {
-		settingsCard(c, p,
-			a.fontRow(c, p, "ui-font", locales.InterfaceFont(), locales.InterfaceFontCaption(), locales.InterfaceFontSize(),
+	settingsSection(p, locales.Fonts(), locales.FontsCaption(), nil, func() {
+		settingsCard(p,
+			a.fontRow(p, "ui-font", locales.InterfaceFont(), locales.InterfaceFontCaption(), locales.InterfaceFontSize(),
 				prefs.UIFont, a.fonts.all, prefs.UIFontSize,
 				func(p *preferences, family string, size int) { p.UIFont, p.UIFontSize = family, size }),
-			a.fontRow(c, p, "terminal-font", locales.TerminalFont(), locales.TerminalFontCaption(), locales.TerminalFontSize(),
+			a.fontRow(p, "terminal-font", locales.TerminalFont(), locales.TerminalFontCaption(), locales.TerminalFontSize(),
 				prefs.TerminalFont, a.fonts.mono, prefs.TerminalFontSize,
 				func(p *preferences, family string, size int) { p.TerminalFont, p.TerminalFontSize = family, size }),
 			func() {
-				settingsRow(c, p, "line-height", locales.LineHeight(), "", func() {
-					height := prefs.LineHeight
-					components.NumberInput(c.Key("line-height"), &height, minLineHeight, maxLineHeight, 0.1).Width(settingsControl / 2).Label(locales.LineHeight())
-					if height != prefs.LineHeight {
-						a.prefs.Update(func(p *preferences) { p.LineHeight = height })
-					}
+				settingsRow(p, "line-height", locales.LineHeight(), "", func() {
+					height := a.quietPref(float64(prefs.LineHeight), func(p *preferences, v float64) { p.LineHeight = v })
+					components.NumberInput(height, minLineHeight, maxLineHeight, 0.1).Key("line-height").Style(style.Width(settingsControl / 2)).Label(locales.LineHeight())
 				})
 			},
-			a.switchRow(c, p, "ligatures", locales.Ligatures(), locales.LigaturesCaption(), prefs.Ligatures,
+			a.switchRow(p, "ligatures", locales.Ligatures(), locales.LigaturesCaption(), prefs.Ligatures,
 				func(p *preferences, v bool) { p.Ligatures = v }),
 		)
-		a.previewCard(c, prefs)
+		a.previewCard(p)
 	})
-	settingsSection(c, p, locales.TerminalSection(), "", nil, func() {
-		settingsCard(c, p,
+	settingsSection(p, locales.TerminalSection(), "", nil, func() {
+		settingsCard(p,
 			func() {
-				settingsRow(c, p, "theme-dark", locales.TerminalThemeDark(), locales.TerminalThemeDarkCaption(), func() {
-					a.themePicker(c, p, true, locales.TerminalThemeDark(), prefs.TerminalThemeDark, &a.themeQueryDark)
+				settingsRow(p, "theme-dark", locales.TerminalThemeDark(), locales.TerminalThemeDarkCaption(), func() {
+					a.themePicker(p, true, locales.TerminalThemeDark(), prefs.TerminalThemeDark, a.themeQueryDark)
 				})
 			},
 			func() {
-				settingsRow(c, p, "theme-light", locales.TerminalThemeLight(), locales.TerminalThemeLightCaption(), func() {
-					a.themePicker(c, p, false, locales.TerminalThemeLight(), prefs.TerminalThemeLight, &a.themeQueryLight)
+				settingsRow(p, "theme-light", locales.TerminalThemeLight(), locales.TerminalThemeLightCaption(), func() {
+					a.themePicker(p, false, locales.TerminalThemeLight(), prefs.TerminalThemeLight, a.themeQueryLight)
 				})
 			},
 			func() {
-				settingsRow(c, p, "cursor", locales.Cursor(), "", func() {
-					ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-						shape := slices.Index(cursorOrder, prefs.Cursor)
+				settingsRow(p, "cursor", locales.Cursor(), "", func() {
+					ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+						shape := a.prefChoice(slices.Index(cursorOrder, prefs.Cursor), func(p *preferences, i int) { p.Cursor = cursorOrder[i] })
 						labels := []string{locales.CursorBlock(), locales.CursorBar(), locales.CursorUnderline()}
-						segmentedTrack(c, p, "cursor", &shape, labels, locales.Cursor(), p.chrome, 32, 11).Width(settingsControl)
-						if next := cursorOrder[shape]; next != prefs.Cursor {
-							a.prefs.Update(func(p *preferences) { p.Cursor = next })
-						}
-						ui.Text(c, locales.CursorBlink()).FontSize(textSize(c, 11)).TextColor(p.textMuted)
-						blink := prefs.CursorBlink
-						settingsSwitch(c, p, &blink, locales.CursorBlink())
-						if blink != prefs.CursorBlink {
-							a.prefs.Update(func(p *preferences) { p.CursorBlink = blink })
-						}
+						segmentedTrack(p, "cursor", shape, labels, locales.Cursor(), p.chrome, 32, 11).Style(style.Width(settingsControl))
+						ui.Text(locales.CursorBlink()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted))
+						blink := a.prefBool(prefs.CursorBlink, func(p *preferences, v bool) { p.CursorBlink = v })
+						settingsSwitch(p, blink, locales.CursorBlink())
 					})
 				})
 			},
 			func() {
-				settingsRow(c, p, "scrollback", locales.Scrollback(), locales.ScrollbackCaption(), func() {
-					lines := float64(prefs.Scrollback)
-					components.NumberInput(c.Key("scrollback"), &lines, 0, maxScrollback, scrollbackStep).Width(settingsControl / 2).Label(locales.Scrollback())
-					if int(lines) != prefs.Scrollback {
-						a.prefs.Update(func(p *preferences) { p.Scrollback = int(lines) })
-					}
+				settingsRow(p, "scrollback", locales.Scrollback(), locales.ScrollbackCaption(), func() {
+					lines := a.quietPref(float64(prefs.Scrollback), func(p *preferences, v float64) { p.Scrollback = int(v) })
+					components.NumberInput(lines, 0, maxScrollback, scrollbackStep).Key("scrollback").Style(style.Width(settingsControl / 2)).Label(locales.Scrollback())
 				})
 			},
 		)
@@ -146,26 +133,25 @@ func platformName() string {
 }
 
 // fontRow is a row with a font menu and a size.
-func (a *app) fontRow(c *ui.Context, p *palette, key, title, caption, sizeLabel, family string, names []string, size int, set func(*preferences, string, int)) func() {
+func (a *app) fontRow(p *palette, key, title, caption, sizeLabel, family string, names []string, size int, set func(*preferences, string, int)) func() {
 	return func() {
-		settingsRow(c, p, key, title, caption, func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				choice := family
-				sel := components.Select(c.Key("family"), &choice)
-				sel.Trigger.Width(fontControl).Label(title).Children(func() { components.Text(c, family).SingleLine() })
+		settingsRow(p, key, title, caption, func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				choice := a.prefChoice(family, func(p *preferences, v string) { set(p, v, size) })
+				sel := components.Select(choice)
+				sel.Trigger.Key("family").Style(style.Width(fontControl)).Label(title).Children(func() {
+					ui.Text(func() string { return choice.Get() }).Style(style.SingleLine(true))
+				})
 				sel.Popup(func(panel ui.Element) {
-					panel.MaxHeight(320)
-					ui.Scroll(c).Shrink(1).Children(func() {
+					panel.Style(style.MaxHeight(320))
+					ui.ScrollView().Style(style.Shrink(1)).Children(func() {
 						for _, name := range names {
-							sel.Item(name).Children(func() { components.Text(c, name).SingleLine() })
+							sel.Item(name).Children(func() { components.Text(name).Style(style.SingleLine(true)) })
 						}
 					})
 				})
-				points := float64(size)
-				components.NumberInput(c.Key("size"), &points, minFontSize, maxFontSize, 1).Width(settingsControl / 2).Label(sizeLabel)
-				if choice != family || int(points) != size {
-					a.prefs.Update(func(p *preferences) { set(p, choice, int(points)) })
-				}
+				points := a.quietPref(float64(size), func(p *preferences, v float64) { set(p, family, int(v)) })
+				components.NumberInput(points, minFontSize, maxFontSize, 1).Key("size").Style(style.Width(settingsControl / 2)).Label(sizeLabel)
 			})
 		})
 	}
@@ -191,11 +177,16 @@ func (s *silentConn) Close() error                { s.once.Do(func() { close(s.d
 // previewCard shows a few lines in the terminal font, cursor and colours, as
 // the settings are now. The cursor is fixed when a terminal starts, so a
 // changed cursor makes a new one.
-func (a *app) previewCard(c *ui.Context, prefs preferences) {
-	if a.preview != nil && (a.preview.cursor != prefs.Cursor || a.preview.blink != prefs.CursorBlink) {
+func (a *app) previewCard(_ *palette) {
+	// The cursor is fixed when a terminal starts, so a changed cursor makes a
+	// new one: the card is remade only for that.
+	keyed(a, func() string {
+		a.rev.Get()
+		prefs := a.prefs.Get()
+		return prefs.Cursor + ":" + strconv.FormatBool(prefs.CursorBlink)
+	}, func(string) {
 		a.closePreview()
-	}
-	if a.preview == nil {
+		prefs := a.prefs.Get()
 		term, err := terminal.New(a.previewOptions())
 		if err != nil {
 			a.report(err)
@@ -203,11 +194,13 @@ func (a *app) previewCard(c *ui.Context, prefs preferences) {
 		}
 		term.Feed([]byte(previewSampleLines))
 		a.preview = &preview{term: term, cursor: prefs.Cursor, blink: prefs.CursorBlink}
-	}
-	row := float32(prefs.TerminalFontSize) * float32(prefs.LineHeight)
-	height := previewRows*row + 2*previewPadY + previewRowSlack
-	ui.Column(c).Height(height).Shrink(0).Radius(radiusSm).Clip().Label(locales.TerminalPreview()).Children(func() {
-		terminal.View(c, a.preview.term).Fill().IgnoreInput(true)
+		ui.Column().Style(style.Height(live(a, func() float32 {
+			prefs := a.prefs.Get()
+			row := float32(prefs.TerminalFontSize) * float32(prefs.LineHeight)
+			return previewRows*row + 2*previewPadY + previewRowSlack
+		})), style.NoShrink(true), style.Radius(radiusSm), style.Overflow(style.Clip)).Label(locales.TerminalPreview()).Children(func() {
+			terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill)).IgnoreInput(true)
+		})
 	})
 }
 

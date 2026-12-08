@@ -65,7 +65,7 @@ func fill(t *testing.T, tt *ui.Tester, label, text string) {
 	if !ok {
 		t.Fatalf("no %q field", label)
 	}
-	tt.ClickAt(field.Bounds.X+field.Bounds.W/2, field.Bounds.Y+field.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: field.Bounds.X + field.Bounds.W/2, Y: field.Bounds.Y + field.Bounds.H/2})
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type(text)
 }
@@ -95,7 +95,7 @@ func TestAddConnectAndRemoveRemote(t *testing.T) {
 	if !ok {
 		t.Fatal("no Add remote button")
 	}
-	tt.ClickAt(add.Bounds.X+add.Bounds.W/2, add.Bounds.Y+add.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: add.Bounds.X + add.Bounds.W/2, Y: add.Bounds.Y + add.Bounds.H/2})
 	waitFor(t, tt, func() bool { return !a.addOpen })
 	if len(a.remotes) != 1 || a.remotes[0].HostKey == "" {
 		t.Fatalf("remotes = %+v", a.remotes)
@@ -224,7 +224,7 @@ func TestToggleHerdrSavesRemote(t *testing.T) {
 	if !ok {
 		t.Fatal("no herdr switch")
 	}
-	tt.ClickAt(toggle.Bounds.X+toggle.Bounds.W/2, toggle.Bounds.Y+toggle.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: toggle.Bounds.X + toggle.Bounds.W/2, Y: toggle.Bounds.Y + toggle.Bounds.H/2})
 	waitFor(t, tt, func() bool { return a.remotes[0].Herdr })
 	saved, err := a.store.remotes(context.Background())
 	if err != nil || len(saved) != 1 || !saved[0].Herdr {
@@ -232,12 +232,22 @@ func TestToggleHerdrSavesRemote(t *testing.T) {
 	}
 }
 
+// uniqueShell is a shell no other shares its name with, so its card can be told
+// apart: macOS has both its own and Homebrew's zsh.
+func uniqueShell(t *testing.T, a *app) localShell {
+	t.Helper()
+	for _, sh := range a.shells {
+		if sh.distro() == "" && !slices.ContainsFunc(a.shells, func(o localShell) bool { return o.Name == sh.Name && o.key() != sh.key() }) {
+			return sh
+		}
+	}
+	t.Skip("no uniquely named shell installed")
+	return localShell{}
+}
+
 func TestHidingShellRemovesItFromNewSession(t *testing.T) {
 	a, tt := newTestApp(t)
-	if len(a.shells) == 0 {
-		t.Skip("no shells installed")
-	}
-	sh := a.shells[0]
+	sh := uniqueShell(t, a)
 	a.openSettings(pageConnections)
 	tt.Frame()
 
@@ -245,7 +255,7 @@ func TestHidingShellRemovesItFromNewSession(t *testing.T) {
 	if !ok {
 		t.Fatalf("no switch for %q", sh.Name)
 	}
-	tt.ClickAt(toggle.Bounds.X+toggle.Bounds.W/2, toggle.Bounds.Y+toggle.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: toggle.Bounds.X + toggle.Bounds.W/2, Y: toggle.Bounds.Y + toggle.Bounds.H/2})
 	waitFor(t, tt, func() bool { return a.hiddenShells[sh.key()] })
 	if hidden, err := a.store.hiddenShells(context.Background()); err != nil || !hidden[sh.key()] {
 		t.Fatalf("saved hidden shells: %v, %v", hidden, err)
@@ -328,10 +338,7 @@ func skipDetection(a *app) { a.muxFound = map[string][]string{"local": {}} }
 
 func TestNewSessionHidesHiddenShells(t *testing.T) {
 	a, tt := newTestApp(t)
-	if len(a.shells) == 0 {
-		t.Skip("no shells installed")
-	}
-	hidden := a.shells[0]
+	hidden := uniqueShell(t, a)
 	a.hiddenShells = map[string]bool{hidden.key(): true}
 	skipDetection(a)
 	a.openNewSession()
@@ -494,7 +501,7 @@ func TestSettingsChangePreferencesAndReturnToTerminal(t *testing.T) {
 	if !ok {
 		t.Fatal("no Ligatures switch")
 	}
-	tt.ClickAt(toggle.Bounds.X+toggle.Bounds.W/2, toggle.Bounds.Y+toggle.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: toggle.Bounds.X + toggle.Bounds.W/2, Y: toggle.Bounds.Y + toggle.Bounds.H/2})
 	tt.Advance(300 * time.Millisecond)
 	click(t, tt, "Underline")
 	got := a.prefs.Get()
@@ -580,8 +587,8 @@ func TestMiddleClickClosesATab(t *testing.T) {
 	if !ok {
 		t.Fatal("no tab shown")
 	}
-	tt.PressButton(2, closeBtn.X-30, closeBtn.Y+closeBtn.H/2)
-	tt.ReleaseButton(2, closeBtn.X-30, closeBtn.Y+closeBtn.H/2)
+	tt.PressButton(ui.Point{X: closeBtn.X - 30, Y: closeBtn.Y + closeBtn.H/2}, 2, 1)
+	tt.ReleaseButton(ui.Point{X: closeBtn.X - 30, Y: closeBtn.Y + closeBtn.H/2}, 2)
 	tt.Frame()
 	if len(s.tabs) != 1 || s.tabs[0] != kept {
 		t.Fatalf("%d tabs", len(s.tabs))
@@ -593,19 +600,18 @@ func TestDoubleClickingTheDividerEvensTheSplit(t *testing.T) {
 	s := a.openSession(place{kind: placeLocal}, "", "~")
 	a.toggleSplit()
 	tab := s.tabs[0]
-	tab.split = 30
+	tab.split.Set(30)
 	tt.Frame()
-	// The divider's position depends on the sidebar, so look for it.
-	for x := float32(0); x < 1280; x++ {
-		tt.ClickAt(x, 400)
-		tt.ClickAt(x, 400)
-		if tab.split == 50 {
-			return
-		}
-		tab.split = 30
-		tt.Frame()
+	div, ok := tt.AccessNamed("Divider")
+	if !ok {
+		t.Fatal("no divider")
 	}
-	t.Fatal("split not reset")
+	at := ui.Point{X: div.Bounds.X + div.Bounds.W/2, Y: div.Bounds.Y + div.Bounds.H/2}
+	tt.PressButton(at, 0, 2)
+	tt.ReleaseButton(at, 0)
+	if tab.split.Get() != 50 {
+		t.Fatalf("split = %v after a double click", tab.split.Get())
+	}
 }
 
 func TestLocalCommandFinishes(t *testing.T) {

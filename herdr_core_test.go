@@ -130,7 +130,7 @@ func TestHerdrCoreRenameWorkspace(t *testing.T) {
 		if err := tt.RightClick(from); err != nil {
 			t.Fatal(err)
 		}
-		if err := tt.ChooseMenuItem("Rename workspace"); err != nil {
+		if err := tt.Click("Rename workspace"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Advance(300 * time.Millisecond)
@@ -287,7 +287,7 @@ func TestHerdrCoreLayoutSurvivesAFreshSession(t *testing.T) {
 
 	// A drag is written once, after it ends.
 	a.selectTab(s, 1)
-	s.tabs[1].split = 30
+	s.tabs[1].split.Set(30)
 	waitFor(t, tt, func() bool {
 		tt.Frame()
 		w := f.layout().workspace("t1")
@@ -302,8 +302,8 @@ func TestHerdrCoreLayoutSurvivesAFreshSession(t *testing.T) {
 	}
 
 	a2, tt2, s2 := layoutOf(t, f, 2)
-	if len(a2.mux[muxKey(s2)].workspaces) != 2 || len(s2.tabs[1].panes) != 2 || s2.tabs[1].split != 30 || s2.tabs[1].panes[1].muxID != "t3" {
-		t.Fatalf("tabs %v, split %v", tabLabels(a2, s2), s2.tabs[1].split)
+	if len(a2.mux[muxKey(s2)].workspaces) != 2 || len(s2.tabs[1].panes) != 2 || s2.tabs[1].split.Get() != 30 || s2.tabs[1].panes[1].muxID != "t3" {
+		t.Fatalf("tabs %v, split %v", tabLabels(a2, s2), s2.tabs[1].split.Get())
 	}
 	tt2.Frame()
 }
@@ -349,8 +349,8 @@ func TestHerdrCoreLayoutFollowsOtherClients(t *testing.T) {
 		{ID: "t1", Tabs: []layoutTab{{Panes: []string{"t1", "t2"}, Split: 70}}},
 	}})
 	waitFor(t, tt, func() bool { return len(s.tabs) == 1 && len(s.tabs[0].panes) == 2 })
-	if s.tabs[0].split != 70 {
-		t.Fatalf("split %v", s.tabs[0].split)
+	if s.tabs[0].split.Get() != 70 {
+		t.Fatalf("split %v", s.tabs[0].split.Get())
 	}
 }
 

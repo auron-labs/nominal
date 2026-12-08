@@ -10,6 +10,7 @@ import (
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -26,37 +27,35 @@ const (
 // remoteLabels are the presets of a remote's environment label, "" being none.
 var remoteLabels = []string{"", "dev", "staging", labelProd}
 
-func (a *app) connectionsPage(c *ui.Context, p *palette) {
-	here := place{kind: placeLocal}.label()
-	settingsSection(c, p, locales.LocalShells(), locales.LocalShellsCaption(here), func() {
-		ui.Row(c).Gap(8).Shrink(0).Children(func() {
-			if raisedButton(c, p, "add-shell", nil, locales.AddShell()).Clicked() {
-				go a.chooseShell()
+func (a *app) connectionsPage(p *palette) {
+	a.dynamic(func() {
+		here := place{kind: placeLocal}.label()
+		settingsSection(p, locales.LocalShells(), locales.LocalShellsCaption(here), func() {
+			ui.Row().Style(style.Gap(8), style.NoShrink(true)).Children(func() {
+				raisedButton(p, "add-shell", nil, locales.AddShell()).OnClick(func() {
+					go a.chooseShell()
+				})
+				raisedButton(p, "rescan", nil, locales.Rescan()).Disabled(a.scanning).OnClick(a.act(a.rescanShells))
+			})
+		}, func() {
+			rows := make([]func(), len(a.shells))
+			for i, sh := range a.shells {
+				rows[i] = func() { a.shellRow(p, sh) }
 			}
-			if raisedButton(c, p, "rescan", nil, locales.Rescan()).Disabled(a.scanning).Clicked() {
-				a.rescanShells()
-			}
+			settingsCard(p, rows...)
 		})
-	}, func() {
-		rows := make([]func(), len(a.shells))
-		for i, sh := range a.shells {
-			rows[i] = func() { a.shellRow(c, p, sh) }
+		caption := locales.NoRemotes()
+		if len(a.remotes) > 0 {
+			caption = locales.RemotesSaved(len(a.remotes))
 		}
-		settingsCard(c, p, rows...)
-	})
-	caption := locales.NoRemotes()
-	if len(a.remotes) > 0 {
-		caption = locales.RemotesSaved(len(a.remotes))
-	}
-	settingsSection(c, p, locales.PlacesRemotes(), caption, func() {
-		if primaryButton(c, "add-remote", locales.AddRemote(), nil).Clicked() {
-			a.openAddRemote()
-		}
-	}, func() {
-		if len(a.remotes) == 0 {
-			return
-		}
-		a.remoteTable(c, p)
+		settingsSection(p, locales.PlacesRemotes(), caption, func() {
+			primaryButton("add-remote", locales.AddRemote(), nil).OnClick(a.act(a.openAddRemote))
+		}, func() {
+			if len(a.remotes) == 0 {
+				return
+			}
+			a.remoteTable(p)
+		})
 	})
 }
 
@@ -139,7 +138,7 @@ func (a *app) setShellHidden(key string, hidden bool) {
 	})
 }
 
-func (a *app) shellRow(c *ui.Context, p *palette, sh localShell) {
+func (a *app) shellRow(p *palette, sh localShell) {
 	hidden := a.hiddenShells[sh.key()]
 	title, detail := p.text, p.textMuted
 	if hidden {
@@ -149,35 +148,39 @@ func (a *app) shellRow(c *ui.Context, p *palette, sh localShell) {
 	if hidden {
 		state = locales.ShellHidden()
 	}
-	ui.Row(c.Key(sh.key())).Padding(8, 12).Gap(12).AlignItems(ui.Center).Shrink(0).Children(func() {
-		iconTile(c, p, shellIcon(&sh), title)
-		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, sh.Name).FontSize(textSize(c, 13)).FontWeight(500).TextColor(title).SingleLine().Ellipsis("…").MinWidth(0)
+	ui.Row().Key(sh.key()).Style(style.Padding(8, 12), style.Gap(12), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+		iconTile(p, shellIcon(&sh), title)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text(sh.Name).Style(style.FontSize(textSize(13)), style.FontWeight(500), style.TextColor(title), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 				if sh.Default {
-					ui.Row(c).Height(16).Padding(0, 6).Radius(radiusXs).Border(1, p.border).AlignItems(ui.Center).Shrink(0).Children(func() {
-						ui.Text(c, locales.DefaultChip()).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
+					ui.Row().Style(style.Height(16), style.Padding(0, 6), style.Radius(radiusXs), style.BorderWidth(1), style.BorderColor(p.border), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+						ui.Text(locales.DefaultChip()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
 					})
 				}
 			})
-			ui.Text(c, middleTruncate(sh.detail(), shellDetailMax)).FontSize(textSize(c, 11)).TextColor(detail).SingleLine().Ellipsis("…")
+			ui.Text(middleTruncate(sh.detail(), shellDetailMax)).Style(style.FontSize(textSize(11)), style.TextColor(detail), style.SingleLine(true), style.Ellipsis("…"))
 		})
-		ui.Text(c, state).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine().Shrink(0)
-		shown := !hidden
-		settingsSwitch(c, p, &shown, locales.ShowShell(sh.Name))
-		if shown == hidden {
-			a.setShellHidden(sh.key(), !shown)
-		}
-		if sh.Custom && components.IconButton(c.Key("remove-shell"), lucide.Trash(), locales.RemoveShell(sh.Name), components.IconButtonPlain).Size(28, 28).Clicked() {
-			a.removeCustomShell(sh.Path)
+		ui.Text(state).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.NoShrink(true))
+		shown := ui.NewSignal(!hidden)
+		ui.Watch(shown.Get, func(v, _ bool) {
+			if v == hidden {
+				a.setShellHidden(sh.key(), !v)
+			}
+		})
+		settingsSwitch(p, shown, locales.ShowShell(sh.Name))
+		if sh.Custom {
+			components.IconButton(lucide.Trash(), locales.RemoveShell(sh.Name), components.IconButtonPlain).Key("remove-shell").OnClick(a.act(func() {
+				a.removeCustomShell(sh.Path)
+			}))
 		}
 	})
 }
 
 // iconTile is the rounded square that holds a row's icon.
-func iconTile(c *ui.Context, p *palette, icon *ui.SVG, color ui.Color) {
-	ui.Row(c).Size(rowTile, rowTile).Shrink(0).Center().Radius(radiusSm).Background(p.raised).Children(func() {
-		ui.Icon(c, icon).Size(16, 16).TextColor(color)
+func iconTile(p *palette, icon *ui.SVG, color style.Color) {
+	ui.Row().Style(style.Width(rowTile), style.Height(rowTile), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(radiusSm), style.Background(p.raised)).Children(func() {
+		ui.Icon(icon).Style(style.Width(16), style.Height(16), style.TextColor(color))
 	})
 }
 
@@ -193,53 +196,55 @@ func middleTruncate(s string, limit int) string {
 	return string(r[:head]) + "…" + string(r[n-(limit-1-head):])
 }
 
-func (a *app) remoteTable(c *ui.Context, p *palette) {
-	ui.Column(c.Key("remotes")).Gap(6).Children(func() {
+func (a *app) remoteTable(p *palette) {
+	ui.Column().Key("remotes").Style(style.Gap(6)).Children(func() {
 		header := func(text string) {
-			ui.Text(c, text).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
+			ui.Text(text).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
 		}
-		ui.Row(c).Padding(0, 12).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Row(c).Grow(1).MinWidth(0).PaddingLeft(rowTile + 12).Children(func() { header(locales.FieldHost()) })
-			ui.Row(c).Width(labelColumn).Shrink(0).Children(func() { header(locales.FieldLabel()) })
-			ui.Row(c).Width(herdrColumn).Shrink(0).Children(func() { header(kindHerdr) })
-			ui.Box(c).Width(actionsColumn).Shrink(0)
+		ui.Row().Style(style.Padding(0, 12), style.Gap(12), style.Align(style.Center)).Children(func() {
+			ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Padding(0, 0, 0, rowTile+12)).Children(func() { header(locales.FieldHost()) })
+			ui.Row().Style(style.Width(labelColumn), style.NoShrink(true)).Children(func() { header(locales.FieldLabel()) })
+			ui.Row().Style(style.Width(herdrColumn), style.NoShrink(true)).Children(func() { header(kindHerdr) })
+			ui.Box().Style(style.Width(actionsColumn), style.NoShrink(true))
 		})
 		rows := make([]func(), len(a.remotes))
 		for i, r := range a.remotes {
-			rows[i] = func() { a.remoteRow(c, p, r) }
+			rows[i] = func() { a.remoteRow(p, r) }
 		}
-		settingsCard(c, p, rows...)
+		settingsCard(p, rows...)
 	})
 }
 
-func (a *app) remoteRow(c *ui.Context, p *palette, r remote) {
-	ui.Row(c.Key(r.ID)).Padding(8, 12).Gap(12).AlignItems(ui.Center).Shrink(0).Children(func() {
-		iconTile(c, p, lucide.Server(), p.text)
-		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			ui.Text(c, r.Name).FontSize(textSize(c, 13)).FontWeight(500).TextColor(p.text).SingleLine().Ellipsis("…")
-			ui.Text(c, r.address()).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine().Ellipsis("…")
+func (a *app) remoteRow(p *palette, r remote) {
+	ui.Row().Key(r.ID).Style(style.Padding(8, 12), style.Gap(12), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+		iconTile(p, lucide.Server(), p.text)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+			ui.Text(r.Name).Style(style.FontSize(textSize(13)), style.FontWeight(500), style.TextColor(p.text), style.SingleLine(true), style.Ellipsis("…"))
+			ui.Text(r.address()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.Ellipsis("…"))
 		})
-		ui.Row(c).Width(labelColumn).Shrink(0).Children(func() {
+		ui.Row().Style(style.Width(labelColumn), style.NoShrink(true)).Children(func() {
 			if r.Label == "" {
-				ui.Text(c, locales.LabelNone()).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
+				ui.Text(locales.LabelNone()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
 				return
 			}
-			labelChip(c, p, r.Label)
+			labelChip(p, r.Label)
 		})
-		ui.Row(c).Width(herdrColumn).Shrink(0).Children(func() {
-			on := r.Herdr
-			settingsSwitch(c, p, &on, locales.HerdrOn(r.Name))
-			if on != r.Herdr {
-				a.setRemoteHerdr(r.ID, on)
-			}
+		ui.Row().Style(style.Width(herdrColumn), style.NoShrink(true)).Children(func() {
+			on := ui.NewSignal(r.Herdr)
+			ui.Watch(on.Get, func(v, _ bool) {
+				if v != r.Herdr {
+					a.setRemoteHerdr(r.ID, v)
+				}
+			})
+			settingsSwitch(p, on, locales.HerdrOn(r.Name))
 		})
-		ui.Row(c).Width(actionsColumn).Shrink(0).Gap(4).Children(func() {
-			if components.IconButton(c.Key("edit"), lucide.Pencil(), locales.EditRemoteName(r.Name), components.IconButtonPlain).Size(28, 28).Clicked() {
+		ui.Row().Style(style.Width(actionsColumn), style.NoShrink(true), style.Gap(4)).Children(func() {
+			components.IconButton(lucide.Pencil(), locales.EditRemoteName(r.Name), components.IconButtonPlain).Key("edit").OnClick(a.act(func() {
 				a.openEditRemote(r)
-			}
-			if components.IconButton(c.Key("remove"), lucide.Trash(), locales.RemoveRemote(r.Name), components.IconButtonPlain).Size(28, 28).Clicked() {
+			}))
+			components.IconButton(lucide.Trash(), locales.RemoveRemote(r.Name), components.IconButtonPlain).Key("remove").OnClick(a.act(func() {
 				a.removing, a.removeOpen = r, true
-			}
+			}))
 		})
 	})
 }

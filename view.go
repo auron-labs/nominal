@@ -12,6 +12,7 @@ import (
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/plugins/terminal"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -33,90 +34,136 @@ const (
 
 // view builds the window: the sidebar and, beside it, the title bar, the tab
 // bar and the panel, as one dark L-shape around a lighter panel.
-func (a *app) view(c *ui.Context) {
-	p := applyTheme(c, a.prefs.Get())
+func (a *app) view() {
+	c := ui.Current()
+	if a.rev == nil {
+		a.rev = ui.NewSignal(0)
+		// A preference changed shows: the settings read it.
+		a.prefs.Subscribe(func(preferences) { a.update(func() {}) })
+	}
+	keyed(a, func() bool { return c.Theme().Dark }, func(bool) {
+		a.viewIn(paletteFor())
+	})
+}
+
+// viewIn builds the window's elements in appearance p.
+func (a *app) viewIn(p *palette) {
+	c := ui.Current()
+	applyTheme(a.prefs.Get())
 	c.SetMenuPresentation(ui.PopoverMenus)
-	a.applyTerminalPrefs()
-	a.applyTerminalTheme()
-	if title := a.windowTitle(); title != a.shownTitle && a.win != nil {
+	a.everyChange(func() {
+		a.applyTerminalPrefs()
+		a.applyTerminalTheme()
+		a.watchShown()
+		a.syncLoads()
+		follow(a, &a.git, "the git changes", readGit)
+		follow(a, &a.pitchfork, "the pitchfork project", readPitchfork)
+	})
+	a.followWindowTitle()
+	a.followPreview()
+	a.followFind()
+	a.shortcuts()
+	ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.chrome), style.Align(style.Stretch)).Children(func() {
+		a.when(func() bool { return !a.sidebarHidden }, func() { a.sidebar(p) })
+		ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+			a.titleBar(p)
+			a.when(func() bool { return a.settingsOpen }, func() { a.settings(p) }, func() {
+				a.when(func() bool { return a.selected != nil }, func() { a.tabBar(p, a.selected) })
+				a.panel(p)
+			})
+		})
+	})
+	a.dialogs(p)
+	a.followFailure()
+	components.Toasts()
+}
+
+// followWindowTitle keeps the window's title on the shown tab.
+func (a *app) followWindowTitle() {
+	a.setWindowTitle()
+	ui.Watch(func() string {
+		a.rev.Get()
+		return a.windowTitle()
+	}, func(string, string) { a.setWindowTitle() })
+}
+
+func (a *app) setWindowTitle() {
+	title := a.windowTitle()
+	if title != a.shownTitle && a.win != nil {
 		a.shownTitle = title
 		a.win.SetTitle(title)
 	}
-	if !a.settingsOpen || a.settingsPage != pageAppearance {
+}
+
+// followPreview closes the Appearance page's theme preview once the page is
+// left.
+func (a *app) followPreview() {
+	shown := func() bool { return a.settingsOpen && a.settingsPage == pageAppearance }
+	reset := func(on bool) {
+		if on {
+			return
+		}
 		a.closePreview()
 		a.setThemePreview(false, "", false)
 		a.setThemePreview(true, "", false)
 	}
-	a.shortcuts(c)
-	a.watchShown()
-	a.syncLoads()
-	follow(a, &a.git, "the git changes", readGit)
-	follow(a, &a.pitchfork, "the pitchfork project", readPitchfork)
-	ui.Row(c).Fill().Background(p.chrome).AlignItems(ui.Stretch).Children(func() {
-		if !a.sidebarHidden {
-			a.sidebar(c, p)
+	reset(shown())
+	ui.Watch(func() bool {
+		a.rev.Get()
+		return shown()
+	}, func(on, _ bool) { reset(on) })
+}
+
+// followFailure shows an action's error as a toast.
+func (a *app) followFailure() {
+	ui.Watch(func() string {
+		a.rev.Get()
+		return a.failure
+	}, func(msg, _ string) {
+		if msg == "" {
+			return
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			a.titleBar(c, p)
-			if a.settingsOpen {
-				a.settings(c, p)
-				return
-			}
-			if a.selected != nil {
-				a.tabBar(c, p, a.selected)
-			}
-			a.panel(c, p)
-		})
-	})
-	a.dialogs(c, p)
-	if a.failure != "" {
-		c.Toast(a.failure)
+		ui.Current().Toast(msg)
 		a.failure = ""
-	}
-	components.Toasts(c)
+		// Let the watch see it handled, so the same error toasts again.
+		a.changed()
+	})
 }
 
 // titleBar names the shown session and holds the toolbar and, off macOS, the
 // window controls. Its empty space drags the window.
-func (a *app) titleBar(c *ui.Context, p *palette) {
-	right := float32(8)
-	left := float32(8)
-	if runtime.GOOS == "darwin" {
-		right = max(right, c.TitleBar().Right+8)
-		if a.sidebarHidden {
-			left = max(left, c.TitleBar().Left+8)
-		}
-	}
-	s := a.selected
-	if a.settingsOpen {
-		s = nil
-	}
-	ui.Row(c).Height(titleBarHeight).Shrink(0).AlignItems(ui.Center).DragWindow().Children(func() {
-		ui.Row(c).Grow(1).MinWidth(0).Padding(0, 0, 0, left).Gap(8).AlignItems(ui.Center).Children(func() {
-			if a.sidebarHidden {
-				a.sidebarToggle(c)
+func (a *app) titleBar(p *palette) {
+	c := ui.Current()
+	tb := ui.Untrack(func() ui.TitleBar { return c.TitleBar().Get() })
+	right := max(float32(8), tb.Right+8)
+	ui.Row().Style(style.Height(titleBarHeight), style.NoShrink(true), style.Align(style.Center)).DragWindow().Children(func() {
+		ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(8), style.Align(style.Center), style.Dynamic(func() style.Attr {
+			a.rev.Get()
+			left := float32(8)
+			if runtime.GOOS == "darwin" && a.sidebarHidden {
+				left = max(left, tb.Left+8)
 			}
-			if a.settingsOpen {
-				ui.Text(c, locales.Settings()).FontSize(textSize(c, 13)).FontWeight(600).TextColor(p.text).SingleLine().Role(ui.RoleHeading)
-			}
-			if s == nil {
-				return
-			}
-			ui.Text(c, s.title()).FontSize(textSize(c, 13)).FontWeight(600).TextColor(p.text).SingleLine().Ellipsis("…").Role(ui.RoleHeading)
-			ui.Text(c, a.sessionCaption(s)).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine().Ellipsis("…").MinWidth(0)
-		})
-		if s != nil {
-			ui.Row(c).Shrink(0).Height(28).Gap(8).MarginRight(right).Children(func() {
-				if s.kind == kindHerdr {
-					a.viewSwitch(c, p)
-				}
-				a.pitchforkButton(c, p)
-				a.changesButton(c, p)
-				a.toolbar(c)
+			return style.Padding(0, 0, 0, left)
+		})).Children(func() {
+			a.when(func() bool { return a.sidebarHidden }, a.sidebarToggle)
+			a.when(func() bool { return a.settingsOpen }, func() {
+				ui.Text(locales.Settings()).Style(style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true)).Role(ui.RoleHeading)
 			})
-		}
+			a.when(func() bool { return a.selected != nil && !a.settingsOpen }, func() {
+				ui.Text(live(a, func() string { return a.selected.title() })).Style(style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleHeading)
+				ui.Text(live(a, func() string { return a.sessionCaption(a.selected) })).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+			})
+		})
+		a.when(func() bool { return a.selected != nil && !a.settingsOpen }, func() {
+			ui.Row().Style(style.NoShrink(true), style.Height(28), style.Gap(8), style.Margin(0, right, 0, 0)).Children(func() {
+				a.when(func() bool { return a.selected.kind == kindHerdr }, func() { a.viewSwitch(p) })
+				a.pitchforkButton(p)
+				a.changesButton(p)
+				a.toolbar()
+			})
+		})
 		if runtime.GOOS != "darwin" {
-			a.windowControls(c, p)
+			a.windowControls(p)
 		}
 	})
 }
@@ -130,83 +177,81 @@ func (a *app) sessionCaption(s *session) string {
 }
 
 // tabBar holds the session's tabs.
-func (a *app) tabBar(c *ui.Context, p *palette, s *session) {
-	ui.Row(c).Height(tabBarHeight).Shrink(0).Padding(8, 0, 0, 8).Gap(2).AlignItems(ui.Start).DragWindow().Children(func() {
-		// A tab closed from its own row removes itself from s.tabs mid-loop.
-		for i, t := range slices.Clone(s.tabs) {
-			a.tabView(c, p, s, i, t)
-		}
-		a.newTabButton(c, s)
+func (a *app) tabBar(p *palette, s *session) {
+	ui.Row().Style(style.Height(tabBarHeight), style.NoShrink(true), style.Padding(8, 0, 0, 8), style.Gap(2), style.Align(style.Start)).DragWindow().Children(func() {
+		ui.For(live(a, func() []*tab { return slices.Clone(s.tabs) }), func(t *tab) int { return t.id }, func(t *tab) {
+			a.dynamic(func() { a.tabView(p, t) })
+		})
+		a.newTabButton(s)
 	})
 }
 
-func (a *app) tabView(c *ui.Context, p *palette, s *session, i int, t *tab) {
+func (a *app) tabView(p *palette, t *tab) {
+	s := a.selected
+	if s == nil {
+		return
+	}
+	i := slices.Index(s.tabs, t)
+	if i < 0 {
+		return
+	}
 	active := i == s.active
 	pn := t.active()
 	title, isPath := a.tabLabel(pn)
-	tb := ui.ButtonBase(c.Key(t.id)).Width(tabWidth).Shrink(1).MinWidth(96).Height(tabHeight).
-		Padding(0, 10, 0, 14).Gap(8).AlignItems(ui.Center).Radius(radiusMd, radiusMd, 0, 0).
+	tb := ui.ButtonBase().Key(t.id).Style(style.Width(tabWidth), style.MinWidth(96), style.Height(tabHeight), style.Padding(0, 10, 0, 14), style.Gap(8), style.Align(style.Center), style.Justify(style.Center), style.Radius(radiusMd, radiusMd, 0, 0), style.Hover(style.Background(p.hover))).
 		Label(title).AccessSelected(active).Role(ui.RoleTab)
-	bg := ui.Transparent
-	switch {
-	case active:
-		bg = p.panel
-	case tb.Hovered():
-		bg = p.hover
+	if active {
+		tb.Style(style.Background(p.panel))
 	}
-	tb.Background(bg)
-	if tb.Clicked() {
-		a.selectTab(s, i)
-	}
-	tb.HandleInput(func(ev ui.InputEvent) bool {
-		if ev.Kind != ui.InputPointerUp || ev.Button != 2 || ev.Canceled {
-			return false
+	tb.OnClick(a.act(func() {
+		if i := slices.Index(s.tabs, t); i >= 0 {
+			a.selectTab(s, i)
 		}
-		a.closeTab(s, t)
-		return true
+	}))
+	tb.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Button == 2 {
+			a.update(func() { a.closeTab(s, t) })
+		}
 	})
 	tb.PopoverMenu(func(m *ui.Menu) {
-		if m.Item(locales.Reconnect()).Disabled(pn.status == statusConnecting || pn.status == statusConnected).Chosen() {
+		m.Item(locales.Reconnect()).Disabled(pn.status == statusConnecting || pn.status == statusConnected).OnClick(func() {
 			a.reconnect(pn)
+		})
+		if hasWorkspaces(s.kind) {
+			m.Item(muteLabel(s.tabMuted(t))).OnClick(a.act(func() { a.toggleTabMute(s, t) }))
 		}
-		if hasWorkspaces(s.kind) && m.Item(muteLabel(s.tabMuted(t))).Chosen() {
-			a.toggleTabMute(s, t)
-		}
-		if m.Item(locales.CloseTab()).Chosen() {
+		m.Item(locales.CloseTab()).OnClick(a.act(func() {
 			a.closeTab(s, t)
-		}
+		}))
 	})
 	tb.Children(func() {
 		iconColor := p.textMuted
 		if active {
 			iconColor = p.text
 		}
-		ui.Icon(c, a.tabIcon(s, pn)).Size(12, 12).TextColor(iconColor).Shrink(0)
-		label := ui.Text(c, title).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").FontSize(textSize(c, 12))
+		ui.Icon(a.tabIcon(s, pn)).Style(style.Width(12), style.Height(12), style.TextColor(iconColor), style.NoShrink(true))
+		label := ui.Text(title).Style(style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"), style.FontSize(textSize(12)))
 		if isPath {
 			label.TruncateStart()
 		}
 		if active {
-			label.FontWeight(600).TextColor(p.text)
+			label.Style(style.FontWeight(600), style.TextColor(p.text))
 		} else {
-			label.FontWeight(500).TextColor(p.textMuted)
+			label.Style(style.FontWeight(500), style.TextColor(p.textMuted))
 		}
 		if s.tabMuted(t) {
-			mutedMark(c, p)
+			mutedMark(p)
 		}
 		if slices.ContainsFunc(t.panes, a.paneRunning) {
-			stateDot(c, p.connected)
+			stateDot(p.connected)
 		}
-		closeColor := p.iconFaint
-		closeBtn := ui.ButtonBase(c.Key("close")).Size(18, 18).Radius(4).Center().Label(locales.CloseTab()).Shrink(0)
-		if closeBtn.Hovered() {
-			closeBtn.Background(p.hover.Mix(p.text, 0.08))
-			closeColor = p.text
-		}
-		closeBtn.Children(func() { ui.Icon(c, lucide.X()).Size(14, 14).TextColor(closeColor) })
-		if closeBtn.Clicked() {
+		closeBtn := ui.ButtonBase().Key("close").Style(style.Width(18), style.Height(18), style.Radius(4), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Hover(style.Background(p.hover.Mix(p.text, 0.08)))).Label(locales.CloseTab())
+		closeBtn.Children(func() {
+			ui.Icon(lucide.X()).Style(style.Width(14), style.Height(14), style.TextColor(p.iconFaint))
+		})
+		closeBtn.OnClick(a.act(func() {
 			a.closeTab(s, t)
-		}
+		}))
 	})
 }
 
@@ -275,7 +320,7 @@ func (a *app) windowTitle() string {
 	return a.selected.title()
 }
 
-func statusColor(p *palette, s paneStatus) ui.Color {
+func statusColor(p *palette, s paneStatus) style.Color {
 	switch s {
 	case statusConnected:
 		return p.connected
@@ -289,15 +334,15 @@ func statusColor(p *palette, s paneStatus) ui.Color {
 }
 
 // toolbar is the files button and the menu of the shown tab's actions.
-func (a *app) toolbar(c *ui.Context) {
-	files := components.IconButton(c.Key("files"), lucide.FolderOpen(), locales.Files(), components.IconButtonPlain).Size(28, 28).AccessSelected(a.filesOpen)
-	if a.filesOpen {
-		files.Background(c.Theme().SurfaceHover)
-	}
-	if files.Clicked() {
-		a.toggleFiles()
-	}
-	components.IconButton(c.Key("more"), lucide.Ellipsis(), locales.More(), components.IconButtonPlain).Size(28, 28).PopoverMenuButton(a.tabMenu)
+func (a *app) toolbar() {
+	a.dynamic(func() {
+		files := components.IconButton(lucide.FolderOpen(), locales.Files(), components.IconButtonPlain).Key("files").AccessSelected(a.filesOpen)
+		if a.filesOpen {
+			files.Style(style.Background(style.Palette.SurfaceHover))
+		}
+		files.OnClick(a.act(a.toggleFiles))
+		components.IconButton(lucide.Ellipsis(), locales.More(), components.IconButtonPlain).Key("more").PopoverMenuButton(a.tabMenu)
+	})
 }
 
 func (a *app) tabMenu(m *ui.Menu) {
@@ -310,199 +355,258 @@ func (a *app) tabMenu(m *ui.Menu) {
 	if len(t.panes) > 1 {
 		split = locales.ClosePane()
 	}
-	if canSplit(a.selected.kind) && m.Item(split).Chosen() {
-		a.toggleSplit()
+	if canSplit(a.selected.kind) {
+		m.Item(split).OnClick(a.act(a.toggleSplit))
 	}
-	if hasWorkspaces(a.selected.kind) && m.Item(locales.NewWorkspace()).Chosen() {
-		a.newWorkspace(a.selected)
+	if hasWorkspaces(a.selected.kind) {
+		m.Item(locales.NewWorkspace()).OnClick(a.act(func() { a.newWorkspace(a.selected) }))
 	}
-	if m.Item(locales.Find()).Chosen() {
-		a.startFind()
-	}
-	if m.Item(locales.Reconnect()).Disabled(pn.status == statusConnecting || pn.status == statusConnected).Chosen() {
+	m.Item(locales.Find()).OnClick(a.act(a.startFind))
+	m.Item(locales.Reconnect()).Disabled(pn.status == statusConnecting || pn.status == statusConnected).OnClick(a.act(func() {
 		a.reconnect(pn)
-	}
+	}))
 }
 
 // windowControls are the minimize, maximize and close buttons the window
 // draws itself on Linux and Windows.
-func (a *app) windowControls(c *ui.Context, p *palette) {
-	control := func(key string, icon *ui.SVG, label string, closeButton bool) ui.Element {
-		b := ui.ButtonBase(c.Key(key)).Size(46, 32).Center().Label(label)
-		color := p.text
-		switch {
-		case closeButton && b.Hovered():
-			b.Background(p.windowClose)
-			color = ui.Hex("#FFFFFF")
-		case b.Pressed():
-			b.Background(p.hover.Mix(p.text, 0.06))
-		case b.Hovered():
-			b.Background(p.hover)
+func (a *app) windowControls(p *palette) {
+	a.dynamic(func() {
+		control := func(key string, icon *ui.SVG, label string, closeButton bool) ui.Element {
+			b := ui.ButtonBase().Key(key).Style(style.Width(46), style.Height(32), style.Align(style.Center), style.Justify(style.Center), style.Pressed(style.Background(p.hover.Mix(p.text, 0.06)))).Label(label)
+			iconColor := style.TextColor(p.text)
+			switch {
+			case closeButton:
+				b.Style(style.Hover(style.Background(p.windowClose)))
+				iconColor = style.TextColor(style.Hex("#FFFFFF"))
+			default:
+				b.Style(style.Hover(style.Background(p.hover)))
+			}
+			b.Children(func() {
+				ui.Icon(icon).Style(style.Width(12), style.Height(12), iconColor)
+			})
+			return b
 		}
-		b.Children(func() { ui.Icon(c, icon).Size(12, 12).TextColor(color) })
-		return b
-	}
-	ui.Row(c).Shrink(0).Children(func() {
-		if control("minimize", lucide.Minus(), locales.MinimizeWindow(), false).Clicked() && a.win != nil {
-			a.win.Minimize()
-		}
-		maximized := a.win != nil && a.win.IsMaximized()
-		icon, label := lucide.Square(), locales.MaximizeWindow()
-		if maximized {
-			icon, label = lucide.Copy(), locales.RestoreWindow()
-		}
-		if control("maximize", icon, label, false).MaximizeButton().Clicked() && a.win != nil {
-			a.win.ToggleMaximize()
-		}
-		if control("close", lucide.X(), locales.CloseWindow(), true).Clicked() && a.win != nil {
-			a.win.Close()
-		}
+		ui.Row().Style(style.NoShrink(true)).Children(func() {
+			control("minimize", lucide.Minus(), locales.MinimizeWindow(), false).OnClick(func() {
+				if a.win != nil {
+					a.win.Minimize()
+				}
+			})
+			maximized := a.win != nil && a.win.IsMaximized()
+			icon, label := lucide.Square(), locales.MaximizeWindow()
+			if maximized {
+				icon, label = lucide.Copy(), locales.RestoreWindow()
+			}
+			control("maximize", icon, label, false).MaximizeButton().OnClick(func() {
+				if a.win != nil {
+					a.win.ToggleMaximize()
+				}
+			})
+			control("close", lucide.X(), locales.CloseWindow(), true).OnClick(func() {
+				if a.win != nil {
+					a.win.Close()
+				}
+			})
+		})
 	})
 }
 
 // panel is the lighter surface inset into the chrome: the shown tab's
 // terminals with the status bar, or the empty state.
-func (a *app) panel(c *ui.Context, p *palette) {
-	panel := ui.Column(c).Grow(1).MinHeight(0).Margin(0, panelInset, panelInset, 0).Background(p.panel).Clip()
-	if a.selected == nil {
-		panel.Radius(radiusMd)
-		panel.Children(func() { a.emptyState(c, p) })
-		return
-	}
-	panel.Radius(radiusMd)
-	panel.Children(func() {
-		t := a.selected.activeTab()
-		switch {
-		case t == nil && isMux(a.selected.kind):
-			a.muxEmpty(c, p, a.selected)
-			return
-		case t == nil:
-			a.herdrEmpty(c, p, a.selected)
-			return
-		}
-		a.findBar(c)
-		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-			a.panes(c, p, t)
-			switch {
-			case a.filesOpen:
-				a.filesView(c, p, t.active())
-			case a.gitOpen:
-				a.gitView(c, p, t.active())
-			}
+func (a *app) panel(p *palette) {
+	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Margin(0, panelInset, panelInset, 0), style.Background(p.panel), style.Overflow(style.Clip), style.Radius(radiusMd)).Children(func() {
+		a.when(func() bool { return a.selected == nil }, func() {
+			a.emptyState(p)
+		}, func() {
+			a.when(func() bool { return a.selected.activeTab() == nil }, func() {
+				a.dynamic(func() {
+					if isMux(a.selected.kind) {
+						a.muxEmpty(p, a.selected)
+					} else {
+						a.herdrEmpty(p, a.selected)
+					}
+				})
+			}, func() {
+				a.when(func() bool { return a.finding.Get() }, a.findBar)
+				ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+					a.panes(p)
+					a.when(func() bool { return a.filesOpen }, func() { a.filesView(p) }, func() {
+						a.when(func() bool { return a.gitOpen }, func() { a.gitView(p) })
+					})
+				})
+				a.statusBar(p)
+			})
 		})
-		a.statusBar(c, p, t.active())
 	})
 }
 
-func (a *app) emptyState(c *ui.Context, p *palette) {
-	ui.Column(c).Fill().Center().Gap(12).Children(func() {
-		ui.Text(c, locales.NoSessionOpen()).FontWeight(600).TextColor(p.text)
-		if primaryButton(c, "empty-new-session", locales.NewSession(), lucide.Plus()).Clicked() {
-			a.openNewSession()
+func (a *app) emptyState(p *palette) {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Gap(12)).Children(func() {
+		ui.Text(locales.NoSessionOpen()).Style(style.FontWeight(600), style.TextColor(p.text))
+		primaryButton("empty-new-session", locales.NewSession(), lucide.Plus()).OnClick(a.act(a.openNewSession))
+	})
+}
+
+// panes shows the shown tab's terminals: one, or two side by side.
+func (a *app) panes(p *palette) {
+	ui.DynamicOn(func() string {
+		a.rev.Get()
+		t := a.selected.activeTab()
+		if t == nil {
+			return ""
 		}
+		return fmt.Sprintf("%d:%d", t.id, len(t.panes))
+	}, func(key string) {
+		t := a.selected.activeTab()
+		if t == nil || key == "" {
+			return
+		}
+		if len(t.panes) == 1 {
+			a.paneBox(p, t, t.panes[0], true)
+			return
+		}
+		if s := t.panes[0].session; s.kind == kindHerdrCore {
+			if splitPercent(t) != t.docSplit {
+				a.writeCoreSplit(s, t)
+			}
+			ui.Watch(func() float32 { return t.split.Get() }, func(_, _ float32) { a.writeCoreSplit(s, t) })
+		}
+		ui.SplitPercent(t.split,
+			func() { a.paneBox(p, t, t.panes[0], false) },
+			func() { a.paneBox(p, t, t.panes[1], false) },
+		).Reset(50).Key(t.id).
+			Style(style.Grow(1), style.MinWidth(0)).Dividers(style.Rule{Width: 1, Color: p.border})
 	})
 }
 
-func (a *app) panes(c *ui.Context, p *palette, t *tab) {
-	if len(t.panes) == 1 {
-		ui.Column(c.Key(t.panes[0].id)).Grow(1).MinWidth(0).Padding(terminalInsetY, terminalInsetX).Background(a.shownTheme(p).Background).Children(func() { a.pane(c, p, t, 0) })
-		return
+// paneBox shows one pane of a tab, with the inset around a lone terminal.
+func (a *app) paneBox(p *palette, t *tab, pn *pane, inset bool) {
+	el := ui.Column().Key(pn.id).Style(style.Width(style.Fill), style.Height(style.Fill))
+	if inset {
+		el.Style(style.Padding(terminalInsetY, terminalInsetX), style.Background(a.shownTheme(p).Background))
 	}
-	if s := t.panes[0].session; s.kind == kindHerdrCore && splitPercent(t) != t.docSplit {
-		a.writeCoreSplit(s, t)
-	}
-	ui.SplitPercent(c.Key(t.id), &t.split,
-		func() { ui.Column(c.Key(t.panes[0].id)).Fill().Children(func() { a.pane(c, p, t, 0) }) },
-		func() { ui.Column(c.Key(t.panes[1].id)).Fill().Children(func() { a.pane(c, p, t, 1) }) },
-	).Grow(1).MinWidth(0).Dividers(1, p.border).SplitReset(50)
+	el.Children(func() { a.pane(p, t, pn) })
 }
 
 // pane shows one terminal, or why it has none yet.
-func (a *app) pane(c *ui.Context, p *palette, t *tab, i int) {
-	pn := t.panes[i]
-	if pn.term != nil {
-		view := terminal.View(c, pn.term).Fill()
+func (a *app) pane(p *palette, t *tab, pn *pane) {
+	ui.DynamicOn(func() *terminal.Terminal {
+		a.rev.Get()
+		return pn.term
+	}, func(term *terminal.Terminal) {
+		if term == nil {
+			a.paneWaiting(p, pn)
+			return
+		}
+		view := terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill))
 		if pn.herdr != nil {
-			forwardHerdrMouse(c, view, pn)
+			forwardHerdrMouse(view, pn)
 		}
-		if i == t.focus {
-			view.AutoFocus()
-			if a.focusTerminal {
-				if view.Focused() {
-					a.focusTerminal = false
-				} else {
-					view.Focus()
-				}
+		view.OnFocus(func(on bool) {
+			if !on {
+				return
 			}
-		}
-		if view.Focused() || view.Clicked() {
-			if t.focus != i {
+			if a.selected == nil || a.selected.activeTab() != t {
+				return
+			}
+			if i := slices.Index(t.panes, pn); i >= 0 && t.focus != i {
 				t.focus = i
 				a.filesFollow(pn)
 			}
+			a.focusTerminal = false
+			a.changed()
+		})
+		if slices.Index(t.panes, pn) == t.focus && !a.modalOpen() {
+			view.AutoFocus()
 		}
-		if pn.recon != nil {
-			a.reconnectCard(c, p, pn)
-		}
-		if pn.status == statusClosed {
-			ui.Row(c).Absolute().Right(16).Bottom(16).Children(func() {
-				if components.Button(c.Key("reconnect"), locales.Reconnect(), components.ButtonSecondary).Clicked() {
-					a.reconnect(pn)
-				}
-			})
-		}
-		return
-	}
-	ui.Column(c).Fill().Center().Gap(12).Padding(24).Children(func() {
-		if !pn.session.started {
-			ui.Text(c, locales.ConnectToTitle(pn.session.place.label())).FontWeight(600).TextColor(p.text)
-			if primaryButton(c, "connect", locales.Connect(), nil).Clicked() {
-				a.ensureStarted(pn.session)
+		ui.Watch(func() bool {
+			a.rev.Get()
+			return a.focusTerminal && !a.modalOpen() && a.selected != nil && a.selected.activeTab() == t && t.active() == pn
+		}, func(on, _ bool) {
+			if on {
+				view.Focus()
 			}
-			return
-		}
-		if pn.status == statusFailed {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Size(8, 8).Radius(4).Background(p.failed)
-				ui.Text(c, locales.CouldNotConnect(pn.session.place.label())).FontWeight(600).TextColor(p.text)
+		})
+		a.when(func() bool { return pn.recon != nil }, func() { a.reconnectCard(p, pn) })
+		a.when(func() bool { return pn.status == statusClosed }, func() {
+			ui.Row().Style(style.Position(style.Absolute), style.Right(16), style.Bottom(16)).Children(func() {
+				components.Button(locales.Reconnect(), components.ButtonSecondary).Key("reconnect").OnClick(a.act(func() { a.reconnect(pn) }))
 			})
-			ui.Text(c, pn.failure).FontSize(textSize(c, 11)).TextColor(p.textMuted)
-			if components.Button(c.Key("retry"), locales.Reconnect(), components.ButtonSecondary).Clicked() {
-				a.reconnect(pn)
+		})
+	})
+}
+
+// paneWaiting is what a pane shows before its terminal exists: why it has
+// none yet, and what to do about it.
+func (a *app) paneWaiting(p *palette, pn *pane) {
+	a.dynamic(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Gap(12), style.Padding(24)).Children(func() {
+			if !pn.session.started {
+				ui.Text(locales.ConnectToTitle(pn.session.place.label())).Style(style.FontWeight(600), style.TextColor(p.text))
+				primaryButton("connect", locales.Connect(), nil).OnClick(a.act(func() {
+					a.ensureStarted(pn.session)
+				}))
+				return
 			}
-			return
-		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(8, 8).Radius(4).Background(p.connecting)
-			ui.Text(c, locales.ConnectingTo(paneAddress(pn))).FontSize(textSize(c, 12)).TextColor(p.textMuted)
+			if pn.status == statusFailed {
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(p.failed))
+					ui.Text(locales.CouldNotConnect(pn.session.place.label())).Style(style.FontWeight(600), style.TextColor(p.text))
+				})
+				ui.Text(pn.failure).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted))
+				components.Button(locales.Reconnect(), components.ButtonSecondary).Key("retry").OnClick(a.act(func() { a.reconnect(pn) }))
+				return
+			}
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(p.connecting))
+				ui.Text(locales.ConnectingTo(paneAddress(pn))).Style(style.FontSize(textSize(12)), style.TextColor(p.textMuted))
+			})
 		})
 	})
 }
 
 // reconnectCard dims the last frame of a pane that lost its connection and
 // says why, and when it tries again.
-func (a *app) reconnectCard(c *ui.Context, p *palette, pn *pane) {
-	ui.Column(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Background(p.panel.Alpha(0.6)).Center().Children(func() {
-		ui.Column(c).Gap(12).Padding(20).Width(320).Background(p.raised).Border(1, p.border).Radius(radiusMd).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Size(8, 8).Radius(4).Background(statusColor(p, pn.status))
-				ui.Text(c, locales.ReconnectingTo(pn.session.place.label())).FontWeight(600).TextColor(p.text)
+func (a *app) reconnectCard(p *palette, pn *pane) {
+	a.tickWhile(time.Second, func() bool { return pn.recon != nil })
+	a.dynamic(func() {
+		ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), style.Background(p.panel.Alpha(0.6)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Column().Style(style.Gap(12), style.Padding(20), style.Width(320), style.Background(p.raised), style.BorderWidth(1), style.BorderColor(p.border), style.Radius(radiusMd)).Children(func() {
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(statusColor(p, pn.status)))
+					ui.Text(locales.ReconnectingTo(pn.session.place.label())).Style(style.FontWeight(600), style.TextColor(p.text))
+				})
+				ui.Text(pn.failure).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted))
+				switch {
+				case pn.status == statusConnecting:
+					ui.Text(locales.StatusConnecting()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted))
+				case pn.recon.at.IsZero():
+					ui.Text(locales.RetryWaits()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted))
+				default:
+					seconds := int(time.Until(pn.recon.at).Round(time.Second) / time.Second)
+					ui.Text(locales.RetryIn(max(seconds, 0))).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted))
+				}
+				components.Button(locales.ReconnectNow(), components.ButtonSecondary).Key("reconnect-now").Disabled(pn.status == statusConnecting).OnClick(a.act(func() { a.reconnect(pn) }))
 			})
-			ui.Text(c, pn.failure).FontSize(textSize(c, 11)).TextColor(p.textMuted)
-			switch {
-			case pn.status == statusConnecting:
-				ui.Text(c, locales.StatusConnecting()).FontSize(textSize(c, 11)).TextColor(p.textMuted)
-			case pn.recon.at.IsZero():
-				ui.Text(c, locales.RetryWaits()).FontSize(textSize(c, 11)).TextColor(p.textMuted).Wrap()
-			default:
-				seconds := int(time.Until(pn.recon.at).Round(time.Second) / time.Second)
-				ui.Text(c, locales.RetryIn(max(seconds, 0))).FontSize(textSize(c, 11)).TextColor(p.textMuted)
-			}
-			if components.Button(c.Key("reconnect-now"), locales.ReconnectNow(), components.ButtonSecondary).Disabled(pn.status == statusConnecting).Clicked() {
-				a.reconnect(pn)
-			}
 		})
 	})
+}
+
+// tickWhile wakes the view every d while cond holds: for a countdown or a
+// status that changes with time.
+func (a *app) tickWhile(d time.Duration, cond func() bool) {
+	c := ui.Current()
+	var tick func()
+	tick = func() {
+		c.After(d, func() {
+			if !cond() {
+				return
+			}
+			a.changed()
+			tick()
+		})
+	}
+	tick()
 }
 
 // paneAddress is where the pane's terminal runs: the remote's account, else
@@ -514,56 +618,59 @@ func paneAddress(pn *pane) string {
 	return pn.session.place.label()
 }
 
-func (a *app) findBar(c *ui.Context) {
-	previous := a.match
-	ui.FindBar(c, &a.finding, &a.query, a.matches, &a.match)
-	a.applyFind(previous)
+func (a *app) findBar() {
+	ui.FindBar(a.finding, a.query, live(a, func() int { return a.matches }), a.match)
 }
 
 // statusBar shows the active pane's connection and terminal.
-func (a *app) statusBar(c *ui.Context, p *palette, pn *pane) {
-	caption := func(text string) ui.Element {
-		return ui.Text(c, text).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
-	}
-	where := a.shownDir(pn)
-	pl := pn.session.place
-	ui.Row(c).Height(statusHeight).Shrink(0).Padding(0, 14).BorderWidth(1, 0, 0, 0).BorderColor(p.border).
-		Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(12).Children(func() {
-		ui.Row(c).Gap(12).AlignItems(ui.Center).MinWidth(0).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-				ui.Box(c).Size(6, 6).Radius(3).Background(statusColor(p, pn.status))
-				ui.Text(c, statusLabel(pn)).FontSize(textSize(c, 11)).FontWeight(500).TextColor(p.text).SingleLine().Shrink(0)
-			})
-			caption(where).TruncateStart().MinWidth(0)
-			a.portsStatus(c, p, pl)
-			if pn.prefixed {
-				caption(locales.HerdrPrefixMode()).Shrink(0)
-			}
-			if pn.sending > 0 {
-				caption(locales.Uploading()).Shrink(0)
-			}
-			if running, queued := a.queuedAgentOf(pn); queued {
-				caption(locales.AgentQueued(running))
-			}
-			if pn.authLabel != "" {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, lucide.KeyRound()).Size(12, 12).TextColor(p.textMuted)
-					caption(pn.authLabel)
+func (a *app) statusBar(p *palette) {
+	a.dynamic(func() {
+		pn := a.activePane()
+		if pn == nil {
+			return
+		}
+		caption := func(text string) ui.Element {
+			return ui.Text(text).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
+		}
+		where := a.shownDir(pn)
+		pl := pn.session.place
+		ui.Row().Style(style.Height(statusHeight), style.NoShrink(true), style.Padding(0, 14), style.BorderColor(p.border), style.Justify(style.SpaceBetween), style.Align(style.Center), style.Gap(12), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Row().Style(style.Gap(12), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+					ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(statusColor(p, pn.status)))
+					ui.Text(statusLabel(pn)).Style(style.FontSize(textSize(11)), style.FontWeight(500), style.TextColor(p.text), style.SingleLine(true), style.NoShrink(true))
 				})
-			}
-		})
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Shrink(0).Children(func() {
-			a.loadStatus(c, p, pl)
-			if pn.client != nil && pn.status == statusConnected {
-				caption(fmt.Sprintf("%d ms", pn.latency.Milliseconds()))
-			}
-			a.keysButton(c, p)
-			caption("UTF-8")
-			caption(termType)
-			if pn.term != nil {
-				cols, rows := pn.term.Size()
-				caption(fmt.Sprintf("%d × %d", cols, rows))
-			}
+				caption(where).TruncateStart().Style(style.MinWidth(0))
+				a.portsStatus(p, pl)
+				if pn.prefixed {
+					caption(locales.HerdrPrefixMode()).Style(style.NoShrink(true))
+				}
+				if pn.sending > 0 {
+					caption(locales.Uploading()).Style(style.NoShrink(true))
+				}
+				if running, queued := a.queuedAgentOf(pn); queued {
+					caption(locales.AgentQueued(running))
+				}
+				if pn.authLabel != "" {
+					ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+						ui.Icon(lucide.KeyRound()).Style(style.Width(12), style.Height(12), style.TextColor(p.textMuted))
+						caption(pn.authLabel)
+					})
+				}
+			})
+			ui.Row().Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+				a.loadStatus(p, pl)
+				if pn.client != nil && pn.status == statusConnected {
+					caption(fmt.Sprintf("%d ms", pn.latency.Milliseconds()))
+				}
+				a.keysButton(p)
+				caption("UTF-8")
+				caption(termType)
+				if pn.term != nil {
+					cols, rows := pn.term.Size()
+					caption(fmt.Sprintf("%d × %d", cols, rows))
+				}
+			})
 		})
 	})
 }

@@ -98,7 +98,7 @@ func TestListeningPortForwardsToTheBrowserUntilTheConnectionDrops(t *testing.T) 
 	port := echoListener(t)
 	server.listen(ssLine(port))
 	chip := ":" + strconv.Itoa(port)
-	waitFor(t, tt, func() bool { _, ok := tt.Access(chip); return ok })
+	waitFor(t, tt, func() bool { _, ok := tt.AccessNamed(chip); return ok })
 
 	click(t, tt, chip)
 	f := a.forwards[forwardKey{pl.key(), port}]
@@ -143,14 +143,14 @@ func TestForwardEndsWhenItsPortStopsListening(t *testing.T) {
 	port := echoListener(t)
 	server.listen(ssLine(port))
 	chip := ":" + strconv.Itoa(port)
-	waitFor(t, tt, func() bool { _, ok := tt.Access(chip); return ok })
+	waitFor(t, tt, func() bool { _, ok := tt.AccessNamed(chip); return ok })
 	click(t, tt, chip)
 	if a.forwards[forwardKey{pl.key(), port}] == nil {
 		t.Fatal("no forward")
 	}
 	server.listen("")
 	waitFor(t, tt, func() bool { return len(a.forwards) == 0 })
-	if _, ok := tt.Access(chip); ok {
+	if _, ok := tt.AccessNamed(chip); ok {
 		t.Error("a port nothing listens on is still shown")
 	}
 }
@@ -167,8 +167,8 @@ proc 812 1.5 145408 01:02:03 node /home/dev/shop/node_modules/.bin/vite dev
 `}}
 	withTools(a, f)
 	a.openSession(place{kind: placeLocal}, "", "/home/dev/shop")
-	waitFor(t, tt, func() bool { _, ok := tt.Access(":3000"); return ok })
-	if _, ok := tt.Access(":7000"); ok {
+	waitFor(t, tt, func() bool { _, ok := tt.AccessNamed(":3000"); return ok })
+	if _, ok := tt.AccessNamed(":7000"); ok {
 		t.Error("the status bar counts a background app's port")
 	}
 	click(t, tt, locales.Ports())
@@ -177,7 +177,7 @@ proc 812 1.5 145408 01:02:03 node /home/dev/shop/node_modules/.bin/vite dev
 	}
 	tt.Frame()
 	for _, label := range []string{"vite dev", "shop", locales.OtherApps(), locales.SessionCaption(locales.PortsListening(1), locales.PortsOpenToNetwork(1)), locales.PortLAN()} {
-		if _, ok := tt.Access(label); !ok {
+		if _, ok := tt.AccessNamed(label); !ok {
 			t.Errorf("the panel does not show %q", label)
 		}
 	}

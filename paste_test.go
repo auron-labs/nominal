@@ -55,7 +55,10 @@ func makeTmp(t *testing.T, p *pane) {
 	}
 }
 
-func pasteKey(tt *ui.Tester) { tt.Key(ui.Ctrl|ui.Shift, ui.KeyV) }
+func pasteKey(tt *ui.Tester) {
+	paste := defaultBinding(actPaste)
+	tt.Key(paste.mods, paste.key)
+}
 
 func TestPastedImageAndDroppedFileUploadToTheRemote(t *testing.T) {
 	tt, server, p := remoteSSHPane(t, time.Hour)
@@ -78,7 +81,7 @@ func TestPastedImageAndDroppedFileUploadToTheRemote(t *testing.T) {
 	if err := os.WriteFile(file, []byte("hello"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if !tt.DropFiles(640, 400, file) {
+	if !tt.DropFiles(ui.Point{X: 640, Y: 400}, file) {
 		t.Fatal("the terminal took no drop")
 	}
 	tt.Frame()
@@ -89,7 +92,7 @@ func TestPastedImageAndDroppedFileUploadToTheRemote(t *testing.T) {
 
 func TestDroppedFolderIsRefused(t *testing.T) {
 	tt, server, _ := remoteSSHPane(t, time.Hour)
-	tt.DropFiles(640, 400, t.TempDir())
+	tt.DropFiles(ui.Point{X: 640, Y: 400}, t.TempDir())
 	waitFor(t, tt, func() bool { return tt.HasText(locales.FoldersNotUploaded()) })
 	if _, got := server.stats(); got != "" {
 		t.Fatalf("typed %q", got)

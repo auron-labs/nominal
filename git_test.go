@@ -58,7 +58,7 @@ func TestGitChangesOfTheShownFolder(t *testing.T) {
 	if !slices.ContainsFunc(a.gitUI.diff, func(l diffLine) bool { return l.kind == '+' && l.text == "three" && l.line == 3 }) {
 		t.Fatalf("diff %+v", a.gitUI.diff)
 	}
-	if _, ok := tt.Access(locales.GitFileCount(2)); !ok {
+	if _, ok := tt.AccessNamed(locales.GitFileCount(2)); !ok {
 		t.Error("the panel does not count the files")
 	}
 }
@@ -74,7 +74,7 @@ func TestFeaturesHideWhereTheirProgramsAreMissing(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	tt.Frame()
 	for _, label := range []string{locales.GitChanges(), locales.Pitchfork(), locales.Ports()} {
-		if _, ok := tt.Access(label); ok {
+		if _, ok := tt.AccessNamed(label); ok {
 			t.Errorf("%s shows without its program", label)
 		}
 	}

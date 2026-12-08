@@ -13,6 +13,7 @@ import (
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -45,6 +46,7 @@ type portsPanel struct {
 
 func (a *app) openPorts(pl place) {
 	a.ports, a.portsOpen = portsPanel{place: pl.key()}, true
+	a.changed()
 }
 
 // refreshPorts reads the ports of every sampled place again now.
@@ -65,7 +67,7 @@ func userPorts(ls []listener) []listener {
 
 // portsStatus names the ports the user's programs listen on at pl, for the
 // status bar; the button opens the ports panel.
-func (a *app) portsStatus(c *ui.Context, p *palette, pl place) {
+func (a *app) portsStatus(p *palette, pl place) {
 	l := a.loads[pl.key()]
 	if l == nil {
 		return
@@ -74,36 +76,32 @@ func (a *app) portsStatus(c *ui.Context, p *palette, pl place) {
 	if len(user) == 0 {
 		return
 	}
-	ui.Row(c.Key("status-ports")).Height(22).Shrink(0).Gap(4).AlignItems(ui.Center).Children(func() {
-		open := ui.ButtonBase(c.Key("ports-open")).Height(22).Padding(0, 4).Radius(radiusSm).Center().Label(locales.Ports()).Tooltip(locales.Ports())
-		if open.Hovered() {
-			open.Background(p.hover)
-		}
-		open.Children(func() { ui.Icon(c, lucide.Plug()).Size(12, 12).TextColor(p.textMuted) })
-		if open.Clicked() {
+	ui.Row().Key("status-ports").Style(style.Height(22), style.NoShrink(true), style.Gap(4), style.Align(style.Center)).Children(func() {
+		open := ui.ButtonBase().Key("ports-open").Style(style.Height(22), style.Padding(0, 4), style.Radius(radiusSm), style.Align(style.Center), style.Justify(style.Center), style.Hover(style.Background(p.hover))).Label(locales.Ports()).Tooltip(locales.Ports())
+		open.Children(func() {
+			ui.Icon(lucide.Plug()).Style(style.Width(12), style.Height(12), style.TextColor(p.textMuted))
+		})
+		open.OnClick(func() {
 			a.openPorts(pl)
-		}
+		})
 		for _, port := range user[:min(len(user), statusPorts)] {
-			a.portChip(c, p, pl, port)
+			a.portChip(p, pl, port)
 		}
 		if n := len(user) - statusPorts; n > 0 {
-			more := ui.ButtonBase(c.Key("ports-more")).Height(22).Padding(0, 4).Radius(radiusSm).Center().Label(locales.MorePorts(n))
-			if more.Hovered() {
-				more.Background(p.hover)
-			}
+			more := ui.ButtonBase().Key("ports-more").Style(style.Height(22), style.Padding(0, 4), style.Radius(radiusSm), style.Align(style.Center), style.Justify(style.Center), style.Hover(style.Background(p.hover))).Label(locales.MorePorts(n))
 			more.Children(func() {
-				ui.Text(c, "+"+strconv.Itoa(n)).FontSize(textSize(c, 11)).TextColor(p.textSubtle).SingleLine()
+				ui.Text("+"+strconv.Itoa(n)).Style(style.FontSize(textSize(11)), style.TextColor(p.textSubtle), style.SingleLine(true))
 			})
-			if more.Clicked() {
+			more.OnClick(func() {
 				a.openPorts(pl)
-			}
+			})
 		}
 	})
 }
 
 // portChip opens a port's page; a forwarded one says where, and its menu
 // copies that address or ends the forward.
-func (a *app) portChip(c *ui.Context, p *palette, pl place, port listener) {
+func (a *app) portChip(p *palette, pl place, port listener) {
 	key := forwardKey{pl.key(), port.port}
 	f := a.forwards[key]
 	label, border := ":"+strconv.Itoa(port.port), p.border
@@ -113,58 +111,58 @@ func (a *app) portChip(c *ui.Context, p *palette, pl place, port listener) {
 			label = locales.PortForwarded(port.port, f.local)
 		}
 	}
-	chip := ui.ButtonBase(c.Key("port:"+pl.key()+":"+strconv.Itoa(port.port))).Height(16).Padding(0, 4).Radius(radiusXs).Border(1, border).Center().Label(label).Tooltip(port.program).Shrink(0)
-	if chip.Hovered() {
-		chip.Background(p.hover)
-	}
+	chip := ui.ButtonBase().Key("port:"+pl.key()+":"+strconv.Itoa(port.port)).Style(style.Height(16), style.Padding(0, 4), style.Radius(radiusXs), style.BorderWidth(1), style.BorderColor(border), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Hover(style.Background(p.hover))).Label(label).Tooltip(port.program)
 	chip.PopoverMenu(func(m *ui.Menu) {
 		if f == nil {
 			return
 		}
-		if m.Item(locales.CopyAddress()).Chosen() {
+		m.Item(locales.CopyAddress()).OnClick(a.act(func() {
 			mygo.Clipboard.WriteText("localhost:" + strconv.Itoa(f.local))
-		}
-		if m.Item(locales.StopForwarding()).Chosen() {
+		}))
+		m.Item(locales.StopForwarding()).OnClick(a.act(func() {
 			a.stopForward(key)
-		}
+		}))
 	})
 	chip.Children(func() {
-		ui.Text(c, label).FontSize(textSize(c, 11)).TextColor(p.text).SingleLine()
+		ui.Text(label).Style(style.FontSize(textSize(11)), style.TextColor(p.text), style.SingleLine(true))
 	})
-	if chip.Clicked() {
+	chip.OnClick(a.act(func() {
 		a.openPort(pl, port.port)
-	}
+	}))
 }
 
 // loadStatus shows pl's CPU as a sparkline and its memory as a bar, and
 // nothing until the place has been read.
-func (a *app) loadStatus(c *ui.Context, p *palette, pl place) {
+func (a *app) loadStatus(p *palette, pl place) {
 	l := a.loads[pl.key()]
 	if l == nil || !l.have || l.failed {
 		return
 	}
-	caption := func(text string, color ui.Color) {
-		ui.Text(c, text).FontSize(textSize(c, 11)).TextColor(color).SingleLine().Shrink(0)
+	caption := func(text string, color style.Color) {
+		ui.Text(text).Style(style.FontSize(textSize(11)), style.TextColor(color), style.SingleLine(true), style.NoShrink(true))
 	}
-	ui.Row(c.Key("load")).Shrink(0).Gap(12).AlignItems(ui.Center).Tooltip(l.tooltip()).Children(func() {
+	ui.Row().Key("load").Style(style.NoShrink(true), style.Gap(12), style.Align(style.Center)).Tooltip(l.tooltip()).Children(func() {
 		if len(l.cpu) > 0 {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 				caption(locales.LoadCPU(), p.textSubtle)
-				ui.Row(c).Gap(1).Height(10).AlignItems(ui.End).Children(func() {
+				ui.Row().Style(style.Gap(1), style.Height(10), style.Align(style.End)).Children(func() {
 					for i := range loadSamples {
-						bar := ui.Box(c).Width(2).Height(2).Radius(1).Background(p.border)
+						h := float32(2)
+						color := p.border
 						if j := i - (loadSamples - len(l.cpu)); j >= 0 {
-							bar.Height(max(2, 10*float32(l.cpu[j])/100)).Background(loadColor(p, l.cpu[j], cpuWarn))
+							h = max(2, 10*float32(l.cpu[j])/100)
+							color = loadColor(p, l.cpu[j], cpuWarn)
 						}
+						ui.Box().Style(style.Width(2), style.Height(h), style.Radius(1), style.Background(color))
 					}
 				})
 				caption(percent(l.cpu[len(l.cpu)-1]), p.text)
 			})
 		}
 		mem := l.memoryPercent()
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 			caption(locales.LoadMemoryShort(), p.textSubtle)
-			meter(c, p, 28, 4, mem/100, loadColor(p, mem, memoryWarn))
+			meter(p, 28, 4, mem/100, loadColor(p, mem, memoryWarn))
 			caption(percent(mem), p.text)
 		})
 	})
@@ -173,9 +171,9 @@ func (a *app) loadStatus(c *ui.Context, p *palette, pl place) {
 func percent(v float64) string { return strconv.Itoa(int(v+0.5)) + "%" }
 
 // meter is a bar filled to share, in color.
-func meter(c *ui.Context, p *palette, width, height float32, share float64, color ui.Color) {
-	ui.Row(c).Size(width, height).Shrink(0).Radius(999).Background(p.hover).Children(func() {
-		ui.Box(c).Width(width * float32(min(max(share, 0), 1))).Height(height).Radius(999).Background(color)
+func meter(p *palette, width, height float32, share float64, color style.Color) {
+	ui.Row().Style(style.Width(width), style.Height(height), style.NoShrink(true), style.Radius(999), style.Background(p.hover)).Children(func() {
+		ui.Box().Style(style.Width(width*float32(min(max(share, 0), 1))), style.Height(height), style.Radius(999), style.Background(color))
 	})
 }
 
@@ -334,120 +332,138 @@ func (a *app) portPlaces() []place {
 
 // portsSheet is the ports panel: every port the user's programs listen on,
 // at each place.
-func (a *app) portsSheet(c *ui.Context, p *palette) {
-	scrim(c, a.portsOpen)
-	components.Dialog(c, &a.portsOpen, components.DialogOptions{Label: locales.Ports()}, func(panel ui.Element) {
-		panel.Material(solid{p.panel}).Border(1, p.windowBorder).Radius(12).Width(960).Padding(0).Gap(0).NoShadow()
-		places := a.portPlaces()
-		i := slices.IndexFunc(places, func(pl place) bool { return pl.key() == a.ports.place })
-		if i < 0 && len(places) > 0 {
-			i, a.ports.place = 0, places[0].key()
-		}
-		var rows, others []portRow
-		var pl place
-		if i >= 0 {
-			pl = places[i]
-			for _, r := range a.portRows(pl, a.loads[pl.key()]) {
-				if r.background() {
-					others = append(others, r)
-				} else {
-					rows = append(rows, r)
-				}
+func (a *app) portsSheet(p *palette) {
+	components.Dialog(a.openSignal(&a.portsOpen), components.DialogOptions{Label: locales.Ports()}, func(panel ui.Element) {
+		panel.Material(solid{p.panel}).Style(style.Width(960), style.Padding(0), style.Gap(0), style.BorderWidth(1), style.BorderColor(p.windowBorder), style.Radius(12), style.Shadow(style.BoxShadow{}))
+		a.portsHeader(p)
+		a.dynamic(func() {
+			places := a.portPlaces()
+			i := slices.IndexFunc(places, func(pl place) bool { return pl.key() == a.ports.place })
+			if i < 0 && len(places) > 0 {
+				i = 0
 			}
-		}
-		a.portsHeader(c, p, rows)
-		a.portsToolbar(c, p, places, rows)
-		query := strings.ToLower(strings.TrimSpace(a.ports.query))
-		shown := func(list []portRow) []portRow {
-			var out []portRow
-			for _, r := range list {
-				if r.inScope(a.ports.scope) && r.matches(query) {
-					out = append(out, r)
-				}
-			}
-			return out
-		}
-		rows, others = shown(rows), shown(others)
-		portColumns(c, p)
-		ui.Scroll(c.Key("port-rows")).MaxHeight(420).Scrollbars(false).Children(func() {
-			ui.Column(c).Padding(6, 8).Gap(2).Children(func() {
-				if len(rows) == 0 {
-					ui.Text(c, locales.NoPorts()).FontSize(textSize(c, 13)).TextColor(p.textMuted).Padding(16, 12)
-				}
-				for _, r := range rows {
-					a.portRowView(c, p, pl, r)
-				}
-				if a.ports.others {
-					for _, r := range others {
-						a.portRowView(c, p, pl, r)
+			var rows, others []portRow
+			var pl place
+			if i >= 0 {
+				pl = places[i]
+				for _, r := range a.portRows(pl, a.loads[pl.key()]) {
+					if r.background() {
+						others = append(others, r)
+					} else {
+						rows = append(rows, r)
 					}
 				}
+			}
+			a.portsToolbar(p, places, pl, rows)
+			query := strings.ToLower(strings.TrimSpace(a.ports.query))
+			shown := func(list []portRow) []portRow {
+				var out []portRow
+				for _, r := range list {
+					if r.inScope(a.ports.scope) && r.matches(query) {
+						out = append(out, r)
+					}
+				}
+				return out
+			}
+			rows, others = shown(rows), shown(others)
+			portColumns(p)
+			ui.ScrollView().Key("port-rows").TrackScroll(a.scrollFor("port-rows")).Style(style.MaxHeight(420)).Scrollbars(false).Children(func() {
+				ui.Column().Style(style.Padding(6, 8), style.Gap(2)).Children(func() {
+					if len(rows) == 0 {
+						ui.Text(locales.NoPorts()).Style(style.FontSize(textSize(13)), style.TextColor(p.textMuted), style.Padding(16, 12))
+					}
+					for _, r := range rows {
+						a.portRowView(p, pl, r)
+					}
+					if a.ports.others {
+						for _, r := range others {
+							a.portRowView(p, pl, r)
+						}
+					}
+				})
 			})
+			if len(others) > 0 {
+				a.otherApps(p, len(others))
+			}
 		})
-		if len(others) > 0 {
-			a.otherApps(c, p, len(others))
-		}
 	})
 }
 
-func (a *app) portsHeader(c *ui.Context, p *palette, rows []portRow) {
-	lan := 0
-	for _, r := range rows {
-		if r.lan {
-			lan++
-		}
-	}
-	ui.Row(c).Padding(14, 12, 12, 20).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, locales.Ports()).FontSize(textSize(c, 13)).FontWeight(600).TextColor(p.text).SingleLine().Role(ui.RoleHeading)
-		summary := locales.PortsListening(len(rows))
-		if lan > 0 {
-			summary = locales.SessionCaption(summary, locales.PortsOpenToNetwork(lan))
-		}
-		ui.Text(c, summary).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
-		ui.Spacer(c)
-		ui.Column(c.Key("filter")).Width(260).Children(func() {
-			components.TextBox(c, &a.ports.query, components.TextBoxOptions{}).Height(28).Background(p.raised).PaddingLeft(28).
-				Placeholder(locales.FilterPorts()).Label(locales.FilterPorts()).FontSize(textSize(c, 11)).AutoFocus()
-			ui.Icon(c, lucide.Search()).Size(12, 12).TextColor(p.textMuted).Absolute().Left(10).Top(8).IgnoreInput(true)
+func (a *app) portsHeader(p *palette) {
+	ui.Row().Style(style.Padding(14, 12, 12, 20), style.Gap(8), style.Align(style.Center)).Children(func() {
+		ui.Text(locales.Ports()).Style(style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true)).Role(ui.RoleHeading)
+		ui.Text(live(a, func() string {
+			pl := a.shownPlace()
+			rows := a.portRows(pl, a.loads[pl.key()])
+			n, lan := 0, 0
+			for _, r := range rows {
+				if r.background() {
+					continue
+				}
+				n++
+				if r.lan {
+					lan++
+				}
+			}
+			summary := locales.PortsListening(n)
+			if lan > 0 {
+				summary = locales.SessionCaption(summary, locales.PortsOpenToNetwork(lan))
+			}
+			return summary
+		})).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
+		ui.Spacer()
+		ui.Column().Key("filter").Style(style.Width(260)).Children(func() {
+			in := components.TextBox(mirror(a, &a.ports.query), components.TextBoxOptions{})
+			in.Placeholder(locales.FilterPorts()).Label(locales.FilterPorts()).AutoFocus()
+			in.Style(style.Height(28), style.Background(p.raised), style.Padding(0, 0, 0, 28), style.FontSize(textSize(11)))
+			ui.Icon(lucide.Search()).Style(style.Width(12), style.Height(12), style.TextColor(p.textMuted), style.Position(style.Absolute), style.Left(10), style.Top(8)).IgnoreInput(true)
 		})
-		if components.IconButton(c.Key("refresh"), lucide.RefreshCw(), locales.Refresh(), components.IconButtonPlain).Size(28, 28).Clicked() {
-			a.refreshPorts()
-		}
-		if components.IconButton(c.Key("close"), lucide.X(), locales.Close(), components.IconButtonPlain).Size(28, 28).Clicked() {
+		components.IconButton(lucide.RefreshCw(), locales.Refresh(), components.IconButtonPlain).Key("refresh").OnClick(a.act(a.refreshPorts))
+		components.IconButton(lucide.X(), locales.Close(), components.IconButtonPlain).Key("close").OnClick(a.act(func() {
 			a.portsOpen = false
-		}
+		}))
 	})
+}
+
+// shownPlace is the place the ports panel shows: the chosen one, or the first
+// with ports.
+func (a *app) shownPlace() place {
+	places := a.portPlaces()
+	if i := slices.IndexFunc(places, func(pl place) bool { return pl.key() == a.ports.place }); i >= 0 {
+		return places[i]
+	}
+	if len(places) > 0 {
+		return places[0]
+	}
+	return place{}
 }
 
 // portsToolbar chooses the place and the scope.
-func (a *app) portsToolbar(c *ui.Context, p *palette, places []place, rows []portRow) {
-	ui.Row(c).Padding(0, 20, 12, 20).Gap(6).AlignItems(ui.Center).Children(func() {
-		ui.Row(c.Key("places")).Height(28).Padding(2).Gap(2).Radius(radiusSm).Background(p.chrome).Role(ui.RoleTabList).Label(locales.Places()).Children(func() {
+func (a *app) portsToolbar(p *palette, places []place, shown place, rows []portRow) {
+	ui.Row().Style(style.Padding(0, 20, 12, 20), style.Gap(6), style.Align(style.Center)).Children(func() {
+		ui.Row().Key("places").Style(style.Height(28), style.Padding(2), style.Gap(2), style.Radius(radiusSm), style.Background(p.chrome)).Role(ui.RoleTabList).Label(locales.Places()).Children(func() {
 			for _, pl := range places {
-				on := pl.key() == a.ports.place
+				on := pl.key() == shown.key()
 				user := userPorts(a.loads[pl.key()].ports)
-				seg := ui.ButtonBase(c.Key("place:"+pl.key())).Height(24).Padding(0, 10).Gap(6).Radius(radiusXs).AlignItems(ui.Center).Role(ui.RoleTab).AccessSelected(on).Label(pl.label())
-				switch {
-				case on:
-					seg.Background(p.hover)
-				case seg.Hovered():
-					seg.Background(p.raised)
+				seg := ui.ButtonBase().Key("place:"+pl.key()).Style(style.Height(24), style.Padding(0, 10), style.Gap(6), style.Radius(radiusXs), style.Align(style.Center), style.Hover(style.Background(p.raised))).Role(ui.RoleTab).AccessSelected(on).Label(pl.label())
+				if on {
+					seg.Style(style.Background(p.hover))
 				}
 				seg.Children(func() {
-					t := ui.Text(c, pl.label()).FontSize(textSize(c, 12)).SingleLine()
+					t := ui.Text(pl.label()).Style(style.FontSize(textSize(12)), style.SingleLine(true))
 					if on {
-						t.FontWeight(600).TextColor(p.text)
+						t.Style(style.FontWeight(600), style.TextColor(p.text))
 					} else {
-						t.FontWeight(500).TextColor(p.textMuted)
+						t.Style(style.FontWeight(500), style.TextColor(p.textMuted))
 					}
-					ui.Text(c, strconv.Itoa(len(user))).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
+					ui.Text(strconv.Itoa(len(user))).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
 				})
-				if seg.Clicked() {
+				seg.OnClick(a.act(func() {
 					a.ports.place = pl.key()
-				}
+				}))
 			}
 		})
-		ui.Spacer(c)
+		ui.Spacer()
 		for scope, label := range []string{locales.FilterAll(), locales.PortsWorkspaces(), locales.PortsOpenNetwork()} {
 			n := 0
 			for _, r := range rows {
@@ -456,23 +472,20 @@ func (a *app) portsToolbar(c *ui.Context, p *palette, places []place, rows []por
 				}
 			}
 			on := a.ports.scope == scope
-			b := ui.ButtonBase(c.Key("scope:"+strconv.Itoa(scope))).Height(24).Padding(0, 8).Gap(6).Radius(radiusSm).AlignItems(ui.Center).
+			b := ui.ButtonBase().Key("scope:"+strconv.Itoa(scope)).Style(style.Height(24), style.Padding(0, 8), style.Gap(6), style.Radius(radiusSm), style.Align(style.Center), style.BorderWidth(1), style.Hover(style.Background(p.hover))).
 				Role(ui.RoleRadio).Checked(on).Label(label)
 			border, color := p.border, p.textMuted
 			if on {
 				border, color = p.focusRing, p.text
 			}
-			b.Border(1, border)
-			if b.Hovered() {
-				b.Background(p.hover)
-			}
+			b.Style(style.BorderColor(border))
 			b.Children(func() {
-				ui.Text(c, label).FontSize(textSize(c, 11)).FontWeight(500).TextColor(color).SingleLine()
-				ui.Text(c, strconv.Itoa(n)).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
+				ui.Text(label).Style(style.FontSize(textSize(11)), style.FontWeight(500), style.TextColor(color), style.SingleLine(true))
+				ui.Text(strconv.Itoa(n)).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
 			})
-			if b.Clicked() {
+			b.OnClick(a.act(func() {
 				a.ports.scope = scope
-			}
+			}))
 		}
 	})
 }
@@ -487,55 +500,51 @@ const (
 	colActions = 92
 )
 
-func portColumns(c *ui.Context, p *palette) {
+func portColumns(p *palette) {
 	head := func(label string, width float32) {
-		t := ui.Text(c, label).FontSize(textSize(c, 11)).FontWeight(500).TextColor(p.textMuted).SingleLine()
+		t := ui.Text(label).Style(style.FontSize(textSize(11)), style.FontWeight(500), style.TextColor(p.textMuted), style.SingleLine(true))
 		if width > 0 {
-			t.Width(width).Shrink(0)
+			t.Style(style.Width(width), style.NoShrink(true))
 		} else {
-			t.Grow(1).MinWidth(0)
+			t.Style(style.Grow(1), style.MinWidth(0))
 		}
 	}
-	ui.Row(c).Height(32).Padding(0, 32).Gap(12).AlignItems(ui.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
+	ui.Row().Style(style.Height(32), style.Padding(0, 32), style.Gap(12), style.Align(style.Center), style.BorderColor(p.border), style.BorderWidth(1, 0, 1, 0)).Children(func() {
 		head(locales.ColumnPort(), colPort)
 		head(locales.ColumnProcess(), colProcess)
 		head(locales.ColumnWorkspace(), 0)
 		head(locales.ColumnCPU(), colCPU)
 		head(locales.ColumnMemory(), colMemory)
 		head(locales.ColumnUptime(), colUptime)
-		ui.Box(c).Width(colActions).Shrink(0)
+		ui.Box().Style(style.Width(colActions), style.NoShrink(true))
 	})
 }
 
-func (a *app) portRowView(c *ui.Context, p *palette, pl place, r portRow) {
-	row := ui.Row(c.Key("row:"+strconv.Itoa(r.port))).Height(44).Padding(0, 12).Gap(12).AlignItems(ui.Center).Radius(radiusSm)
-	hovered := row.Hovered()
-	if hovered {
-		row.Background(p.raised)
-	}
-	caption := func(text string, color ui.Color) ui.Element {
-		return ui.Text(c, text).FontSize(textSize(c, 11)).TextColor(color).SingleLine().Ellipsis("…").MinWidth(0)
+func (a *app) portRowView(p *palette, pl place, r portRow) {
+	row := ui.Row().Key("row:"+strconv.Itoa(r.port)).Style(style.Height(44), style.Padding(0, 12), style.Gap(12), style.Align(style.Center), style.Radius(radiusSm), style.Hover(style.Background(p.raised))).Group()
+	caption := func(text string, color style.Color) ui.Element {
+		return ui.Text(text).Style(style.FontSize(textSize(11)), style.TextColor(color), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 	}
 	row.Children(func() {
-		ui.Row(c).Width(colPort).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(6, 6).Radius(3).Background(p.connected).Shrink(0)
-			ui.Text(c, ":"+strconv.Itoa(r.port)).Font(monoFont).FontSize(textSize(c, 13)).FontWeight(600).TextColor(p.text).SingleLine()
+		ui.Row().Style(style.Width(colPort), style.NoShrink(true), style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(p.connected), style.NoShrink(true))
+			ui.Text(":"+strconv.Itoa(r.port)).Style(style.Font(monoFont), style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true))
 			if r.lan {
-				ui.Row(c).Height(16).Padding(0, 4).Radius(radiusXs).Border(1, p.connecting).AlignItems(ui.Center).Shrink(0).Tooltip(locales.PortOnNetwork()).Children(func() {
+				ui.Row().Style(style.Height(16), style.Padding(0, 4), style.Radius(radiusXs), style.BorderWidth(1), style.BorderColor(p.connecting), style.Align(style.Center), style.NoShrink(true)).Tooltip(locales.PortOnNetwork()).Children(func() {
 					caption(locales.PortLAN(), p.connecting)
 				})
 			}
 		})
-		ui.Column(c).Width(colProcess).Shrink(0).Gap(2).Children(func() {
-			ui.Text(c, path.Base(r.program)).FontSize(textSize(c, 13)).TextColor(p.text).SingleLine().Ellipsis("…")
+		ui.Column().Style(style.Width(colProcess), style.NoShrink(true), style.Gap(2)).Children(func() {
+			ui.Text(path.Base(r.program)).Style(style.FontSize(textSize(13)), style.TextColor(p.text), style.SingleLine(true), style.Ellipsis("…"))
 			if args := portArgs(r.command); args != "" {
 				caption(args, p.textMuted).Tooltip(r.command)
 			}
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			a.portWorkspace(c, p, pl, r, caption)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			a.portWorkspace(p, pl, r, caption)
 		})
-		ui.Column(c).Width(colCPU).Shrink(0).Gap(4).Children(func() {
+		ui.Column().Style(style.Width(colCPU), style.NoShrink(true), style.Gap(4)).Children(func() {
 			color := p.textMuted
 			if r.cpu >= cpuWarn {
 				color = p.connecting
@@ -545,9 +554,9 @@ func (a *app) portRowView(c *ui.Context, p *palette, pl place, r portRow) {
 				text = percent(r.cpu)
 			}
 			caption(text, cond(r.cpu >= cpuWarn, color, p.text))
-			meter(c, p, 44, 3, r.cpu/100, color)
+			meter(p, 44, 3, r.cpu/100, color)
 		})
-		ui.Column(c).Width(colMemory).Shrink(0).Gap(4).Children(func() {
+		ui.Column().Style(style.Width(colMemory), style.NoShrink(true), style.Gap(4)).Children(func() {
 			color := p.textMuted
 			switch {
 			case r.rss >= programMemoryDanger:
@@ -556,25 +565,24 @@ func (a *app) portRowView(c *ui.Context, p *palette, pl place, r portRow) {
 				color = p.connecting
 			}
 			caption(byteSize(r.rss), cond(r.rss >= programMemoryWarn, color, p.text))
-			meter(c, p, 44, 3, float64(r.rss)/programMemoryScale, color)
+			meter(p, 44, 3, float64(r.rss)/programMemoryScale, color)
 		})
 		uptime := "—"
 		if r.uptime > 0 {
 			uptime = shortDuration(r.uptime)
 		}
-		caption(uptime, p.textMuted).Width(colUptime).Shrink(0)
-		ui.Row(c).Width(colActions).Shrink(0).Height(28).Gap(2).Justify(ui.End).AlignItems(ui.Center).Children(func() {
-			if !hovered {
-				return
-			}
-			if components.IconButton(c.Key("open"), lucide.ExternalLink(), locales.OpenInBrowser(), components.IconButtonPlain).Size(28, 28).Clicked() {
+		caption(uptime, p.textMuted).Style(style.Width(colUptime), style.NoShrink(true))
+		ui.Row().Style(style.Width(colActions), style.NoShrink(true), style.Height(28), style.Gap(2), style.Justify(style.End), style.Align(style.Center), style.Opacity(0), style.GroupHover(style.Opacity(1))).Children(func() {
+			components.IconButton(lucide.ExternalLink(), locales.OpenInBrowser(), components.IconButtonPlain).Key("open").Style(style.Width(28), style.Height(28)).OnClick(a.act(func() {
 				a.openPort(pl, r.port)
-			}
-			if components.IconButton(c.Key("copy"), lucide.Copy(), locales.CopyURL(), components.IconButtonPlain).Size(28, 28).Clicked() {
+			}))
+			components.IconButton(lucide.Copy(), locales.CopyURL(), components.IconButtonPlain).Key("copy").Style(style.Width(28), style.Height(28)).OnClick(a.act(func() {
 				mygo.Clipboard.WriteText(a.portURL(pl, r.port))
-			}
-			if r.pid > 0 && components.IconButton(c.Key("stop"), lucide.Square(), locales.StopProcess(), components.IconButtonPlain).Size(28, 28).Clicked() {
-				a.stopPortProcess(pl, r.pid)
+			}))
+			if r.pid > 0 {
+				components.IconButton(lucide.Square(), locales.StopProcess(), components.IconButtonPlain).Key("stop").Style(style.Width(28), style.Height(28)).OnClick(a.act(func() {
+					a.stopPortProcess(pl, r.pid)
+				}))
 			}
 		})
 	})
@@ -587,7 +595,7 @@ func cond[T any](ok bool, yes, no T) T {
 	return no
 }
 
-func (a *app) portWorkspace(c *ui.Context, p *palette, pl place, r portRow, caption func(string, ui.Color) ui.Element) {
+func (a *app) portWorkspace(p *palette, pl place, r portRow, caption func(string, style.Color) ui.Element) {
 	icon, name, detail := lucide.Folder(), r.workspace, r.folder
 	iconColor, nameColor := p.textMuted, p.text
 	switch r.kind {
@@ -603,9 +611,9 @@ func (a *app) portWorkspace(c *ui.Context, p *palette, pl place, r portRow, capt
 		}
 	case rowWorkspace:
 	}
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		ui.Icon(c, icon).Size(12, 12).TextColor(iconColor).Shrink(0)
-		ui.Text(c, name).FontSize(textSize(c, 13)).TextColor(nameColor).SingleLine().Ellipsis("…").MinWidth(0)
+	ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+		ui.Icon(icon).Style(style.Width(12), style.Height(12), style.TextColor(iconColor), style.NoShrink(true))
+		ui.Text(name).Style(style.FontSize(textSize(13)), style.TextColor(nameColor), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 	})
 	if detail != "" {
 		caption(detail, p.textSubtle).TruncateStart()
@@ -624,26 +632,23 @@ func (a *app) coreWorkspaces(pl place) int {
 
 // otherApps is the footer that lists, or hides, the ports of the system's
 // and other apps.
-func (a *app) otherApps(c *ui.Context, p *palette, n int) {
-	ui.Row(c).Height(36).Padding(0, 20).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(p.border).Children(func() {
-		b := ui.ButtonBase(c.Key("other-apps")).Height(24).Padding(0, 4).Gap(6).Radius(radiusXs).AlignItems(ui.Center).Label(locales.OtherApps()).Expanded(a.ports.others)
-		if b.Hovered() {
-			b.Background(p.hover)
-		}
+func (a *app) otherApps(p *palette, n int) {
+	ui.Row().Style(style.Height(36), style.Padding(0, 20), style.Gap(8), style.Align(style.Center), style.BorderColor(p.border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		b := ui.ButtonBase().Key("other-apps").Style(style.Height(24), style.Padding(0, 4), style.Gap(6), style.Radius(radiusXs), style.Align(style.Center), style.Hover(style.Background(p.hover))).Label(locales.OtherApps()).Expanded(a.ports.others)
 		b.Children(func() {
 			icon := lucide.ChevronRight()
 			if a.ports.others {
 				icon = lucide.ChevronDown()
 			}
-			ui.Icon(c, icon).Size(12, 12).TextColor(p.textMuted)
-			ui.Text(c, locales.OtherApps()).FontSize(textSize(c, 11)).FontWeight(500).TextColor(p.text).SingleLine()
-			ui.Text(c, strconv.Itoa(n)).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
+			ui.Icon(icon).Style(style.Width(12), style.Height(12), style.TextColor(p.textMuted))
+			ui.Text(locales.OtherApps()).Style(style.FontSize(textSize(11)), style.FontWeight(500), style.TextColor(p.text), style.SingleLine(true))
+			ui.Text(strconv.Itoa(n)).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
 		})
-		if b.Clicked() {
+		b.OnClick(a.act(func() {
 			a.ports.others = !a.ports.others
-		}
-		ui.Spacer(c)
-		ui.Text(c, locales.OtherAppsNote()).FontSize(textSize(c, 11)).TextColor(p.textSubtle).SingleLine()
+		}))
+		ui.Spacer()
+		ui.Text(locales.OtherAppsNote()).Style(style.FontSize(textSize(11)), style.TextColor(p.textSubtle), style.SingleLine(true))
 	})
 }
 

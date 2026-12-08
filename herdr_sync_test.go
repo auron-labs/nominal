@@ -125,14 +125,17 @@ func TestHerdrEmptyPanelOffersTheFix(t *testing.T) {
 	hp.snap = nil
 
 	hp.err = errHerdrMissing
+	a.changed()
 	tt.Frame()
 	click(t, tt, "Open herdr settings")
 	if !a.settingsOpen || a.settingsPage != pageHerdr {
 		t.Fatal("the button did not open Settings → herdr")
 	}
 	a.settingsOpen = false
+	a.changed()
 
 	hp.err = &herdrError{Code: errServerNotRunning, Message: "no server"}
+	a.changed()
 	tt.Frame()
 	click(t, tt, "Start herdr")
 	waitFor(t, tt, func() bool {
@@ -142,6 +145,7 @@ func TestHerdrEmptyPanelOffersTheFix(t *testing.T) {
 	})
 
 	hp.err = errors.New("boom")
+	a.changed()
 	tt.Frame()
 	click(t, tt, "Retry")
 	select {

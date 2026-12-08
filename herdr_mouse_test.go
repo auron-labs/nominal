@@ -87,18 +87,18 @@ func TestHerdrPaneTakesClicksAndDrags(t *testing.T) {
 		return out
 	}
 
-	tt.ClickAt(600, 300)
+	tt.ClickAt(ui.Point{X: 600, Y: 300})
 	waitFor(t, tt, func() bool { return len(actions()) == 2 })
 	if got := strings.Join(actions(), " "); got != "down up" {
 		t.Fatalf("a click sent %q", got)
 	}
 	first := stream.messages("terminal.mouse")[0]
 
-	tt.Press(700, 360)
+	tt.Press(ui.Point{X: 700, Y: 360}, 0)
 	tt.Frame()
-	tt.Move(760, 360)
+	tt.MoveTo(ui.Point{X: 760, Y: 360})
 	tt.Frame()
-	tt.Release(760, 360)
+	tt.Release(ui.Point{X: 760, Y: 360})
 	waitFor(t, tt, func() bool { return len(actions()) >= 5 })
 	if got := strings.Join(actions()[2:], " "); got != "down drag up" {
 		t.Fatalf("a drag sent %q", got)
@@ -111,9 +111,10 @@ func TestHerdrPaneTakesClicksAndDrags(t *testing.T) {
 	}
 
 	before := len(actions())
-	tt.ClickAtWith(ui.Shift, 600, 300)
-	tt.PressButton(1, 600, 300)
-	tt.ReleaseButton(1, 600, 300)
+	tt.Press(ui.Point{X: 600, Y: 300}, ui.Shift)
+	tt.Release(ui.Point{X: 600, Y: 300})
+	tt.PressButton(ui.Point{X: 600, Y: 300}, 1, 1)
+	tt.ReleaseButton(ui.Point{X: 600, Y: 300}, 1)
 	tt.Frame()
 	if len(actions()) != before {
 		t.Fatalf("Shift and the right button reached herdr: %v", actions()[before:])

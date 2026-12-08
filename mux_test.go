@@ -58,6 +58,13 @@ func TestFindMuxOnHost(t *testing.T) {
 	}
 }
 
+func hideSystemPrograms(t *testing.T) {
+	t.Helper()
+	dirs := systemProgramDirs
+	systemProgramDirs = nil
+	t.Cleanup(func() { systemProgramDirs = dirs })
+}
+
 func TestNewSessionOffersInstalledMux(t *testing.T) {
 	bin := t.TempDir()
 	name := "tmux"
@@ -69,6 +76,7 @@ func TestNewSessionOffersInstalledMux(t *testing.T) {
 	}
 	t.Setenv("PATH", bin)
 	t.Setenv("HOME", t.TempDir())
+	hideSystemPrograms(t)
 	a, tt := newTestApp(t)
 	a.openNewSession()
 	waitFor(t, tt, func() bool { return a.muxFound["local"] != nil })
@@ -90,6 +98,7 @@ func TestMuxTabsFollowSessions(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("TMUX_TMPDIR", t.TempDir())
+	hideSystemPrograms(t)
 	a, tt := newTestApp(t)
 	f := &fakeMux{}
 	a.programHosts = func(place, string) herdrHost { return f }

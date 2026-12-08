@@ -295,7 +295,11 @@ func TestRemoteStartCommand(t *testing.T) {
 			t.Errorf("remoteStartCommand(%q) = %q, want the account's own shell", dir, got)
 		}
 	}
-	home := t.TempDir()
+	// pwd prints the resolved path, and macOS's temporary folder is a link.
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	// The login shell the command starts prints where it started.
 	login := filepath.Join(home, "login")
 	if err := os.WriteFile(login, []byte("#!/bin/sh\npwd\n"), 0o700); err != nil { //nolint:gosec // a script the test runs

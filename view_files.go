@@ -7,6 +7,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -106,68 +107,72 @@ func (a *app) listFiles(s *pane, dir string) {
 	}()
 }
 
-func (a *app) filesView(c *ui.Context, p *palette, s *pane) {
-	a.filesFollow(s)
-	f := &a.files
-	ui.Column(c.Key("files")).Width(260).Shrink(0).BorderWidth(0, 0, 0, 1).BorderColor(p.border).Children(func() {
-		ui.Row(c).Height(36).Padding(0, 6, 0, 12).Gap(4).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
-			ui.Text(c, f.dir).FontSize(textSize(c, 11)).FontWeight(500).TextColor(p.text).Grow(1).MinWidth(0).SingleLine().TruncateStart()
-			up := components.IconButton(c.Key("up"), lucide.ArrowUp(), locales.ParentFolder(), components.IconButtonCompact).Disabled(f.dir == "" || f.pane == nil || f.pane.files == nil || f.pane.files.parent(f.dir) == f.dir)
-			if up.Clicked() {
-				a.listFiles(s, s.files.parent(f.dir))
-			}
-			if components.IconButton(c.Key("refresh"), lucide.RefreshCw(), locales.Refresh(), components.IconButtonCompact).Disabled(f.loading).Clicked() {
-				a.listFiles(s, f.dir)
-			}
-		})
-		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).Padding(4).Gap(1).Children(func() {
-				switch {
-				case s.term == nil:
-				case f.err != "":
-					ui.Text(c, f.err).FontSize(textSize(c, 11)).TextColor(p.failed).Wrap().Padding(8)
-				case f.loading && len(f.entries) == 0:
-					ui.Text(c, locales.Loading()).FontSize(textSize(c, 11)).TextColor(p.textMuted).Padding(8)
-				}
-				for _, e := range f.entries {
-					a.fileRow(c, p, s, e)
-				}
+func (a *app) filesView(p *palette) {
+	a.dynamic(func() {
+		s := a.activePane()
+		if s == nil {
+			return
+		}
+		a.filesFollow(s)
+		f := &a.files
+		ui.Column().Key("files").Style(style.Width(260), style.NoShrink(true), style.BorderColor(p.border), style.BorderWidth(0, 0, 0, 1)).Children(func() {
+			ui.Row().Style(style.Height(36), style.Padding(0, 6, 0, 12), style.Gap(4), style.Align(style.Center), style.BorderColor(p.border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Text(f.dir).Style(style.FontSize(textSize(11)), style.FontWeight(500), style.TextColor(p.text), style.Grow(1), style.MinWidth(0), style.SingleLine(true)).TruncateStart()
+				up := components.IconButton(lucide.ArrowUp(), locales.ParentFolder(), components.IconButtonCompact).Key("up").Disabled(f.dir == "" || f.pane == nil || f.pane.files == nil || f.pane.files.parent(f.dir) == f.dir)
+				up.OnClick(a.act(func() {
+					a.listFiles(s, s.files.parent(f.dir))
+				}))
+				components.IconButton(lucide.RefreshCw(), locales.Refresh(), components.IconButtonCompact).Key("refresh").Disabled(f.loading).OnClick(a.act(func() {
+					a.listFiles(s, f.dir)
+				}))
+			})
+			ui.ScrollView().Key("file-rows").TrackScroll(a.scrollFor("file-rows")).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+				ui.Column().Style(style.Padding(4), style.Gap(1)).Children(func() {
+					switch {
+					case s.term == nil:
+					case f.err != "":
+						ui.Text(f.err).Style(style.FontSize(textSize(11)), style.TextColor(p.failed), style.Padding(8))
+					case f.loading && len(f.entries) == 0:
+						ui.Text(locales.Loading()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.Padding(8))
+					}
+					for _, e := range f.entries {
+						a.fileRow(p, s, e)
+					}
+				})
 			})
 		})
 	})
 }
 
 // fileRow opens a folder, or types a file's quoted path at the prompt.
-func (a *app) fileRow(c *ui.Context, p *palette, s *pane, e fileEntry) {
+func (a *app) fileRow(p *palette, s *pane, e fileEntry) {
 	icon := lucide.File()
 	if e.Dir {
 		icon = lucide.Folder()
 	}
-	row := ui.ButtonBase(c.Key(e.Name)).Height(26).Padding(0, 8).Gap(8).AlignItems(ui.Center).Justify(ui.Start).Radius(4).Label(e.Name)
-	if row.Hovered() {
-		row.Background(p.hover)
-	}
+	row := ui.ButtonBase().Key(e.Name).Style(style.Height(26), style.Padding(0, 8), style.Gap(8), style.Align(style.Center), style.Justify(style.Start), style.Radius(4), style.Hover(style.Background(p.hover))).Label(e.Name)
+	row.OnClick(a.act(func() {
+		if s.files == nil {
+			return
+		}
+		full := s.files.join(a.files.dir, e.Name)
+		if e.Dir {
+			a.listFiles(s, full)
+			return
+		}
+		s.term.Paste(shellQuote(full, s.windowsShell()) + " ")
+	}))
 	hidden := strings.HasPrefix(e.Name, ".")
 	row.Children(func() {
 		color := p.textMuted
 		if hidden {
 			color = p.iconFaint
 		}
-		ui.Icon(c, icon).Size(14, 14).TextColor(color).Shrink(0)
-		text := ui.Text(c, e.Name).FontSize(textSize(c, 12)).SingleLine().Ellipsis("…").MinWidth(0)
+		ui.Icon(icon).Style(style.Width(14), style.Height(14), style.TextColor(color), style.NoShrink(true))
+		textColor := p.text
 		if hidden {
-			text.TextColor(p.textMuted)
-		} else {
-			text.TextColor(p.text)
+			textColor = p.textMuted
 		}
+		ui.Text(e.Name).Style(style.FontSize(textSize(12)), style.TextColor(textColor), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 	})
-	if !row.Clicked() || s.files == nil {
-		return
-	}
-	full := s.files.join(a.files.dir, e.Name)
-	if e.Dir {
-		a.listFiles(s, full)
-		return
-	}
-	s.term.Paste(shellQuote(full, s.windowsShell()) + " ")
 }

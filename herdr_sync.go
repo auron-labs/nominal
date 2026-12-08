@@ -4,6 +4,8 @@ import (
 	"context"
 	"path"
 	"slices"
+
+	"github.com/auron-labs/mygo/ui"
 )
 
 // herdrView is what a herdr session shows of its place: the last snapshot and
@@ -33,6 +35,7 @@ func (a *app) syncHerdr(key string) {
 	a.notifyAgents(&a.herdr[key].attention, func(s *session) bool { return s.kind == kindHerdr && s.place.key() == key })
 	a.drainAgentQueue(a.herdr[key])
 	a.fetchHerdrPrograms(key)
+	a.changed()
 }
 
 // fetchHerdrPrograms asks herdr, after each poll, which programs run in the
@@ -152,7 +155,7 @@ func (a *app) newHerdrTabFor(s *session, hpane herdrPane) *tab {
 	pn := a.newPane(s, hpane.Cwd)
 	pn.herdrPane, pn.herdrTerminal = hpane.ID, hpane.TerminalID
 	a.start(pn)
-	return &tab{id: a.nextID, panes: []*pane{pn}, split: 50}
+	return &tab{id: a.nextID, panes: []*pane{pn}, split: ui.NewSignal(float32(50))}
 }
 
 // newHerdrTab opens a tab in the workspace the session shows and selects it.

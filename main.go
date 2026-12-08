@@ -193,7 +193,7 @@ func run(dataDir string) (err error) {
 			TrafficLightPosition: &mygo.Point{X: 16, Y: 16},
 			Hidden:               true, Content: ui.View(a.view),
 		})
-		a.win, a.update = win, win.Update
+		a.win, a.dispatch = win, win.Update
 		a.notify = a.desktopNotify
 		a.load()
 		go a.autoCheckLoop(stopUpdateChecks)
@@ -204,8 +204,8 @@ func run(dataDir string) (err error) {
 				mygo.App.SetBadgeCount(0)
 			}
 		})
-		win.OnMaximize(win.Invalidate)
-		win.OnUnmaximize(win.Invalidate)
+		win.OnMaximize(a.changed)
+		win.OnUnmaximize(a.changed)
 		win.OnClose(func(event *mygo.CloseEvent) {
 			// A failed save keeps the window open; the next change retries.
 			flushCtx, cancel := context.WithTimeout(context.Background(), saveTimeout)
@@ -213,7 +213,7 @@ func run(dataDir string) (err error) {
 			if err := saver.Flush(flushCtx); err != nil {
 				event.PreventDefault()
 				a.failure = locales.PreferencesSaveFailed()
-				win.Invalidate()
+				a.changed()
 				return
 			}
 			// Sessions save as they change; this catches the folders the tabs
