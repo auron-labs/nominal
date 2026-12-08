@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/auron-labs/mygo/plugins/terminal"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -48,46 +49,47 @@ func registerFonts() error {
 type palette struct {
 	dark bool
 
-	chrome, panel, raised, hover    ui.Color
-	border, windowBorder            ui.Color
-	text, textMuted, textSubtle     ui.Color
-	iconFaint, focusRing            ui.Color
-	badge, onBadge                  ui.Color
-	connected, connecting, failed   ui.Color
-	offline                         ui.Color
-	termBlue, termCyan, termGreen   ui.Color
-	termPurple, termRed, termYellow ui.Color
-	windowClose                     ui.Color
+	chrome, panel, raised, hover    s.Color
+	border, windowBorder            s.Color
+	text, textMuted, textSubtle     s.Color
+	iconFaint, focusRing            s.Color
+	badge, onBadge                  s.Color
+	connected, connecting, failed   s.Color
+	offline                         s.Color
+	termBlue, termCyan, termGreen   s.Color
+	termPurple, termRed, termYellow s.Color
+	windowClose                     s.Color
 }
 
 var darkPalette = palette{
 	dark:   true,
-	chrome: ui.Hex("#0A0B0E"), panel: ui.Hex("#12141A"), raised: ui.Hex("#1A1D25"), hover: ui.Hex("#20232C"),
-	border: ui.Hex("#232733"), windowBorder: ui.Hex("#2A2E38"),
-	text: ui.Hex("#E6E8EE"), textMuted: ui.Hex("#8A90A0"), textSubtle: ui.Hex("#7D8393"),
-	iconFaint: ui.Hex("#565C6B"), focusRing: ui.Hex("#FFFFFF"),
-	badge: ui.Hex("#CD3139"), onBadge: ui.Hex("#FFFFFF"),
-	connected: ui.Hex("#3DD68C"), connecting: ui.Hex("#F5A524"), failed: ui.Hex("#F2545B"), offline: ui.Hex("#666E7F"),
-	termBlue: ui.Hex("#5B9BFF"), termCyan: ui.Hex("#2BC3C3"), termGreen: ui.Hex("#3DD68C"),
-	termPurple: ui.Hex("#B57BFF"), termRed: ui.Hex("#F2545B"), termYellow: ui.Hex("#F5A524"),
-	windowClose: ui.Hex("#FF5F57"),
+	chrome: s.Hex("#0A0B0E"), panel: s.Hex("#12141A"), raised: s.Hex("#1A1D25"), hover: s.Hex("#20232C"),
+	border: s.Hex("#232733"), windowBorder: s.Hex("#2A2E38"),
+	text: s.Hex("#E6E8EE"), textMuted: s.Hex("#8A90A0"), textSubtle: s.Hex("#7D8393"),
+	iconFaint: s.Hex("#565C6B"), focusRing: s.Hex("#FFFFFF"),
+	badge: s.Hex("#CD3139"), onBadge: s.Hex("#FFFFFF"),
+	connected: s.Hex("#3DD68C"), connecting: s.Hex("#F5A524"), failed: s.Hex("#F2545B"), offline: s.Hex("#666E7F"),
+	termBlue: s.Hex("#5B9BFF"), termCyan: s.Hex("#2BC3C3"), termGreen: s.Hex("#3DD68C"),
+	termPurple: s.Hex("#B57BFF"), termRed: s.Hex("#F2545B"), termYellow: s.Hex("#F5A524"),
+	windowClose: s.Hex("#FF5F57"),
 }
 
 var lightPalette = palette{
-	chrome: ui.Hex("#ECEEF2"), panel: ui.Hex("#FFFFFF"), raised: ui.Hex("#DFE2E8"), hover: ui.Hex("#E4E7EC"),
-	border: ui.Hex("#D5D9E0"), windowBorder: ui.Hex("#C9CED7"),
-	text: ui.Hex("#171A21"), textMuted: ui.Hex("#5C6270"), textSubtle: ui.Hex("#646A78"),
-	iconFaint: ui.Hex("#A3A8B3"), focusRing: ui.Hex("#171A21"),
-	badge: ui.Hex("#C62F37"), onBadge: ui.Hex("#FFFFFF"),
-	connected: ui.Hex("#178F56"), connecting: ui.Hex("#B07000"), failed: ui.Hex("#C8303A"), offline: ui.Hex("#798090"),
-	termBlue: ui.Hex("#2563D9"), termCyan: ui.Hex("#0C8080"), termGreen: ui.Hex("#12854D"),
-	termPurple: ui.Hex("#8040D8"), termRed: ui.Hex("#C8303A"), termYellow: ui.Hex("#A06500"),
-	windowClose: ui.Hex("#FF5F57"),
+	chrome: s.Hex("#ECEEF2"), panel: s.Hex("#FFFFFF"), raised: s.Hex("#DFE2E8"), hover: s.Hex("#E4E7EC"),
+	border: s.Hex("#D5D9E0"), windowBorder: s.Hex("#C9CED7"),
+	text: s.Hex("#171A21"), textMuted: s.Hex("#5C6270"), textSubtle: s.Hex("#646A78"),
+	iconFaint: s.Hex("#A3A8B3"), focusRing: s.Hex("#171A21"),
+	badge: s.Hex("#C62F37"), onBadge: s.Hex("#FFFFFF"),
+	connected: s.Hex("#178F56"), connecting: s.Hex("#B07000"), failed: s.Hex("#C8303A"), offline: s.Hex("#798090"),
+	termBlue: s.Hex("#2563D9"), termCyan: s.Hex("#0C8080"), termGreen: s.Hex("#12854D"),
+	termPurple: s.Hex("#8040D8"), termRed: s.Hex("#C8303A"), termYellow: s.Hex("#A06500"),
+	windowClose: s.Hex("#FF5F57"),
 }
 
 // paletteFor returns the palette of the frame's appearance.
-func paletteFor(c *ui.Context) *palette {
-	if c.Theme().Dark {
+func paletteFor() *palette {
+	c := ui.Current()
+	if ui.Untrack(func() bool { return c.Theme().Dark }) {
 		return &darkPalette
 	}
 	return &lightPalette
@@ -135,23 +137,28 @@ func (p *palette) termTheme() *terminal.Theme {
 		Foreground: p.text, Background: p.panel,
 		Cursor: p.text, CursorText: p.panel,
 		Selection: p.termBlue.Alpha(0.3),
-		Palette: [16]ui.Color{
+		Palette: [16]s.Color{
 			black, p.termRed, p.termGreen, p.termYellow, p.termBlue, p.termPurple, p.termCyan, white,
 			brightBlack, p.termRed, p.termGreen, p.termYellow, p.termBlue, p.termPurple, p.termCyan, brightWhite,
 		},
 	}
 }
 
-// applyTheme installs the design's theme for the frame.
-func applyTheme(c *ui.Context, prefs preferences) *palette {
-	p := paletteFor(c)
-	c.SetTheme(p.uiTheme(c.Theme(), prefs.UIFont, prefs.UIFontSize))
-	return p
+// applyTheme installs the design's theme, light and dark, so the window
+// follows the appearance.
+func applyTheme(prefs preferences) {
+	c := ui.Current()
+	base := ui.Untrack(func() *ui.Theme { return c.Theme() })
+	light, dark := *base, *base
+	light.Dark, dark.Dark = false, true
+	c.SetThemes((&lightPalette).uiTheme(&light, prefs.UIFont, prefs.UIFontSize),
+		(&darkPalette).uiTheme(&dark, prefs.UIFont, prefs.UIFontSize))
 }
 
 // textSize scales a design type size by the interface font size the user
 // chose, which the theme's font size carries along with the system's text
 // scale.
-func textSize(c *ui.Context, size float32) float32 {
+func textSize(size float32) float32 {
+	c := ui.Current()
 	return size * c.Theme().FontSize / defaultFontSize
 }

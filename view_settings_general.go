@@ -6,44 +6,44 @@ import (
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/framework/errorreport"
 	"github.com/auron-labs/mygo/onevra/components"
-	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/style"
 )
 
 // chooseFolder is the default folder menu's entry that opens the folder
 // picker; it is never stored.
 const chooseFolder = "\x00choose"
 
-func (a *app) generalPage(c *ui.Context, p *palette) {
+func (a *app) generalPage(p *palette) {
 	prefs := a.prefs.Get()
-	settingsSection(c, p, locales.Startup(), "", nil, func() {
-		settingsCard(c, p,
-			a.choiceRow(c, p, "launch", locales.OnLaunch(), locales.OnLaunchCaption(), prefs.Launch, launchOptions(),
+	settingsSection(p, locales.Startup(), "", nil, func() {
+		settingsCard(p,
+			a.choiceRow(p, "launch", locales.OnLaunch(), locales.OnLaunchCaption(), prefs.Launch, launchOptions(),
 				func(p *preferences, v string) { p.Launch = v }),
-			a.choiceRow(c, p, "target", locales.NewSessionDefault(), locales.NewSessionDefaultCaption(), prefs.DefaultTarget, a.targetOptions(),
+			a.choiceRow(p, "target", locales.NewSessionDefault(), locales.NewSessionDefaultCaption(), prefs.DefaultTarget, a.targetOptions(),
 				func(p *preferences, v string) { p.DefaultTarget = v }),
-			a.folderRow(c, p, prefs.DefaultFolder),
+			a.folderRow(p, prefs.DefaultFolder),
 		)
 	})
-	settingsSection(c, p, locales.Safety(), "", nil, func() {
-		settingsCard(c, p,
-			a.switchRow(c, p, "confirm-prod", locales.ConfirmProd(), locales.ConfirmProdCaption(), prefs.ConfirmProd,
+	settingsSection(p, locales.Safety(), "", nil, func() {
+		settingsCard(p,
+			a.switchRow(p, "confirm-prod", locales.ConfirmProd(), locales.ConfirmProdCaption(), prefs.ConfirmProd,
 				func(p *preferences, v bool) { p.ConfirmProd = v }),
-			a.switchRow(c, p, "warn-busy", locales.WarnBusy(), locales.WarnBusyCaption(), prefs.WarnBusy,
+			a.switchRow(p, "warn-busy", locales.WarnBusy(), locales.WarnBusyCaption(), prefs.WarnBusy,
 				func(p *preferences, v bool) { p.WarnBusy = v }),
-			a.switchRow(c, p, "notify-commands", locales.NotifyCommands(), locales.NotifyCommandsCaption(), prefs.NotifyCommands,
+			a.switchRow(p, "notify-commands", locales.NotifyCommands(), locales.NotifyCommandsCaption(), prefs.NotifyCommands,
 				func(p *preferences, v bool) { p.NotifyCommands = v }),
-			a.switchRow(c, p, "copy-on-select", locales.CopyOnSelect(), locales.CopyOnSelectCaption(), prefs.CopyOnSelect,
+			a.switchRow(p, "copy-on-select", locales.CopyOnSelect(), locales.CopyOnSelectCaption(), prefs.CopyOnSelect,
 				func(p *preferences, v bool) { p.CopyOnSelect = v }),
 		)
 	})
-	settingsSection(c, p, locales.Files(), "", nil, func() { settingsCard(c, p, a.openWithRows(c, p, prefs)...) })
-	rows := []func(){a.switchRow(c, p, "auto-update", locales.AutoUpdates(), "", prefs.AutoUpdateCheck,
+	settingsSection(p, locales.Files(), "", nil, func() { settingsCard(p, a.openWithRows(p)...) })
+	rows := []func(){a.switchRow(p, "auto-update", locales.AutoUpdates(), "", prefs.AutoUpdateCheck,
 		func(p *preferences, v bool) { p.AutoUpdateCheck = v })}
 	if errorreport.Configured() {
-		rows = append(rows, a.switchRow(c, p, "error-reports", locales.ErrorReports(), locales.ErrorReportsCaption(), prefs.ErrorReports,
+		rows = append(rows, a.switchRow(p, "error-reports", locales.ErrorReports(), locales.ErrorReportsCaption(), prefs.ErrorReports,
 			func(p *preferences, v bool) { p.ErrorReports = v }))
 	}
-	settingsSection(c, p, locales.UpdatesAndPrivacy(), "", nil, func() { settingsCard(c, p, rows...) })
+	settingsSection(p, locales.UpdatesAndPrivacy(), "", nil, func() { settingsCard(p, rows...) })
 }
 
 func launchOptions() []components.NativeSelectOption[string] {
@@ -92,7 +92,7 @@ func (a *app) targetOptions() []components.NativeSelectOption[string] {
 
 // folderRow chooses where new local sessions start: home, the last folder
 // used, or a folder picked here.
-func (a *app) folderRow(c *ui.Context, p *palette, folder string) func() {
+func (a *app) folderRow(p *palette, folder string) func() {
 	options := []components.NativeSelectOption[string]{
 		{Value: "", Label: locales.FolderHome()},
 		{Value: folderLast, Label: locales.FolderLast()},
@@ -101,7 +101,7 @@ func (a *app) folderRow(c *ui.Context, p *palette, folder string) func() {
 		options = append(options, components.NativeSelectOption[string]{Value: folder, Label: folder})
 	}
 	options = append(options, components.NativeSelectOption[string]{Value: chooseFolder, Label: locales.FolderChoose()})
-	return a.choiceRow(c, p, "folder", locales.DefaultFolder(), locales.DefaultFolderCaption(), folder, options, func(p *preferences, v string) {
+	return a.choiceRow(p, "folder", locales.DefaultFolder(), locales.DefaultFolderCaption(), folder, options, func(p *preferences, v string) {
 		if v == chooseFolder {
 			go a.pickDefaultFolder()
 			return
@@ -126,26 +126,30 @@ func (a *app) pickDefaultFolder() {
 
 // openWithRows are the rows that choose what opens a file path clicked in a
 // terminal; the custom command's row shows only when it is chosen.
-func (a *app) openWithRows(c *ui.Context, p *palette, prefs preferences) []func() {
-	options := make([]components.NativeSelectOption[string], 0, len(a.editors)+2)
-	options = append(options, components.NativeSelectOption[string]{Value: openSystem, Label: locales.OpenWithSystem()})
-	for _, e := range a.editors {
-		options = append(options, components.NativeSelectOption[string]{Value: e.key, Label: e.name})
-	}
-	options = append(options, components.NativeSelectOption[string]{Value: openCustom, Label: locales.OpenWithCustom()})
-	with := a.openWithChoice(prefs)
-	rows := []func(){a.choiceRow(c, p, "open-with", locales.OpenWith(), locales.OpenWithCaption(), with, options,
-		func(p *preferences, v string) { p.OpenWith = v })}
-	if with == openCustom {
-		rows = append(rows, func() {
-			settingsRow(c, p, "open-command", locales.OpenCommand(), locales.OpenCommandCaption("{file}", "{line}", "{column}"), func() {
-				command := prefs.OpenCommand
-				components.TextBox(c.Key("open-command"), &command, components.TextBoxOptions{}).Width(settingsControl).Label(locales.OpenCommand())
-				if command != prefs.OpenCommand {
-					a.prefs.Update(func(p *preferences) { p.OpenCommand = command })
+func (a *app) openWithRows(p *palette) []func() {
+	return []func(){
+		func() {
+			a.dynamic(func() {
+				prefs := a.prefs.Get()
+				options := make([]components.NativeSelectOption[string], 0, len(a.editors)+2)
+				options = append(options, components.NativeSelectOption[string]{Value: openSystem, Label: locales.OpenWithSystem()})
+				for _, e := range a.editors {
+					options = append(options, components.NativeSelectOption[string]{Value: e.key, Label: e.name})
 				}
+				options = append(options, components.NativeSelectOption[string]{Value: openCustom, Label: locales.OpenWithCustom()})
+				a.choiceRow(p, "open-with", locales.OpenWith(), locales.OpenWithCaption(), a.openWithChoice(prefs), options,
+					func(p *preferences, v string) { p.OpenWith = v })
 			})
-		})
+		},
+		func() {
+			a.when(func() bool { return a.openWithChoice(a.prefs.Get()) == openCustom }, func() {
+				settingsRow(p, "open-command", locales.OpenCommand(), locales.OpenCommandCaption("{file}", "{line}", "{column}"), func() {
+					command := a.quietPref(a.prefs.Get().OpenCommand, func(p *preferences, v string) { p.OpenCommand = v })
+					in := components.TextBox(command, components.TextBoxOptions{})
+					in.Label(locales.OpenCommand())
+					in.Key("open-command").Style(style.Width(settingsControl))
+				})
+			})
+		},
 	}
-	return rows
 }

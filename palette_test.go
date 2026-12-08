@@ -4,10 +4,10 @@ import (
 	"math"
 	"testing"
 
-	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/style"
 )
 
-func luminance(c ui.Color) float64 {
+func luminance(c style.Color) float64 {
 	lin := func(v uint8) float64 {
 		s := float64(v) / 255
 		if s <= 0.03928 {
@@ -19,7 +19,7 @@ func luminance(c ui.Color) float64 {
 }
 
 // contrast is the WCAG contrast ratio of two opaque colours.
-func contrast(a, b ui.Color) float64 {
+func contrast(a, b style.Color) float64 {
 	la, lb := luminance(a), luminance(b)
 	return (math.Max(la, lb) + 0.05) / (math.Min(la, lb) + 0.05)
 }
@@ -33,11 +33,11 @@ func TestStatusColoursReadOnEverySurface(t *testing.T) {
 		p    *palette
 	}{{"dark", &darkPalette}, {"light", &lightPalette}} {
 		p := mode.p
-		statuses := map[string]ui.Color{
+		statuses := map[string]style.Color{
 			"connected": p.connected, "connecting": p.connecting, "failed": p.failed,
 			"offline": p.offline, "badge": p.badge,
 		}
-		surfaces := map[string]ui.Color{"chrome": p.chrome, "panel": p.panel, "raised": p.raised, "hover": p.hover}
+		surfaces := map[string]style.Color{"chrome": p.chrome, "panel": p.panel, "raised": p.raised, "hover": p.hover}
 		for sn, sc := range statuses {
 			for fn, fc := range surfaces {
 				if r := contrast(sc, fc); r < 3 {

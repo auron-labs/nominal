@@ -6,40 +6,42 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
-func (a *app) keyboardPage(c *ui.Context, p *palette) {
-	a.recordKey(c)
+func (a *app) keyboardPage(p *palette) {
 	reset := func() {
-		if raisedButton(c, p, "reset", nil, locales.ResetToDefaults()).Clicked() {
+		raisedButton(p, "reset", nil, locales.ResetToDefaults()).OnClick(a.act(func() {
 			a.recording = ""
 			a.prefs.Update(func(p *preferences) { p.Shortcuts = map[string]string{} })
-		}
+		}))
 	}
-	settingsSection(c, p, locales.Shortcuts(), locales.ShortcutsCaption(), reset, func() {
-		ui.Column(c).Gap(10).Children(func() {
-			ui.Column(c.Key("filter")).Children(func() {
-				components.TextBox(c, &a.shortcutFilter, components.TextBoxOptions{}).Height(32).Background(p.raised).PaddingLeft(34).
-					Placeholder(locales.FilterShortcuts()).Label(locales.FilterShortcuts())
-				ui.Icon(c, lucide.Search()).Size(14, 14).TextColor(p.textMuted).Absolute().Left(12).Top(9).IgnoreInput(true)
+	settingsSection(p, locales.Shortcuts(), locales.ShortcutsCaption(), reset, func() {
+		ui.Column().Style(style.Gap(10)).Children(func() {
+			filter := mirror(a, &a.shortcutFilter)
+			ui.Column().Key("filter").Children(func() {
+				in := components.TextBox(filter, components.TextBoxOptions{})
+				in.Placeholder(locales.FilterShortcuts()).Label(locales.FilterShortcuts())
+				in.Style(style.Height(32), style.Background(p.raised), style.Padding(0, 0, 0, 34))
+				ui.Icon(lucide.Search()).Style(style.Width(14), style.Height(14), style.TextColor(p.textMuted), style.Position(style.Absolute), style.Left(12), style.Top(9)).IgnoreInput(true)
 			})
-			a.shortcutRows(c, p)
+			a.dynamic(func() { a.shortcutRows(p) })
 		})
 	})
 }
 
-func (a *app) shortcutRows(c *ui.Context, p *palette) {
+func (a *app) shortcutRows(p *palette) {
 	var rows []func()
 	matches := func(title string) bool {
 		return strings.Contains(strings.ToLower(title), strings.ToLower(strings.TrimSpace(a.shortcutFilter)))
 	}
 	if matches(locales.CommandPalette()) {
 		rows = append(rows, func() {
-			shortcutRow(c, p, "palette", locales.CommandPalette(), locales.PressShiftTwice(), p.textMuted, func() {
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+			shortcutRow(p, "palette", locales.CommandPalette(), locales.PressShiftTwice(), p.textMuted, func() {
+				ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
 					for range 2 {
-						keyCap(c, p, "⇧")
+						keyCap(p, "⇧")
 					}
 				})
 			})
@@ -50,45 +52,69 @@ func (a *app) shortcutRows(c *ui.Context, p *palette) {
 		if !matches(title) {
 			continue
 		}
-		rows = append(rows, func() { a.bindingRow(c, p, s.id, title) })
+		rows = append(rows, func() { a.bindingRow(p, s.id, title) })
 	}
-	settingsCard(c, p, rows...)
+	settingsCard(p, rows...)
 }
 
-// bindingRow is the row of an action: a click on its key caps records a new
-// key for it.
-func (a *app) bindingRow(c *ui.Context, p *palette, id action, title string) {
+// bindingRow is the row of an action: its keys record a new one.
+func (a *app) bindingRow(p *palette, id action, title string) {
 	recording := a.recording == id
 	caption, captionColor := "", p.textMuted
 	if recording {
 		caption, captionColor = a.recordError, p.failed
 	}
-	shortcutRow(c, p, string(id), title, caption, captionColor, func() {
-		caps := ui.ButtonBase(c.Key("caps")).Padding(2).Gap(4).AlignItems(ui.Center).Radius(radiusXs).Label(title)
-		if caps.Hovered() {
-			caps.Background(p.hover)
+	shortcutRow(p, string(id), title, caption, captionColor, func() {
+		if recording {
+			box := ui.Box().Key("recording").Style(style.Padding(2, 6), style.Gap(4), style.Align(style.Center), style.Radius(radiusXs), style.Background(p.hover), style.BorderWidth(1), style.BorderColor(p.focusRing)).Label(title)
+			box.Focusable().AutoFocus()
+			box.OnKey(func(ev ui.KeyEvent) bool { return a.recordBinding(id, ev) })
+			box.Children(func() {
+				ui.Text(locales.PressKeys()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
+			})
+			return
 		}
-		if caps.Clicked() {
+		caps := ui.ButtonBase().Key("caps").Style(style.Padding(2), style.Gap(4), style.Align(style.Center), style.Radius(radiusXs), style.Hover(style.Background(p.hover))).Label(title)
+		caps.OnClick(a.act(func() {
 			a.recording, a.recordError = id, ""
-		}
+		}))
 		caps.Children(func() {
-			if recording {
-				ui.Text(c, locales.PressKeys()).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
-				return
-			}
 			for _, label := range a.binding(id).caps() {
-				keyCap(c, p, label)
+				keyCap(p, label)
 			}
 		})
 	})
 }
 
-func shortcutRow(c *ui.Context, p *palette, key, title, caption string, captionColor ui.Color, keys func()) {
-	ui.Row(c.Key(key)).Padding(6, 12).Gap(16).AlignItems(ui.Center).Shrink(0).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, title).FontSize(textSize(c, 13)).TextColor(p.text)
+// recordBinding takes the key pressed while id records as its binding, or
+// gives up on Escape. It reports whether the key was the recording's.
+func (a *app) recordBinding(id action, ev ui.KeyEvent) bool {
+	if ev.Key == ui.KeyEscape && ev.Mods == 0 {
+		a.recording = ""
+		a.changed()
+		return true
+	}
+	if name, _ := keyName(ev.Key); name == "" || ev.Mods&^ui.Shift == 0 {
+		return false
+	}
+	b := binding{ev.Mods, ev.Key}
+	if other, taken := a.bindingOwner(b, id); taken {
+		a.recordError = locales.ShortcutTaken(actionTitle(other))
+		a.changed()
+		return true
+	}
+	a.setBinding(id, b)
+	a.recording, a.recordError = "", ""
+	a.changed()
+	return true
+}
+
+func shortcutRow(p *palette, key, title, caption string, captionColor style.Color, keys func()) {
+	ui.Row().Key(key).Style(style.Padding(6, 12), style.Gap(16), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Text(title).Style(style.FontSize(textSize(13)), style.TextColor(p.text))
 			if caption != "" {
-				ui.Text(c, caption).FontSize(textSize(c, 11)).TextColor(captionColor).Wrap()
+				ui.Text(caption).Style(style.FontSize(textSize(11)), style.TextColor(captionColor))
 			}
 		})
 		keys()
@@ -96,34 +122,8 @@ func shortcutRow(c *ui.Context, p *palette, key, title, caption string, captionC
 }
 
 // keyCap draws one key of a shortcut.
-func keyCap(c *ui.Context, p *palette, label string) {
-	ui.Row(c).Height(18).Shrink(0).Padding(0, 5).Center().Radius(radiusXs).Background(p.raised).Border(1, p.border).Children(func() {
-		ui.Text(c, label).FontSize(textSize(c, 11)).TextColor(p.text).SingleLine()
+func keyCap(p *palette, label string) {
+	ui.Row().Style(style.Height(18), style.NoShrink(true), style.Padding(0, 5), style.Align(style.Center), style.Justify(style.Center), style.Radius(radiusXs), style.Background(p.raised), style.BorderWidth(1), style.BorderColor(p.border)).Children(func() {
+		ui.Text(label).Style(style.FontSize(textSize(11)), style.TextColor(p.text), style.SingleLine(true))
 	})
-}
-
-// recordKey takes the next key pressed with a modifier as the binding of the
-// action being recorded. Escape gives up.
-func (a *app) recordKey(c *ui.Context) {
-	if a.recording == "" {
-		return
-	}
-	mods := c.Modifiers()
-	for _, k := range c.KeysDown() {
-		if k == ui.KeyEscape && mods == 0 {
-			a.recording = ""
-			return
-		}
-		b := binding{mods, k}
-		if name, _ := keyName(k); name == "" || mods&^ui.Shift == 0 {
-			continue
-		}
-		if other, taken := a.bindingOwner(b, a.recording); taken {
-			a.recordError = locales.ShortcutTaken(actionTitle(other))
-			return
-		}
-		a.setBinding(a.recording, b)
-		a.recording, a.recordError = "", ""
-		return
-	}
 }

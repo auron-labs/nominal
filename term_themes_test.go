@@ -22,7 +22,7 @@ func openThemePicker(t *testing.T, a *app, tt *ui.Tester) {
 	waitFor(t, tt, func() bool { return a.themeNames != nil })
 	for _, info := range tt.AccessAll() {
 		if info.Name == darkRow && info.Focusable {
-			tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+			tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 			tt.Advance(300 * time.Millisecond)
 			return
 		}
@@ -40,7 +40,7 @@ func sampleShows(tt *ui.Tester, x, y float32, th *terminal.Theme) bool {
 // shows th.
 func previewShows(t *testing.T, tt *ui.Tester, th *terminal.Theme) bool {
 	t.Helper()
-	info, ok := tt.Access(locales.TerminalPreview())
+	info, ok := tt.AccessNamed(locales.TerminalPreview())
 	if !ok {
 		t.Fatal("no terminal preview")
 	}
@@ -72,7 +72,7 @@ func TestPickingTerminalThemeAppliesAndPersists(t *testing.T) {
 
 	click(t, tt, "api")
 	waitFor(t, tt, func() bool {
-		term, ok := tt.Access("Terminal")
+		term, ok := tt.AccessNamed("Terminal")
 		// The frame around the grid takes the theme's background too.
 		return ok && sampleShows(tt, term.Bounds.X-6, term.Bounds.Y+term.Bounds.H/2, dracula)
 	})
@@ -115,7 +115,7 @@ func TestStarringAThemeFavouritesItWithoutApplying(t *testing.T) {
 	if prefs.TerminalThemeDark != nominalTheme {
 		t.Fatalf("starring chose %q", prefs.TerminalThemeDark)
 	}
-	if _, ok := tt.Access(locales.UnfavouriteTheme("Dracula")); !ok || !tt.HasText(locales.FavouriteThemes()) {
+	if _, ok := tt.AccessNamed(locales.UnfavouriteTheme("Dracula")); !ok || !tt.HasText(locales.FavouriteThemes()) {
 		t.Fatal("Dracula is not listed under favourites")
 	}
 	if !tt.HasText(locales.FilterThemes()) {

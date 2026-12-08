@@ -73,6 +73,7 @@ func (a *app) keysWhileLost(p *pane) bool {
 	if r := p.recon; r != nil && !r.warned {
 		r.warned = true
 		a.failure = locales.KeysNotSent()
+		a.changed()
 	}
 	return false
 }

@@ -330,6 +330,7 @@ func (a *app) openPort(pl place, port int) {
 			return
 		}
 		a.forwards[key] = f
+		a.changed()
 	}
 	if err := a.openURL(f.url()); err != nil {
 		a.report(fmt.Errorf("open %s: %w", f.url(), err))
@@ -342,6 +343,7 @@ func (a *app) stopForward(key forwardKey) {
 	if f := a.forwards[key]; f != nil {
 		f.close()
 		delete(a.forwards, key)
+		a.changed()
 	}
 }
 

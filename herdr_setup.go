@@ -157,6 +157,7 @@ func (a *app) showSettingsPage(page settingsPage) {
 	if page == pageHerdr {
 		a.refreshHerdrSetup()
 	}
+	a.changed()
 }
 
 // refreshHerdrSetup detects the local herdr, fetches the latest release once,
@@ -213,6 +214,7 @@ func detectHerdr(setting string) localHerdrInfo {
 func (a *app) setHerdrPath(path string) {
 	a.prefs.Update(func(p *preferences) { p.HerdrPath = path })
 	a.detectLocalHerdr()
+	a.changed()
 }
 
 // chooseHerdrPath asks for the herdr executable; it blocks, so it runs off the
@@ -311,6 +313,7 @@ func (a *app) updateRemoteHerdr(r remote) {
 		_, err := h.run(ctx, "update")
 		return err
 	})
+	a.changed()
 }
 
 // workRemoteHerdr runs command, if any, on the remote's host and then reads its

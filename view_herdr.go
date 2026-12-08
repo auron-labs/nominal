@@ -7,6 +7,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -35,18 +36,18 @@ func (a *app) herdrState(s *session) (status agentStatus, failed bool) {
 // herdrStateMark draws a state in the slot the rows share: a question mark
 // for an agent waiting for the user, green while it works, red when herdr
 // can't be reached, muted otherwise.
-func herdrStateMark(c *ui.Context, p *palette, status agentStatus, failed bool) {
+func herdrStateMark(p *palette, status agentStatus, failed bool) {
 	switch {
 	case failed:
-		stateDot(c, p.failed)
+		stateDot(p.failed)
 	case status == agentBlocked:
-		ui.Row(c).Size(16, 16).Shrink(0).Center().Children(func() {
-			ui.Icon(c, lucide.CircleQuestionMark()).Size(14, 14).TextColor(p.connecting)
+		ui.Row().Style(style.Width(16), style.Height(16), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Icon(lucide.CircleQuestionMark()).Style(style.Width(14), style.Height(14), style.TextColor(p.connecting))
 		})
 	case status == agentWorking:
-		stateDot(c, p.connected)
+		stateDot(p.connected)
 	default:
-		stateDot(c, p.offline)
+		stateDot(p.offline)
 	}
 }
 
@@ -81,7 +82,7 @@ func (a *app) herdrCaption(s *session) string {
 
 // herdrChildren lists herdr's workspaces at the session's place under its
 // row.
-func (a *app) herdrChildren(c *ui.Context, p *palette, s *session) {
+func (a *app) herdrChildren(p *palette, s *session) {
 	hp := a.herdr[s.place.key()]
 	if hp == nil || hp.snap == nil {
 		return
@@ -89,46 +90,40 @@ func (a *app) herdrChildren(c *ui.Context, p *palette, s *session) {
 	for i := range hp.snap.Workspaces {
 		w := &hp.snap.Workspaces[i]
 		selected := s == a.selected && !a.settingsOpen && s.workspace == w.ID
-		if workspaceRow(c, p, s, w.ID, w.Label, hp.snap.branch(w), selected, func() {
-			herdrStateMark(c, p, w.AgentStatus, hp.err != nil)
-		}, nil) {
-			a.showHerdrWorkspace(s, w.ID)
-		}
+		workspaceRow(a, p, s, w.ID, w.Label, hp.snap.branch(w), selected, func() {
+			herdrStateMark(p, w.AgentStatus, hp.err != nil)
+		}, nil, func() { a.showHerdrWorkspace(s, w.ID) })
 	}
 }
 
 // workspaceRow is a workspace's row under its session in the sidebar, with
 // its branch when known, trailing after the name and menu, if any, on a right
-// click. It reports a click.
-func workspaceRow(c *ui.Context, p *palette, s *session, id, label, branch string, selected bool, trailing func(), menu func(*ui.Menu)) bool {
-	row := ui.ButtonBase(c.Key("ws:"+s.place.key()+":"+id)).Height(30).Shrink(0).Padding(0, 8, 0, 16).Gap(8).
-		AlignItems(ui.Center).Radius(radiusSm).Label(label).AccessSelected(selected)
-	switch {
-	case selected:
-		row.Background(p.raised)
-	case row.Hovered():
-		row.Background(p.hover)
+// click. choose runs on a click.
+func workspaceRow(a *app, p *palette, s *session, id, label, branch string, selected bool, trailing func(), menu func(*ui.Menu), choose func()) {
+	row := ui.ButtonBase().Key("ws:"+s.place.key()+":"+id).Style(style.Height(30), style.NoShrink(true), style.Padding(0, 8, 0, 16), style.Gap(8), style.Align(style.Center), style.Radius(radiusSm), style.Hover(style.Background(p.hover))).Label(label).AccessSelected(selected)
+	if selected {
+		row.Style(style.Background(p.raised))
 	}
+	row.OnClick(a.act(choose))
 	if menu != nil {
 		row.PopoverMenu(menu)
 	}
 	row.Children(func() {
-		ui.Box(c).Size(1, 30).Shrink(0).Background(p.border)
-		ui.Box(c).Size(6, 1).Shrink(0)
-		ui.Row(c).Size(18, 18).Shrink(0).Radius(radiusXs).Background(p.raised).Center().Children(func() {
-			ui.Icon(c, lucide.Folder()).Size(12, 12).TextColor(p.textMuted)
+		ui.Box().Style(style.Width(1), style.Height(30), style.NoShrink(true), style.Background(p.border))
+		ui.Box().Style(style.Width(6), style.Height(1), style.NoShrink(true))
+		ui.Row().Style(style.Width(18), style.Height(18), style.NoShrink(true), style.Radius(radiusXs), style.Background(p.raised), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Icon(lucide.Folder()).Style(style.Width(12), style.Height(12), style.TextColor(p.textMuted))
 		})
-		ui.Row(c).Grow(1).MinWidth(0).Gap(6).AlignItems(ui.Center).Clip().Children(func() {
-			ui.Text(c, label).FontSize(textSize(c, 13)).TextColor(p.text).SingleLine().Shrink(0)
+		ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(6), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
+			ui.Text(label).Style(style.FontSize(textSize(13)), style.TextColor(p.text), style.SingleLine(true), style.NoShrink(true))
 			if branch != "" {
-				ui.Text(c, branch).FontSize(textSize(c, 11)).TextColor(p.textSubtle).SingleLine().Ellipsis("…").MinWidth(0)
+				ui.Text(branch).Style(style.FontSize(textSize(11)), style.TextColor(p.textSubtle), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 			}
 		})
 		if trailing != nil {
 			trailing()
 		}
 	})
-	return row.Clicked()
 }
 
 // showHerdrWorkspace shows the session with the workspace id.
@@ -142,43 +137,44 @@ func (a *app) showHerdrWorkspace(s *session, id string) {
 
 // viewSwitch is the title bar's Agent / Terminal switch. The Agent view isn't
 // built, so only Terminal can be chosen.
-func (a *app) viewSwitch(c *ui.Context, p *palette) {
-	view := 1
-	segmentedTrackWith(c, p, "view", &view, []string{locales.ViewAgent(), locales.ViewTerminal()}, locales.SwitchView(),
-		p.panel, 28, 12, func(i int) bool { return i == 0 }).Width(180)
+func (a *app) viewSwitch(p *palette) {
+	segmentedTrackWith(p, "view", ui.NewSignal(1), []string{locales.ViewAgent(), locales.ViewTerminal()}, locales.SwitchView(),
+		p.panel, 28, 12, func(i int) bool { return i == 0 }).Style(style.Width(180))
 }
 
 // herdrEmpty is the panel of a herdr session that has no tab: what it waits
 // for, or what to do about herdr.
-func (a *app) herdrEmpty(c *ui.Context, p *palette, s *session) {
+func (a *app) herdrEmpty(p *palette, s *session) {
 	place := s.place.label()
-	hp := a.herdr[s.place.key()]
-	var failure *herdrError
-	ui.Column(c).Grow(1).Center().Gap(12).Padding(24).Children(func() {
-		switch {
-		case !s.started:
-			ui.Text(c, locales.ConnectToTitle(place)).FontWeight(600).TextColor(p.text)
-			if primaryButton(c, "connect", locales.Connect(), nil).Clicked() {
-				a.ensureStarted(s)
+	ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(12), style.Padding(24)).Children(func() {
+		a.dynamic(func() {
+			hp := a.herdr[s.place.key()]
+			var failure *herdrError
+			switch {
+			case !s.started:
+				ui.Text(locales.ConnectToTitle(place)).Style(style.FontWeight(600), style.TextColor(p.text))
+				primaryButton("connect", locales.Connect(), nil).OnClick(func() {
+					a.ensureStarted(s)
+				})
+			case hp == nil || hp.err == nil:
+				ui.Text(locales.HerdrStarting()).Style(style.FontSize(textSize(12)), style.TextColor(p.textMuted))
+			case errors.Is(hp.err, errHerdrMissing):
+				ui.Text(locales.HerdrMissing(place)).Style(style.FontWeight(600), style.TextColor(p.text))
+				primaryButton("herdr-settings", locales.OpenHerdrSettings(), nil).OnClick(func() {
+					a.openSettings(pageHerdr)
+				})
+			case errors.As(hp.err, &failure) && failure.Code == errServerNotRunning:
+				ui.Text(locales.HerdrNotRunning(place)).Style(style.FontWeight(600), style.TextColor(p.text))
+				primaryButton("start-herdr", locales.StartHerdrServer(), nil).OnClick(func() {
+					a.startHerdrServer(s.place)
+				})
+			default:
+				ui.Text(hp.err.Error()).Style(style.FontSize(textSize(12)), style.TextColor(p.textMuted))
+				components.Button(locales.Retry(), components.ButtonSecondary).Key("retry-herdr").OnClick(a.act(func() {
+					a.pollHerdrNow(s.place)
+				}))
 			}
-		case hp == nil || hp.err == nil:
-			ui.Text(c, locales.HerdrStarting()).FontSize(textSize(c, 12)).TextColor(p.textMuted)
-		case errors.Is(hp.err, errHerdrMissing):
-			ui.Text(c, locales.HerdrMissing(place)).FontWeight(600).TextColor(p.text)
-			if primaryButton(c, "herdr-settings", locales.OpenHerdrSettings(), nil).Clicked() {
-				a.openSettings(pageHerdr)
-			}
-		case errors.As(hp.err, &failure) && failure.Code == errServerNotRunning:
-			ui.Text(c, locales.HerdrNotRunning(place)).FontWeight(600).TextColor(p.text)
-			if primaryButton(c, "start-herdr", locales.StartHerdrServer(), nil).Clicked() {
-				a.startHerdrServer(s.place)
-			}
-		default:
-			ui.Text(c, hp.err.Error()).FontSize(textSize(c, 12)).TextColor(p.textMuted)
-			if components.Button(c.Key("retry-herdr"), locales.Retry(), components.ButtonSecondary).Clicked() {
-				a.pollHerdrNow(s.place)
-			}
-		}
+		})
 	})
 }
 

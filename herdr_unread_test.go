@@ -67,6 +67,7 @@ func TestUnreadClearsAfterBeingShownFocused(t *testing.T) {
 
 	// Shown in an unfocused window doesn't either.
 	a.focused = func() bool { return false }
+	a.changed()
 	a.selectTab(s, 0)
 	tt.Frame()
 	time.Sleep(2 * a.readHold)
@@ -76,6 +77,7 @@ func TestUnreadClearsAfterBeingShownFocused(t *testing.T) {
 	}
 
 	a.focused = func() bool { return true }
+	a.changed()
 	tt.Frame()
 	if !a.unread(s, key) {
 		t.Fatal("cleared at once")

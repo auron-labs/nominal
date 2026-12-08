@@ -5,29 +5,28 @@ import (
 	"mygo-terminal/locales"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 // muxWorkspaces lists the workspaces of a herdr-core session under it.
-func (a *app) muxWorkspaces(c *ui.Context, p *palette, s *session) {
+func (a *app) muxWorkspaces(p *palette, s *session) {
 	mp := a.mux[muxKey(s)]
 	if mp == nil {
 		return
 	}
 	for _, w := range mp.workspaces {
 		selected := s == a.selected && !a.settingsOpen && s.workspace == w.id
-		if workspaceRow(c, p, s, w.id, w.name, "", selected, func() {
-			herdrStateMark(c, p, coreAgentsStatus(mp, w.id), mp.err != nil)
+		workspaceRow(a, p, s, w.id, w.name, "", selected, func() {
+			herdrStateMark(p, coreAgentsStatus(mp, w.id), mp.err != nil)
 		}, func(m *ui.Menu) {
-			if m.Item(locales.RenameWorkspace()).Chosen() {
+			m.Item(locales.RenameWorkspace()).OnClick(a.act(func() {
 				a.question, a.questionOpen = herdrQuestion{
 					title: locales.RenameWorkspace(), name: w.name,
 					apply: func(name string) { a.renameCoreWorkspace(s, w.id, name) },
 				}, true
-			}
-		}) {
-			a.showMuxWorkspace(s, w.id)
-		}
+			}))
+		}, func() { a.showMuxWorkspace(s, w.id) })
 	}
 }
 
@@ -59,30 +58,30 @@ func coreAgentsStatus(mp *muxPlace, workspace string) agentStatus {
 
 // muxEmpty is the panel of a multiplexer session that has no tab: what it
 // waits for, or why it can't list.
-func (a *app) muxEmpty(c *ui.Context, p *palette, s *session) {
+func (a *app) muxEmpty(p *palette, s *session) {
 	place := s.place.label()
 	mp := a.mux[muxKey(s)]
-	ui.Column(c).Grow(1).Center().Gap(12).Padding(24).Children(func() {
+	ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(12), style.Padding(24)).Children(func() {
 		switch {
 		case !s.started:
-			ui.Text(c, locales.ConnectToTitle(place)).FontWeight(600).TextColor(p.text)
-			if primaryButton(c, "connect", locales.Connect(), nil).Clicked() {
+			ui.Text(locales.ConnectToTitle(place)).Style(style.FontWeight(600), style.TextColor(p.text))
+			primaryButton("connect", locales.Connect(), nil).OnClick(a.act(func() {
 				a.ensureStarted(s)
-			}
+			}))
 		case mp != nil && errors.Is(mp.err, errHerdrMissing):
-			ui.Text(c, locales.MuxMissing(s.kind, place)).FontWeight(600).TextColor(p.text)
+			ui.Text(locales.MuxMissing(s.kind, place)).Style(style.FontWeight(600), style.TextColor(p.text))
 		case mp != nil && mp.err != nil:
-			ui.Text(c, mp.err.Error()).FontSize(textSize(c, 12)).TextColor(p.textMuted)
-			if components.Button(c.Key("retry-mux"), locales.Retry(), components.ButtonSecondary).Clicked() {
+			ui.Text(mp.err.Error()).Style(style.FontSize(textSize(12)), style.TextColor(p.textMuted))
+			components.Button(locales.Retry(), components.ButtonSecondary).Key("retry-mux").OnClick(a.act(func() {
 				a.pollMuxNow(s)
-			}
+			}))
 		case mp == nil || !mp.loaded || s.muxCreating > 0:
-			ui.Text(c, locales.MuxStarting(s.kind)).FontSize(textSize(c, 12)).TextColor(p.textMuted)
+			ui.Text(locales.MuxStarting(s.kind)).Style(style.FontSize(textSize(12)), style.TextColor(p.textMuted))
 		default:
-			ui.Text(c, locales.MuxNone(s.kind, place)).FontWeight(600).TextColor(p.text)
-			if primaryButton(c, "new-mux", locales.NewTab(), nil).Clicked() {
+			ui.Text(locales.MuxNone(s.kind, place)).Style(style.FontWeight(600), style.TextColor(p.text))
+			primaryButton("new-mux", locales.NewTab(), nil).OnClick(a.act(func() {
 				a.newTab(s)
-			}
+			}))
 		}
 	})
 }

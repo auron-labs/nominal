@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -208,6 +209,7 @@ func (a *app) newWorkspace(s *session) {
 		return
 	}
 	a.newHerdrWorkspace(s, a.workspaceFolder(s))
+	a.changed()
 }
 
 func (a *app) newHerdrWorkspace(s *session, cwd string) {
@@ -304,35 +306,37 @@ func (a *app) answerHerdr() {
 	a.herdrDo(q.session, args...)
 }
 
-func (a *app) herdrQuestionSheet(c *ui.Context, p *palette) {
-	q := &a.question
-	if q.message != "" {
-		switch components.AlertDialog(c, &a.questionOpen, components.AlertDialogOptions{
+func (a *app) herdrQuestionSheet(p *palette) {
+	a.when(func() bool { return a.questionOpen && a.question.message != "" }, func() {
+		q := &a.question
+		components.AlertDialog(a.openSignal(&a.questionOpen), components.AlertDialogOptions{
 			Title: q.title, Message: q.message,
 			ConfirmLabel: locales.Close(), CancelLabel: locales.Cancel(),
-		}) {
-		case components.DialogConfirmed:
-			a.answerHerdr()
-		case components.DialogCancelled:
-			a.focusTerminal = true
-		case components.DialogNone:
-		}
-		return
-	}
-	sheet(c, p, &a.questionOpen, 400, q.title, func() {
-		sheetHeader(c, p, q.title, "")
-		submitted := false
-		field(c, p, "herdr-name", locales.FieldName(), &q.name, func(in ui.Element) {
-			in.AutoFocus()
-			submitted = in.Submitted()
+			OnResult: func(result components.DialogResult) {
+				switch result {
+				case components.DialogNone:
+				case components.DialogConfirmed:
+					a.answerHerdr()
+				case components.DialogCancelled:
+					a.focusTerminal = true
+				}
+			},
 		})
-		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-			if primaryButton(c, "rename", locales.Save(), nil).Clicked() || submitted {
-				a.answerHerdr()
-			}
-			if raisedButton(c, p, "cancel", nil, locales.Cancel()).Padding(0, 16).Clicked() {
-				a.questionOpen, a.focusTerminal = false, true
-			}
+	})
+	a.when(func() bool { return a.questionOpen && a.question.message == "" }, func() {
+		a.sheet(p, &a.questionOpen, 400, func() string { return a.question.title }, func() {
+			q := &a.question
+			sheetHeader(p, q.title, "")
+			field(p, "herdr-name", locales.FieldName(), mirror(a, &q.name), func(in *components.TextBoxControl) {
+				in.AutoFocus()
+				in.OnSubmit(a.answerHerdr)
+			})
+			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+				primaryButton("rename", locales.Save(), nil).OnClick(a.act(a.answerHerdr))
+				raisedButton(p, "cancel", nil, locales.Cancel()).Style(style.Padding(0, 16)).OnClick(a.act(func() {
+					a.questionOpen, a.focusTerminal = false, true
+				}))
+			})
 		})
 	})
 }

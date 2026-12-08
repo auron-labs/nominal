@@ -9,6 +9,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -32,7 +33,7 @@ type newSessionDialog struct {
 	folder string
 	// openButton is the primary button, which takes the focus when a place or
 	// a card is chosen so that Enter opens.
-	openButton ui.Handle
+	openButton ui.Element
 }
 
 // kindOption is something a session can run at a place, shown as a card.
@@ -55,6 +56,7 @@ func (a *app) openNewSession() {
 	if slices.ContainsFunc(a.kindOptions(pl), func(o kindOption) bool { return o.kind == kind }) {
 		a.newSession.kind = kind
 	}
+	a.changed()
 }
 
 // defaultTarget is the place and kind a default target preference names, or
@@ -90,6 +92,7 @@ func (a *app) selectPlace(pl place) {
 	options := a.kindOptions(pl)
 	i := max(0, slices.IndexFunc(options, func(o kindOption) bool { return o.isDefault }))
 	d.kind = options[i].kind
+	a.changed()
 }
 
 // defaultFolder is where a new session at pl starts: the preference for this
@@ -170,108 +173,108 @@ func (a *app) openFromDialog() {
 	a.openSession(d.place, d.kind, folder)
 }
 
-func (a *app) newSessionSheet(c *ui.Context, p *palette) {
+func (a *app) newSessionSheet(p *palette) {
 	d := &a.newSession
-	scrim(c, d.open)
-	// Enter in a text box is its own, so the boxes report it.
-	var submitted bool
-	components.Dialog(c, &d.open, components.DialogOptions{Label: locales.NewSession()}, func(panel ui.Element) {
-		panel.Material(solid{p.panel}).Border(1, p.windowBorder).Radius(radiusMd).Width(newSessionWidth).Padding(0).Gap(0).Clip().NoShadow()
-		ui.Row(c).Padding(newSessionPad, newSessionPad, 12, newSessionPad).AlignItems(ui.Start).Children(func() {
-			sheetHeader(c, p, locales.NewSession(), locales.NewSessionSubtitle()).Grow(1)
-			if components.IconButton(c.Key("close"), lucide.X(), locales.Close(), components.IconButtonPlain).Size(28, 28).Clicked() {
+	components.Dialog(a.openSignal(&d.open), components.DialogOptions{Label: locales.NewSession()}, func(panel ui.Element) {
+		panel.Material(solid{p.panel}).Style(style.Width(newSessionWidth), style.Padding(0), style.Gap(0), style.BorderWidth(1), style.BorderColor(p.windowBorder), style.Radius(radiusMd), style.Overflow(style.Clip), style.Shadow(style.BoxShadow{}))
+		ui.Row().Style(style.Padding(newSessionPad, newSessionPad, 12, newSessionPad), style.Align(style.Start)).Children(func() {
+			sheetHeader(p, locales.NewSession(), locales.NewSessionSubtitle()).Style(style.Grow(1))
+			components.IconButton(lucide.X(), locales.Close(), components.IconButtonPlain).Key("close").OnClick(a.act(func() {
 				d.open = false
-			}
+			}))
 		})
-		ui.Column(c.Key("filter")).Padding(0, newSessionPad, 12, newSessionPad).Children(func() {
-			in := components.TextBox(c, &d.filter, components.TextBoxOptions{}).Height(32).Background(p.raised).PaddingLeft(34).
-				Placeholder(locales.FilterPlaces()).Label(locales.FilterPlaces()).AutoFocus()
-			submitted = in.Submitted()
-			ui.Icon(c, lucide.Search()).Size(14, 14).TextColor(p.textMuted).Absolute().Left(newSessionPad + 12).Top(9).IgnoreInput(true)
+		ui.Column().Key("filter").Style(style.Padding(0, newSessionPad, 12, newSessionPad)).Children(func() {
+			in := components.TextBox(mirror(a, &d.filter), components.TextBoxOptions{})
+			in.Placeholder(locales.FilterPlaces()).Label(locales.FilterPlaces()).AutoFocus()
+			in.Style(style.Height(32), style.Background(p.raised), style.Padding(0, 0, 0, 34))
+			in.OnSubmit(func() { a.openFromDialog() })
+			ui.Icon(lucide.Search()).Style(style.Width(14), style.Height(14), style.TextColor(p.textMuted), style.Position(style.Absolute), style.Left(newSessionPad+12), style.Top(9)).IgnoreInput(true)
 		})
-		ui.Box(c).Height(1).Background(p.border)
-		ui.Row(c).Height(newSessionBody).Shrink(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-			a.placeList(c, p)
-			submitted = submitted || a.newSessionDetail(c, p)
+		ui.Box().Style(style.Height(1), style.Background(p.border))
+		ui.Row().Style(style.Height(newSessionBody), style.Shrink(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+			a.placeList(p)
+			a.newSessionDetail(p)
 		})
-		a.newSessionFooter(c, p, submitted)
+		a.newSessionFooter(p)
 	})
 }
 
-func (a *app) placeList(c *ui.Context, p *palette) {
-	local, remotes := a.newSessionPlaces()
-	ui.Scroll(c).Width(newSessionList).Shrink(0).BorderWidth(0, 1, 0, 0).BorderColor(p.border).Scrollbars(false).Children(func() {
-		ui.Column(c).Padding(8).Gap(2).Children(func() {
-			for _, group := range []struct {
-				title  string
-				places []place
-			}{{locales.PlacesLocal(), local}, {locales.PlacesRemotes(), remotes}} {
-				if len(group.places) == 0 {
-					continue
+func (a *app) placeList(p *palette) {
+	ui.ScrollView().Key("places").TrackScroll(a.scrollFor("new-session-places")).Style(style.Width(newSessionList), style.NoShrink(true), style.BorderColor(p.border), style.BorderWidth(0, 1, 0, 0)).Scrollbars(false).Children(func() {
+		a.dynamic(func() {
+			local, remotes := a.newSessionPlaces()
+			ui.Column().Style(style.Padding(8), style.Gap(2)).Children(func() {
+				for _, group := range []struct {
+					title  string
+					places []place
+				}{{locales.PlacesLocal(), local}, {locales.PlacesRemotes(), remotes}} {
+					if len(group.places) == 0 {
+						continue
+					}
+					ui.Text(group.title).Style(style.FontSize(textSize(11)), style.TextColor(p.textSubtle), style.SingleLine(true), style.Padding(8, 12, 4))
+					for _, pl := range group.places {
+						a.placeRow(p, pl)
+					}
 				}
-				ui.Text(c, group.title).FontSize(textSize(c, 11)).TextColor(p.textSubtle).Padding(8, 12, 4).SingleLine()
-				for _, pl := range group.places {
-					a.placeRow(c, p, pl)
-				}
-			}
+			})
 		})
 	})
 }
 
-func (a *app) placeRow(c *ui.Context, p *palette, pl place) {
+func (a *app) placeRow(p *palette, pl place) {
 	selected := pl.key() == a.newSession.place.key()
-	row := ui.ButtonBase(c.Key(pl.key())).Height(36).Shrink(0).Padding(0, 12).Gap(10).AlignItems(ui.Center).Radius(radiusSm).Label(pl.label()).AccessSelected(selected)
-	switch {
-	case selected:
-		row.Background(p.raised)
-	case row.Hovered():
-		row.Background(p.hover)
+	row := ui.ButtonBase().Key(pl.key()).Style(style.Height(36), style.NoShrink(true), style.Padding(0, 12), style.Gap(10), style.Align(style.Center), style.Radius(radiusSm), style.Hover(style.Background(p.hover))).Label(pl.label()).AccessSelected(selected)
+	if selected {
+		row.Style(style.Background(p.raised))
 	}
-	if row.Clicked() {
+	row.OnClick(a.act(func() {
 		a.selectPlace(pl)
 		a.newSession.openButton.Focus()
-	}
+	}))
 	row.Children(func() {
-		ui.Icon(c, placeIcon(pl)).Size(14, 14).TextColor(p.text).Shrink(0)
-		ui.Text(c, pl.label()).FontSize(textSize(c, 13)).TextColor(p.text).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+		ui.Icon(placeIcon(pl)).Style(style.Width(14), style.Height(14), style.TextColor(p.text), style.NoShrink(true))
+		ui.Text(pl.label()).Style(style.FontSize(textSize(13)), style.TextColor(p.text), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		if r := pl.remote; r != nil && r.Label != "" {
-			labelChip(c, p, r.Label)
+			labelChip(p, r.Label)
 		}
-		ui.Spacer(c)
+		ui.Spacer()
 		if (pl.remote == nil || pl.remote.Herdr) && !a.herdrMissing[pl.key()] {
-			ui.Icon(c, lucide.Bot()).Size(12, 12).TextColor(p.textMuted).Shrink(0)
+			ui.Icon(lucide.Bot()).Style(style.Width(12), style.Height(12), style.TextColor(p.textMuted), style.NoShrink(true))
 		}
-		stateDot(c, statusColor(p, a.placeStatus(pl)))
+		stateDot(statusColor(p, a.placeStatus(pl)))
 	})
 }
 
-func (a *app) newSessionDetail(c *ui.Context, p *palette) (submitted bool) {
+func (a *app) newSessionDetail(p *palette) {
 	d := &a.newSession
-	options := a.kindOptions(d.place)
-	ui.Scroll(c.Key("detail")).Grow(1).MinWidth(0).Children(func() {
-		ui.Column(c).Padding(newSessionPad).Gap(16).Children(func() {
-			ui.Column(c).Gap(2).Children(func() {
-				ui.Text(c, d.place.label()).FontSize(textSize(c, 13)).FontWeight(600).TextColor(p.text).SingleLine()
-				ui.Text(c, a.placeCaption(d.place, options)).FontSize(textSize(c, 11)).TextColor(p.textMuted).Wrap()
-			})
-			ui.Column(c).Gap(8).Children(func() {
-				ui.Text(c, locales.OpenAs()).FontSize(textSize(c, 11)).FontWeight(500).TextColor(p.text)
-				cols := 3
-				if len(options) <= 2 {
-					cols = 2
-				}
-				width := float32((detailInnerWidth - cardGap*(cols-1)) / cols)
-				ui.Row(c.Key("cards")).Wrap().Gap(cardGap).Children(func() {
-					for _, o := range options {
-						a.kindCard(c, p, o, width)
-					}
+	ui.ScrollView().Key("detail").TrackScroll(a.scrollFor("new-session-detail")).Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+		ui.Column().Style(style.Padding(newSessionPad), style.Gap(16)).Children(func() {
+			a.dynamic(func() {
+				options := a.kindOptions(d.place)
+				ui.Column().Style(style.Gap(2)).Children(func() {
+					ui.Text(d.place.label()).Style(style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true))
+					ui.Text(a.placeCaption(d.place, options)).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted))
 				})
-				a.detailHint(c, p)
+				ui.Column().Style(style.Gap(8)).Children(func() {
+					ui.Text(locales.OpenAs()).Style(style.FontSize(textSize(11)), style.FontWeight(500), style.TextColor(p.text))
+					cols := 3
+					if len(options) <= 2 {
+						cols = 2
+					}
+					width := float32((detailInnerWidth - cardGap*(cols-1)) / cols)
+					ui.Row().Key("cards").Style(style.Wrap(true), style.Gap(cardGap)).Children(func() {
+						for _, o := range options {
+							a.kindCard(p, o, width)
+						}
+					})
+					a.detailHint(p)
+				})
 			})
-			field(c, p, "folder", locales.FieldFolder(), &d.folder, func(in ui.Element) { submitted = in.Submitted() })
+			field(p, "folder", locales.FieldFolder(), mirror(a, &d.folder), func(in *components.TextBoxControl) {
+				in.OnSubmit(func() { a.openFromDialog() })
+			})
 		})
 	})
-	return submitted
 }
 
 // placeCaption describes the place under its name.
@@ -305,13 +308,13 @@ func osName() string {
 
 // detailHint is the line under the cards: where herdr is offered on a remote,
 // or how many shells are hidden on this computer.
-func (a *app) detailHint(c *ui.Context, p *palette) {
+func (a *app) detailHint(p *palette) {
 	hint := func(s string) ui.Element {
-		return ui.Text(c, s).FontSize(textSize(c, 11)).TextColor(p.textMuted)
+		return ui.Text(s).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted))
 	}
 	switch a.newSession.place.kind {
 	case placeRemote:
-		hint(locales.HerdrOffered()).Wrap()
+		hint(locales.HerdrOffered()).Style(style.Wrap(true))
 	case placeLocal:
 		hidden := 0
 		for _, sh := range a.shells {
@@ -322,89 +325,101 @@ func (a *app) detailHint(c *ui.Context, p *palette) {
 		if hidden == 0 {
 			return
 		}
-		ui.Row(c).Gap(4).Wrap().Children(func() {
+		ui.Row().Style(style.Gap(4), style.Wrap(true)).Children(func() {
 			hint(locales.HiddenShellsHint(hidden))
-			link := ui.ButtonBase(c.Key("hidden-link")).Label(locales.SettingsConnectionsLink())
-			link.Children(func() { hint(locales.SettingsConnectionsLink()).TextColor(p.text).Underline() })
-			if link.Clicked() {
+			link := ui.ButtonBase().Key("hidden-link").Label(locales.SettingsConnectionsLink())
+			link.Children(func() { hint(locales.SettingsConnectionsLink()).Style(style.TextColor(p.text), style.Underline(true)) })
+			link.OnClick(a.act(func() {
 				a.newSession.open = false
 				a.openSettings(pageConnections)
-			}
+			}))
 		})
 	case placeWSL:
 	}
 }
 
-func (a *app) kindCard(c *ui.Context, p *palette, o kindOption, width float32) {
+func (a *app) kindCard(p *palette, o kindOption, width float32) {
 	d := &a.newSession
 	selected := o.kind == d.kind
-	card := ui.ButtonBase(c.Key("kind:"+o.kind)).Width(width).Height(cardHeight).Padding(12).Radius(radiusSm).Border(1, p.border).
+	card := ui.ButtonBase().Key("kind:"+o.kind).Style(style.Width(width), style.Height(cardHeight), style.Padding(12), style.Radius(radiusSm), style.BorderWidth(1), style.Hover(style.Background(p.hover))).
 		Role(ui.RoleRadio).Checked(selected).Label(o.title)
-	switch {
-	case selected:
-		card.BorderColor(p.focusRing).Background(p.raised)
-	case card.Hovered():
-		card.Background(p.hover)
+	if selected {
+		card.Style(style.BorderColor(p.focusRing), style.Background(p.raised))
+	} else {
+		card.Style(style.BorderColor(p.border))
 	}
-	if card.Clicked() {
+	card.OnClick(a.act(func() {
 		d.kind = o.kind
 		d.openButton.Focus()
-	}
+	}))
 	card.Children(func() {
-		ui.Column(c).Fill().MinWidth(0).Gap(2).Children(func() {
-			ui.Row(c).Height(16).AlignItems(ui.Center).Margin(0, 0, 4, 0).Children(func() {
-				ui.Icon(c, o.icon).Size(14, 14).TextColor(p.text).Shrink(0)
-				ui.Spacer(c)
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Row().Style(style.Height(16), style.Align(style.Center), style.Margin(0, 0, 4, 0)).Children(func() {
+				ui.Icon(o.icon).Style(style.Width(14), style.Height(14), style.TextColor(p.text), style.NoShrink(true))
+				ui.Spacer()
 				if o.isDefault {
-					ui.Row(c).Height(16).Padding(0, 6).Radius(radiusXs).Background(p.hover).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, locales.DefaultChip()).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
+					ui.Row().Style(style.Height(16), style.Padding(0, 6), style.Radius(radiusXs), style.Background(p.hover), style.Align(style.Center)).Children(func() {
+						ui.Text(locales.DefaultChip()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
 					})
 				}
 			})
-			ui.Text(c, o.title).FontSize(textSize(c, 13)).FontWeight(500).TextColor(p.text).SingleLine().Ellipsis("…")
-			ui.Text(c, o.caption).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine().Ellipsis("…")
+			ui.Text(o.title).Style(style.FontSize(textSize(13)), style.FontWeight(500), style.TextColor(p.text), style.SingleLine(true), style.Ellipsis("…"))
+			ui.Text(o.caption).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.Ellipsis("…"))
 		})
 	})
 }
 
-func (a *app) newSessionFooter(c *ui.Context, p *palette, submitted bool) {
+func (a *app) newSessionFooter(p *palette) {
 	d := &a.newSession
-	options := a.kindOptions(d.place)
-	i := max(0, slices.IndexFunc(options, func(o kindOption) bool { return o.kind == d.kind }))
-	d.kind = options[i].kind
-	ui.Row(c).Height(56).Shrink(0).Padding(0, newSessionPad).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(p.border).Children(func() {
-		ui.Text(c, locales.EnterToOpen()).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine()
-		ui.Spacer(c)
-		if raisedButton(c, p, "cancel", nil, locales.Cancel()).Padding(0, 16).Clicked() {
+	ui.Row().Style(style.Height(56), style.NoShrink(true), style.Padding(0, newSessionPad), style.Gap(8), style.Align(style.Center), style.BorderColor(p.border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Text(locales.EnterToOpen()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
+		ui.Spacer()
+		raisedButton(p, "cancel", nil, locales.Cancel()).Style(style.Padding(0, 16)).OnClick(a.act(func() {
 			d.open = false
-		}
-		clicked := primaryButton(c, "open", options[i].action, nil).Bind(&d.openButton).Clicked()
-		if clicked || submitted || c.Shortcut(0, ui.KeyEnter) {
-			a.openFromDialog()
-		}
+		}))
+		action := live(a, func() string {
+			options := a.kindOptions(d.place)
+			i := max(0, slices.IndexFunc(options, func(o kindOption) bool { return o.kind == d.kind }))
+			return options[i].action
+		})
+		b := components.Button("", components.ButtonPrimary).Key("open").Label(action).Style(style.Height(32), style.Padding(0, 16), style.Gap(6), style.Align(style.Center))
+		b.Ref(&d.openButton)
+		b.Children(func() {
+			ui.Text(action).Style(style.FontSize(textSize(11)), style.FontWeight(500), style.SingleLine(true))
+		})
+		b.OnClick(a.act(a.openFromDialog))
+		ui.Shortcut(0, ui.KeyEnter, a.act(a.openFromDialog))
 	})
 }
 
 // confirmProd asks before connecting to a prod remote. Connecting starts the
 // session; declining closes it unless it was restored, which stays unstarted.
-func (a *app) confirmProd(c *ui.Context) {
-	s := a.prodAsk
-	var name string
-	if s != nil {
-		name = s.place.label()
-	}
-	switch components.AlertDialog(c, &a.prodOpen, components.AlertDialogOptions{
-		Title: locales.ConnectToTitle(name), Message: locales.ProdMessage(name),
-		ConfirmLabel: locales.Connect(), CancelLabel: locales.Cancel(),
-	}) {
-	case components.DialogConfirmed:
-		a.prodAsk, s.confirmed = nil, true
-		a.ensureStarted(s)
-	case components.DialogCancelled:
-		a.prodAsk = nil
-		if !s.restored {
-			a.closeSession(s)
+func (a *app) confirmProd() {
+	a.when(func() bool { return a.prodOpen }, func() {
+		name := ""
+		if s := a.prodAsk; s != nil {
+			name = s.place.label()
 		}
-	case components.DialogNone:
-	}
+		components.AlertDialog(a.signalWhile(&a.prodOpen), components.AlertDialogOptions{
+			Title: locales.ConnectToTitle(name), Message: locales.ProdMessage(name),
+			ConfirmLabel: locales.Connect(), CancelLabel: locales.Cancel(),
+			OnResult: func(result components.DialogResult) {
+				s := a.prodAsk
+				if s == nil {
+					return
+				}
+				switch result {
+				case components.DialogNone:
+				case components.DialogConfirmed:
+					a.prodAsk, s.confirmed = nil, true
+					a.ensureStarted(s)
+				case components.DialogCancelled:
+					a.prodAsk = nil
+					if !s.restored {
+						a.closeSession(s)
+					}
+				}
+			},
+		})
+	})
 }

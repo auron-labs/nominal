@@ -10,6 +10,7 @@ import (
 	"github.com/auron-labs/mygo/framework/errorreport"
 	"github.com/auron-labs/mygo/framework/state"
 	"github.com/auron-labs/mygo/plugins/terminal"
+	"github.com/auron-labs/mygo/ui"
 
 	"github.com/auron-labs/mygo"
 )
@@ -23,8 +24,18 @@ type app struct {
 	win   *mygo.Window
 	store *store
 	prefs *state.Cell[preferences]
-	// update runs fn on the main thread and redraws. Tests replace it.
+	// dispatch runs fn on the main thread. Tests replace it with a queue
+	// that the next frame drains.
+	dispatch func(fn func())
+	// update runs fn on the main thread and wakes the view. Tests replace
+	// dispatch, not this.
 	update func(fn func())
+	// rev wakes the view's bindings when the state they read changed. The
+	// view makes it; changed before then does nothing.
+	rev *ui.Signal[int]
+	// scrolls keeps the scroll position of each scroll view by key, so it
+	// survives the view remaking it.
+	scrolls map[string]*ui.ScrollState
 
 	// sessions are the sidebar's entries in the order they were opened;
 	// selected is the one shown, or nil.
@@ -56,7 +67,7 @@ type app struct {
 	// last given.
 	appliedLight, appliedDark *terminal.Theme
 	// themeQueryDark and themeQueryLight are the pickers' filters.
-	themeQueryDark, themeQueryLight string
+	themeQueryDark, themeQueryLight *ui.Signal[string]
 	// preview is the Appearance page's sample terminal, open while it shows.
 	preview *preview
 	// appliedFont and appliedCopy are what the running terminals were last given.
@@ -107,9 +118,9 @@ type app struct {
 	removing   remote
 	removeOpen bool
 
-	finding bool
-	query   string
-	match   int
+	finding *ui.Signal[bool]
+	query   *ui.Signal[string]
+	match   *ui.Signal[int]
 	// searched is the query the active terminal searches for.
 	searched string
 	matches  int
@@ -213,7 +224,110 @@ type app struct {
 }
 
 func newApp(st *store, prefs *state.Cell[preferences]) *app {
-	return &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, themes: map[string]*terminal.Theme{}, loads: map[string]*placeLoad{}, forwards: map[forwardKey]*forward{}, openURL: openURL, loadEvery: loadInterval, notifyHold: notifyHold, commandNotice: commandNotice, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile(), launchFile: launchFile}
+	a := &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, themes: map[string]*terminal.Theme{}, loads: map[string]*placeLoad{}, forwards: map[forwardKey]*forward{}, openURL: openURL, loadEvery: loadInterval, notifyHold: notifyHold, commandNotice: commandNotice, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile(), launchFile: launchFile, scrolls: map[string]*ui.ScrollState{}, finding: ui.NewSignal(false), query: ui.NewSignal(""), match: ui.NewSignal(0), themeQueryDark: ui.NewSignal(""), themeQueryLight: ui.NewSignal("")}
+	a.update = func(fn func()) { a.dispatch(func() { fn(); a.changed() }) }
+	return a
+}
+
+// changed tells the view that state it shows changed on the main thread.
+func (a *app) changed() {
+	if a.rev != nil {
+		a.rev.Update(func(n int) int { return n + 1 })
+	}
+}
+
+// live makes fn a binding: it reads fn again whenever the app changes.
+func live[T any](a *app, fn func() T) func() T {
+	return func() T {
+		a.rev.Get()
+		return fn()
+	}
+}
+
+// when shows then while cond holds, and otherwise beside it, following the
+// app's changes.
+func (a *app) when(cond func() bool, then func(), otherwise ...func()) {
+	ui.Show(live(a, cond), then, otherwise...)
+}
+
+// everyChange runs fn now, and again whenever the app changes: for upkeep
+// that ran with each frame before 1.0.
+func (a *app) everyChange(fn func()) {
+	fn()
+	ui.Watch(func() int { return a.rev.Get() }, func(int, int) { fn() })
+}
+
+// dynamic remakes fn's elements whenever the app changes: for a part of the
+// view that is plain ifs and loops over the app's state.
+func (a *app) dynamic(fn func()) {
+	ui.Dynamic(func() {
+		a.rev.Get()
+		fn()
+	})
+}
+
+// keyed remakes fn's elements only when key changes, following the app's
+// changes to know: for a part of the view that stays while the key holds.
+func keyed[K comparable](a *app, key func() K, fn func(K)) {
+	ui.DynamicOn(func() K {
+		a.rev.Get()
+		return key()
+	}, fn)
+}
+
+// scrollFor returns the scroll state kept for key, making it first if it is
+// new: a scroll view bound to it keeps its place as the view remakes it.
+func (a *app) scrollFor(key string) *ui.ScrollState {
+	st := a.scrolls[key]
+	if st == nil {
+		st = ui.NewScrollState()
+		a.scrolls[key] = st
+	}
+	return st
+}
+
+// modalOpen reports whether a sheet or dialog holds the focus over the window.
+func (a *app) modalOpen() bool {
+	return a.settingsOpen || a.paletteOpen || a.keysOpen || a.prodOpen || a.addOpen || a.removeOpen ||
+		a.closeOpen || a.worktreeOpen || a.pitchforkOpen || a.portsOpen || a.questionOpen ||
+		a.newSession.open || a.about.licenseOpen
+}
+
+// act wraps a handler so the view follows what it changed.
+func (a *app) act(fn func()) func() {
+	return func() {
+		fn()
+		a.changed()
+	}
+}
+
+// prefChoice mirrors a preference choice in a signal, saving it as it changes.
+func (a *app) prefChoice[T comparable](value T, set func(*preferences, T)) *ui.Signal[T] {
+	sig := ui.NewSignal(value)
+	ui.Watch(sig.Get, func(v, _ T) {
+		if v != value {
+			a.prefs.Update(func(p *preferences) { set(p, v) })
+			a.changed()
+		}
+	})
+	return sig
+}
+
+// prefBool is prefChoice for a switch.
+func (a *app) prefBool(value bool, set func(*preferences, bool)) *ui.Signal[bool] {
+	return a.prefChoice(value, set)
+}
+
+// quietPref mirrors a preference edited as it is typed: it saves it, but does
+// not remake the view, which would take the focus from the field.
+func (a *app) quietPref[T comparable](value T, set func(*preferences, T)) *ui.Signal[T] {
+	sig := ui.NewSignal(value)
+	ui.Watch(sig.Get, func(v, _ T) {
+		if v != value {
+			a.prefs.Update(func(p *preferences) { set(p, v) })
+		}
+	})
+	return sig
 }
 
 // load reads the saved remotes, hidden shells and sessions and finds the local
@@ -273,7 +387,7 @@ func (a *app) background(work func(ctx context.Context) error, done func(err err
 
 func (a *app) startFind() {
 	if p := a.activePane(); p != nil && p.term != nil {
-		a.finding = true
+		a.finding.Set(true)
 	}
 }
 
@@ -281,44 +395,64 @@ func (a *app) endFind() {
 	if p := a.activePane(); p != nil && p.term != nil && a.searched != "" {
 		p.term.EndSearch()
 	}
-	a.finding, a.searched, a.matches, a.match = false, "", 0, 0
+	a.finding.Set(false)
+	a.searched, a.matches = "", 0
+	a.match.Set(0)
 }
 
 // searchStatus follows the active terminal's search, from its main-thread
 // callback.
 func (a *app) searchStatus(p *pane, st terminal.SearchStatus) {
-	if p != a.activePane() || !a.finding {
+	if p != a.activePane() || !a.finding.Get() {
 		return
 	}
 	a.matches = st.Total
 	if st.Selected > 0 {
-		a.match = st.Selected - 1
+		a.match.Set(st.Selected - 1)
 	}
-	a.win.Invalidate()
+	a.changed()
+}
+
+// findState is what the find bar shows: what a watch of it follows.
+type findState struct {
+	open    bool
+	query   string
+	match   int
+	matches int
+}
+
+// followFind sends the find bar's query and moves to the terminal.
+func (a *app) followFind() {
+	ui.Watch(func() findState {
+		a.rev.Get()
+		return findState{a.finding.Get(), a.query.Get(), a.match.Get(), a.matches}
+	}, func(st, prev findState) {
+		a.applyFind(st, prev)
+	})
 }
 
 // applyFind sends the find bar's query and moves to the terminal.
-func (a *app) applyFind(previous int) {
+func (a *app) applyFind(st, prev findState) {
 	p := a.activePane()
 	if p == nil || p.term == nil {
 		return
 	}
-	if !a.finding {
+	if !st.open {
 		if a.searched != "" {
 			a.endFind()
 		}
 		return
 	}
-	if a.query != a.searched {
-		a.searched = a.query
-		p.term.Search(a.query)
+	if st.query != a.searched {
+		a.searched = st.query
+		p.term.Search(st.query)
 		return
 	}
-	if a.matches == 0 || a.match == previous {
+	if st.matches == 0 || st.match == prev.match {
 		return
 	}
 	// The terminal numbers matches from the newest; the bar's next is older.
-	if a.match == (previous+1)%a.matches {
+	if st.match == (prev.match+1)%st.matches {
 		p.term.SearchNext()
 	} else {
 		p.term.SearchPrevious()

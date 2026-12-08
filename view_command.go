@@ -10,6 +10,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 	"github.com/sahilm/fuzzy"
 )
@@ -98,7 +99,7 @@ type commandState struct {
 	}
 	// moved is set when the keys moved the cursor, so its row scrolls into view.
 	moved bool
-	input ui.Handle
+	input ui.Element
 	// recent holds the ids of the last items switched to, newest first.
 	recent []string
 }
@@ -345,123 +346,145 @@ func flatRows(sections []paletteSection) []paletteRow {
 func (a *app) openPalette() {
 	a.paletteOpen = true
 	a.loadProjects()
+	a.changed()
 }
 
 // closePalette hides the palette and clears what was typed in it.
 func (a *app) closePalette() {
 	a.paletteOpen = false
 	a.command.query, a.command.scope, a.command.cursor = "", scopeAll, 0
+	a.changed()
 }
 
 // switchToItem makes the item the one shown and closes the palette.
 func (a *app) switchToItem(it paletteItem) {
 	a.closePalette()
 	it.switchTo()
+	a.changed()
 }
 
-func (a *app) paletteSheet(c *ui.Context, p *palette) {
+func (a *app) paletteSheet(p *palette) {
 	st := &a.command
-	scrim(c, a.paletteOpen)
-	components.Dialog(c, &a.paletteOpen, components.DialogOptions{Label: locales.Search()}, func(panel ui.Element) {
-		panel.Material(solid{p.panel}).Border(1, p.windowBorder).Radius(radiusMd).Width(paletteWidth).Padding(0).Gap(0).Clip().NoShadow().Margin(0, 0, paletteLift, 0)
-		// Tab is taken before the field is built so the chips show the new scope.
-		if c.Shortcut(0, ui.KeyTab) {
-			st.scope = (st.scope + 1) % scopeCount
+	ui.Watch(func() bool {
+		a.rev.Get()
+		return a.paletteOpen
+	}, func(on, _ bool) {
+		if !on {
+			a.closePalette()
 		}
-		if c.Shortcut(ui.Shift, ui.KeyTab) {
-			st.scope = (st.scope + scopeCount - 1) % scopeCount
-		}
-		submitted := a.paletteHeader(c, p)
-		if now := (struct {
-			query string
-			scope int
-		}{st.query, st.scope}); now != st.seen {
-			st.seen, st.cursor = now, 0
-		}
-		sections := a.paletteSections()
-		rows := flatRows(sections)
-		st.moved = false
-		if n := len(rows); n > 0 {
-			step := 0
-			if c.Shortcut(0, ui.KeyDown) {
-				step = 1
-			}
-			if c.Shortcut(0, ui.KeyUp) {
-				step = n - 1
-			}
-			st.cursor = (min(st.cursor, n-1) + step) % n
-			st.moved = step != 0
-			if submitted || c.Shortcut(0, ui.KeyEnter) {
-				a.switchToItem(rows[st.cursor].item)
-				return
-			}
-		}
-		a.paletteBody(c, p, sections)
-		a.paletteFooter(c, p)
 	})
-	if !a.paletteOpen {
-		a.closePalette()
-	}
-}
-
-// paletteHeader is the search field and the scope chips. It reports Enter in
-// the field.
-func (a *app) paletteHeader(c *ui.Context, p *palette) (submitted bool) {
-	st := &a.command
-	ui.Row(c.Key("header")).Height(56).Shrink(0).Padding(0, 16).Gap(12).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
-		ui.Icon(c, lucide.Search()).Size(18, 18).TextColor(p.text).Shrink(0)
-		in := components.TextBox(c, &st.query, components.TextBoxOptions{}).Grow(1).MinWidth(0).Background(ui.Transparent).BorderWidth(0).
-			FontSize(textSize(c, 16)).Placeholder(locales.PaletteSearch()).Label(locales.PaletteSearch()).AutoFocus().Bind(&st.input)
-		submitted = in.Submitted()
-		ui.Row(c).Gap(6).Shrink(0).Children(func() {
-			for i, label := range []string{locales.FilterAll(), locales.PaletteSessions(), locales.PaletteTabs(), locales.FilterHerdr()} {
-				selected := i == st.scope
-				chip := ui.ButtonBase(c.Key("scope:"+strconv.Itoa(i))).Height(24).Padding(0, 8).Radius(radiusSm).AlignItems(ui.Center).
-					Label(label).Role(ui.RoleRadio).Checked(selected)
-				switch {
-				case selected:
-					chip.Background(p.raised)
-				case chip.Hovered():
-					chip.Background(p.hover).Border(1, p.border)
-				default:
-					chip.Border(1, p.border)
-				}
-				if chip.Clicked() {
-					st.scope = i
-					st.input.Focus()
-				}
-				chip.Children(func() {
-					color := p.textMuted
-					if selected {
-						color = p.text
-					}
-					ui.Text(c, label).FontSize(textSize(c, 11)).TextColor(color).SingleLine()
-				})
+	components.Dialog(a.openSignal(&a.paletteOpen), components.DialogOptions{Label: locales.Search()}, func(panel ui.Element) {
+		panel.Material(solid{p.panel}).Style(style.Width(paletteWidth), style.Padding(0), style.Gap(0), style.BorderWidth(1), style.BorderColor(p.windowBorder), style.Radius(radiusMd), style.Overflow(style.Clip), style.Shadow(style.BoxShadow{}), style.Margin(0, 0, paletteLift, 0))
+		// Tab is taken before the field is built so the chips show the new scope.
+		ui.Shortcut(0, ui.KeyTab, a.act(func() {
+			st.scope = (st.scope + 1) % scopeCount
+		}))
+		ui.Shortcut(ui.Shift, ui.KeyTab, a.act(func() {
+			st.scope = (st.scope + scopeCount - 1) % scopeCount
+		}))
+		a.paletteHeader(p)
+		ui.Shortcut(0, ui.KeyDown, a.act(func() {
+			st.cursor++
+			st.moved = true
+		}))
+		ui.Shortcut(0, ui.KeyUp, a.act(func() {
+			st.cursor--
+			st.moved = true
+		}))
+		ui.Shortcut(0, ui.KeyEnter, a.act(a.paletteEnter))
+		a.dynamic(func() {
+			now := struct {
+				query string
+				scope int
+			}{st.query, st.scope}
+			if now != st.seen {
+				st.seen, st.cursor = now, 0
 			}
+			sections := a.paletteSections()
+			if n := len(flatRows(sections)); n > 0 {
+				st.cursor = ((min(st.cursor, n-1) % n) + n) % n
+			}
+			a.paletteBody(p, sections)
+			a.paletteFooter(p)
+			st.moved = false
 		})
 	})
-	return submitted
 }
 
-func (a *app) paletteBody(c *ui.Context, p *palette, sections []paletteSection) {
+// paletteEnter switches to the row under the cursor.
+func (a *app) paletteEnter() {
+	rows := flatRows(a.paletteSections())
+	if len(rows) == 0 {
+		return
+	}
+	a.switchToItem(rows[min(a.command.cursor, len(rows)-1)].item)
+}
+
+// paletteHeader is the search field and the scope chips.
+func (a *app) paletteHeader(p *palette) {
+	st := &a.command
+	ui.Row().Key("header").Style(style.Height(56), style.NoShrink(true), style.Padding(0, 16), style.Gap(12), style.Align(style.Center), style.BorderColor(p.border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Icon(lucide.Search()).Style(style.Width(18), style.Height(18), style.TextColor(p.text), style.NoShrink(true))
+		in := components.TextBox(mirror(a, &st.query), components.TextBoxOptions{})
+		in.Placeholder(locales.PaletteSearch()).Label(locales.PaletteSearch()).AutoFocus()
+		in.Style(style.Grow(1), style.MinWidth(0), style.Background(style.Transparent), style.BorderWidth(0), style.FontSize(textSize(16)))
+		in.Ref(&st.input)
+		in.OnSubmit(a.act(a.paletteEnter))
+		ui.Watch(func() bool {
+			a.rev.Get()
+			return a.paletteOpen
+		}, func(on, _ bool) {
+			if on {
+				st.input.Focus()
+			}
+		})
+		a.dynamic(func() {
+			ui.Row().Style(style.Gap(6), style.NoShrink(true)).Children(func() {
+				for i, label := range []string{locales.FilterAll(), locales.PaletteSessions(), locales.PaletteTabs(), locales.FilterHerdr()} {
+					selected := i == st.scope
+					chip := ui.ButtonBase().Key("scope:"+strconv.Itoa(i)).Style(style.Height(24), style.Padding(0, 8), style.Radius(radiusSm), style.Align(style.Center), style.Hover(style.Background(p.hover), style.BorderWidth(1), style.BorderColor(p.border))).
+						Label(label).Role(ui.RoleRadio).Checked(selected)
+					if selected {
+						chip.Style(style.Background(p.raised))
+					} else {
+						chip.Style(style.BorderWidth(1), style.BorderColor(p.border))
+					}
+					chip.OnClick(a.act(func() {
+						st.scope = i
+						st.input.Focus()
+					}))
+					chip.Children(func() {
+						color := p.textMuted
+						if selected {
+							color = p.text
+						}
+						ui.Text(label).Style(style.FontSize(textSize(11)), style.TextColor(color), style.SingleLine(true))
+					})
+				}
+			})
+		})
+	})
+}
+
+func (a *app) paletteBody(p *palette, sections []paletteSection) {
 	st := &a.command
 	index := 0
-	ui.Scroll(c).Height(paletteBody).Shrink(0).Scrollbars(false).Children(func() {
-		ui.Column(c).Padding(0, 8, 8, 8).Children(func() {
+	ui.ScrollView().Key("palette").TrackScroll(a.scrollFor("palette")).Style(style.Height(paletteBody), style.NoShrink(true)).Scrollbars(false).Children(func() {
+		ui.Column().Style(style.Padding(0, 8, 8, 8)).Children(func() {
 			if len(flatRows(sections)) == 0 {
-				ui.Text(c, locales.PaletteNoResults()).FontSize(textSize(c, 13)).TextColor(p.textMuted).Padding(16, 12)
+				ui.Text(locales.PaletteNoResults()).Style(style.FontSize(textSize(13)), style.TextColor(p.textMuted), style.Padding(16, 12))
 				return
 			}
 			for _, sec := range sections {
-				ui.Row(c.Key("section:"+sec.title)).Height(32).Padding(0, 12, 0, 12).AlignItems(ui.End).Children(func() {
-					ui.Text(c, sec.title).FontSize(textSize(c, 11)).TextColor(p.textSubtle).SingleLine()
+				ui.Row().Key("section:"+sec.title).Style(style.Height(32), style.Padding(0, 12, 0, 12), style.Align(style.End)).Children(func() {
+					ui.Text(sec.title).Style(style.FontSize(textSize(11)), style.TextColor(p.textSubtle), style.SingleLine(true))
 					if sec.counted {
-						ui.Spacer(c)
-						ui.Text(c, strconv.Itoa(len(sec.rows))).FontSize(textSize(c, 11)).TextColor(p.textSubtle).SingleLine()
+						ui.Spacer()
+						ui.Text(strconv.Itoa(len(sec.rows))).Style(style.FontSize(textSize(11)), style.TextColor(p.textSubtle), style.SingleLine(true))
 					}
 				})
 				for _, r := range sec.rows {
-					a.paletteRow(c, p, r, index == st.cursor)
+					a.paletteRow(p, r, index == st.cursor)
 					index++
 				}
 			}
@@ -469,86 +492,95 @@ func (a *app) paletteBody(c *ui.Context, p *palette, sections []paletteSection) 
 	})
 }
 
-func (a *app) paletteRow(c *ui.Context, p *palette, r paletteRow, current bool) {
+func (a *app) paletteRow(p *palette, r paletteRow, current bool) {
 	it := r.item
-	row := ui.ButtonBase(c.Key(it.id)).Height(paletteRowHeight).Shrink(0).Padding(0, 12).Gap(12).AlignItems(ui.Center).Radius(radiusSm).
+	row := ui.ButtonBase().Key(it.id).Style(style.Height(paletteRowHeight), style.NoShrink(true), style.Padding(0, 12), style.Gap(12), style.Align(style.Center), style.Radius(radiusSm), style.Hover(style.Background(p.hover))).
 		Label(it.title).AccessSelected(current)
-	switch {
-	case current:
-		row.Background(p.raised)
-	case row.Hovered():
-		row.Background(p.hover)
+	if current {
+		row.Style(style.Background(p.raised))
 	}
 	if current && a.command.moved {
-		row.ScrollIntoView()
+		row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 	}
-	if row.Clicked() {
+	row.OnClick(a.act(func() {
 		a.switchToItem(it)
-	}
+	}))
 	row.Children(func() {
-		ui.Row(c).Size(28, 28).Shrink(0).Radius(radiusSm).Background(p.raised).Center().Children(func() {
-			ui.Icon(c, it.icon).Size(14, 14).TextColor(p.text)
+		ui.Row().Style(style.Width(28), style.Height(28), style.NoShrink(true), style.Radius(radiusSm), style.Background(p.raised), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Icon(it.icon).Style(style.Width(14), style.Height(14), style.TextColor(p.text))
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			paletteTitle(c, p, r)
-			ui.Text(c, it.detail).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine().Ellipsis("…")
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			paletteTitle(p, r)
+			ui.Text(it.detail).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.Ellipsis("…"))
 		})
-		ui.Text(c, it.place.label()).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine().Shrink(0)
+		ui.Text(it.place.label()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.NoShrink(true))
 		if rem := it.place.remote; rem != nil && rem.Label != "" {
-			labelChip(c, p, rem.Label)
+			labelChip(p, rem.Label)
 		}
-		stateDot(c, statusColor(p, it.status))
+		stateDot(statusColor(p, it.status))
 		if current {
-			ui.Text(c, locales.PaletteSwitch()).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine().Shrink(0)
-			keyCap(c, p, "↵")
+			ui.Text(locales.PaletteSwitch()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.NoShrink(true))
+			keyCap(p, "↵")
 		}
 	})
 }
 
 // paletteTitle writes a row's title with the characters the query matched in
 // bold and the rest muted.
-func paletteTitle(c *ui.Context, p *palette, r paletteRow) {
+func paletteTitle(p *palette, r paletteRow) {
 	if len(r.matched) == 0 {
-		ui.Text(c, r.item.title).FontSize(textSize(c, 13)).TextColor(p.text).SingleLine().Ellipsis("…")
+		ui.Text(r.item.title).Style(style.FontSize(textSize(13)), style.TextColor(p.text), style.SingleLine(true), style.Ellipsis("…"))
 		return
 	}
 	var spans []ui.Span
+	var buf []rune
+	flush := func(bold bool) {
+		if len(buf) == 0 {
+			return
+		}
+		color, weight := p.textMuted, 400
+		if bold {
+			color, weight = p.text, 600
+		}
+		spans = append(spans, ui.Span{Text: string(buf), Style: style.Of(style.TextColor(color), style.FontWeight(style.Weight(weight)))})
+		buf = nil
+	}
+	prev := false
 	for i, ch := range []rune(r.item.title) {
 		bold := slices.Contains(r.matched, i)
-		if n := len(spans); n > 0 && (spans[n-1].Weight == 600) == bold {
-			spans[n-1].Text += string(ch)
-			continue
+		if bold != prev {
+			flush(prev)
+			prev = bold
 		}
-		span := ui.Span{Text: string(ch), Color: p.textMuted, Weight: 400}
-		if bold {
-			span.Color, span.Weight = p.text, 600
-		}
-		spans = append(spans, span)
+		buf = append(buf, ch)
 	}
-	ui.RichText(c, spans...).FontSize(textSize(c, 13)).SingleLine().Ellipsis("…")
+	flush(prev)
+	ui.Spans(spans).Style(style.FontSize(textSize(13)), style.SingleLine(true), style.Ellipsis("…"))
 }
 
-func (a *app) paletteFooter(c *ui.Context, p *palette) {
-	hint := func(s string) { ui.Text(c, s).FontSize(textSize(c, 11)).TextColor(p.textMuted).SingleLine() }
-	ui.Row(c.Key("footer")).Height(32).Shrink(0).Padding(0, 12).Gap(12).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(p.border).Children(func() {
-		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-			keyCap(c, p, "↑")
-			keyCap(c, p, "↓")
+func (a *app) paletteFooter(p *palette) {
+	hint := func(s string) {
+		ui.Text(s).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
+	}
+	ui.Row().Key("footer").Style(style.Height(32), style.NoShrink(true), style.Padding(0, 12), style.Gap(12), style.Align(style.Center), style.BorderColor(p.border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
+			keyCap(p, "↑")
+			keyCap(p, "↓")
 			hint(locales.PaletteNavigate())
 		})
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			keyCap(c, p, "Tab")
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			keyCap(p, "Tab")
 			hint(locales.PaletteChangeScope())
 		})
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			keyCap(c, p, "Esc")
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			keyCap(p, "Esc")
 			hint(locales.Close())
 		})
-		ui.Spacer(c)
+		ui.Spacer()
 		hint(locales.PaletteOpenAnywhere())
-		ui.Row(c).Gap(4).Children(func() {
-			keyCap(c, p, "⇧")
-			keyCap(c, p, "⇧")
+		ui.Row().Style(style.Gap(4)).Children(func() {
+			keyCap(p, "⇧")
+			keyCap(p, "⇧")
 		})
 	})
 }
