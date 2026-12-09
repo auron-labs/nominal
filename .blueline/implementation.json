@@ -109,26 +109,26 @@
     {
       "design": "Main.ble",
       "node": "frame-510",
-      "designHash": "5764bb83a304ec5e95d24ea9f226d66832f2f46d022224f1da19cc1791ce96a8",
+      "designHash": "feda21b02b04f5522aee475bd53cc3e45e69c699701c6d2eef4822ff8b7054c9",
       "code": [
         {
           "path": "view_new_session.go",
-          "hash": "0dc5eee017d5c59c673e0a6bb17a9c823e5b774bf85951afde0ec681e562d624"
+          "hash": "f0d3eb0d90df12bfb54895a5b3ae5c282253c124594d3a3ea675aabf428053af"
         }
       ],
-      "stampedAt": "2026-12-05T03:59:55Z"
+      "stampedAt": "2026-12-09T02:06:06Z"
     },
     {
       "design": "Main.ble",
       "node": "frame-656",
-      "designHash": "f7e36b8bd6bc06abff4bde894c143d50cf9457cf0a8ef607a218b8955baf3be8",
+      "designHash": "9bf32a88c764f31e17ae2cddcaa16f5fe806bf53dded8e397cb5cc17f95d0575",
       "code": [
         {
           "path": "view_new_session.go",
-          "hash": "0dc5eee017d5c59c673e0a6bb17a9c823e5b774bf85951afde0ec681e562d624"
+          "hash": "f0d3eb0d90df12bfb54895a5b3ae5c282253c124594d3a3ea675aabf428053af"
         }
       ],
-      "stampedAt": "2026-12-05T03:59:56Z"
+      "stampedAt": "2026-12-09T02:06:06Z"
     },
     {
       "design": "Main.ble",
@@ -429,6 +429,122 @@
         }
       ],
       "stampedAt": "2026-12-05T04:00:17Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "agent-states",
+      "designHash": "0e2a8a6b38d2d3125f6545e99c9ad7982174872399fa08a29e8778ec2a919bc2",
+      "code": [
+        {
+          "path": "view_herdr.go",
+          "hash": "c07d84e5fc9ce62deddf46c4ebc92a4aee8a307c89327f893fb298b9e50a966b"
+        }
+      ],
+      "stampedAt": "2026-12-09T01:50:30Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "agent-state-working",
+      "designHash": "d30112672ff98610a897bd2528821e5786254c4a43c1c95c48d79bdde85a1b28",
+      "code": [
+        {
+          "path": "view_herdr.go",
+          "hash": "c07d84e5fc9ce62deddf46c4ebc92a4aee8a307c89327f893fb298b9e50a966b"
+        }
+      ],
+      "stampedAt": "2026-12-09T01:50:31Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "agent-state-blocked",
+      "designHash": "0fe608ea4f9fbb3d9c863327f133dc8714764eb30fcbd35a23a6c878bc918836",
+      "code": [
+        {
+          "path": "view_herdr.go",
+          "hash": "c07d84e5fc9ce62deddf46c4ebc92a4aee8a307c89327f893fb298b9e50a966b"
+        }
+      ],
+      "stampedAt": "2026-12-09T01:50:32Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "agent-state-done",
+      "designHash": "d79cc8520d1ba0df43f0a9f2f43ec583deb911fcf6ee42651888d30cf532970d",
+      "code": [
+        {
+          "path": "view_herdr.go",
+          "hash": "c07d84e5fc9ce62deddf46c4ebc92a4aee8a307c89327f893fb298b9e50a966b"
+        }
+      ],
+      "stampedAt": "2026-12-09T01:50:33Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "agent-state-idle",
+      "designHash": "290eba877f137576f83d69ec219d35c28fc1e067e0482dd230e8deb406520fc0",
+      "code": [
+        {
+          "path": "view_herdr.go",
+          "hash": "c07d84e5fc9ce62deddf46c4ebc92a4aee8a307c89327f893fb298b9e50a966b"
+        }
+      ],
+      "stampedAt": "2026-12-09T01:50:33Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "agent-state-unknown",
+      "designHash": "934863c743eefa73f36ee717a17fcc633b57a2513366a66c98ee6f58f4e9620a",
+      "code": [
+        {
+          "path": "view_herdr.go",
+          "hash": "c07d84e5fc9ce62deddf46c4ebc92a4aee8a307c89327f893fb298b9e50a966b"
+        }
+      ],
+      "stampedAt": "2026-12-09T01:50:34Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "agent-state-failed",
+      "designHash": "b90497012e02dac636bd16f2f517f5dde9dda15cb0dfc9a134e9e6e4befa26bc",
+      "code": [
+        {
+          "path": "view_herdr.go",
+          "hash": "c07d84e5fc9ce62deddf46c4ebc92a4aee8a307c89327f893fb298b9e50a966b"
+        }
+      ],
+      "stampedAt": "2026-12-09T01:50:35Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-422",
+      "designHash": "c2063bd7950dcd47d91cfc5ed7061164b7834d625ea9769ea269a48d1fa929d2",
+      "code": [
+        {
+          "path": "view.go",
+          "hash": "b11c1b0951fa45af8eb8fcf2019d79fffacc4bebe290f5d4241099333529a80e"
+        },
+        {
+          "path": "icons.go",
+          "hash": "e9fc0742ea3cfa2d286d596887b4c8b9bdbe61709f72448c27420f374ad5709a"
+        }
+      ],
+      "stampedAt": "2026-12-09T02:06:07Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-425",
+      "designHash": "fb11fb3a8a2a7923af65924888ec85d0d95a2144a38f0151cadf1de3f511aebf",
+      "code": [
+        {
+          "path": "view.go",
+          "hash": "b11c1b0951fa45af8eb8fcf2019d79fffacc4bebe290f5d4241099333529a80e"
+        },
+        {
+          "path": "session.go",
+          "hash": "ac2c685fa381d9720b28c720adffc9a47126cedaab9765ba1061cf76995b8d28"
+        }
+      ],
+      "stampedAt": "2026-12-09T02:06:08Z"
     }
   ],
   "ignore": {
