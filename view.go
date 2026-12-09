@@ -534,7 +534,9 @@ func (a *app) pane(p *palette, t *tab, pn *pane) {
 		if pn.herdr != nil {
 			forwardHerdrMouse(view, pn)
 		}
-		view.OnFocus(func(on bool) {
+		// The terminal's own focus handler draws its cursor, and an element
+		// holds one handler: watch the focus rather than replace it.
+		ui.Watch(view.Focused, func(on, _ bool) {
 			if !on {
 				return
 			}

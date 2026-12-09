@@ -711,3 +711,41 @@ func TestCoreLayoutKeepsASplitsDirection(t *testing.T) {
 		t.Fatalf("layout %+v", got)
 	}
 }
+
+func TestPaneFocusFollowsClicksAndBlinksTheCursor(t *testing.T) {
+	a, tt := newTestApp(t)
+	s := a.openSession(place{kind: placeLocal}, "", "~")
+	a.splitTab(false)
+	tab := s.activeTab()
+	waitFor(t, tt, func() bool { return tab.panes[0].term != nil && tab.panes[1].term != nil })
+	tt.Frame()
+	for pane, x := range []float32{500, 1100} {
+		tt.ClickAt(ui.Point{X: x, Y: 400})
+		tt.Frame()
+		if tab.focus != pane {
+			t.Fatalf("focus %d after a click in pane %d", tab.focus, pane)
+		}
+	}
+	// Let the shells finish drawing their prompts.
+	for range 100 {
+		time.Sleep(10 * time.Millisecond)
+		tt.Advance(10 * time.Millisecond)
+	}
+	// The right pane alone changes as its cursor blinks, which it does only
+	// while the terminal knows it has the focus.
+	frames := map[string]bool{}
+	for range 8 {
+		tt.Advance(300 * time.Millisecond)
+		tt.Frame()
+		img := tt.Image()
+		var pix []byte
+		for y := 120; y < 700; y++ {
+			pix = append(pix, img.Pix[img.PixOffset(800, y):img.PixOffset(1240, y)]...)
+		}
+		frames[string(pix)] = true
+	}
+	if len(frames) != 2 {
+		t.Fatalf("the pane drew %d different frames, not a blinking cursor's 2", len(frames))
+	}
+	a.closeAll()
+}
