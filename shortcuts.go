@@ -67,8 +67,17 @@ var shortcutActions = []struct {
 		}
 	}},
 	{actCloseWorkspace, locales.CloseWorkspace, func(a *app) {
-		if s := a.shownSession(); s != nil && s.kind == kindHerdrCore {
+		s := a.shownSession()
+		if s == nil {
+			return
+		}
+		switch s.kind {
+		case kindHerdrCore:
 			a.askCloseCoreWorkspace(s, s.workspace)
+		case kindHerdr:
+			if w := a.shownWorkspace(s); w != nil {
+				a.askHerdr(s, locales.CloseWorkspaceTitle(w.Label), locales.CloseWorkspaceMessage(), "workspace", "close", w.ID)
+			}
 		}
 	}},
 	{actToggleSidebar, locales.ToggleSidebar, func(a *app) { a.sidebarHidden = !a.sidebarHidden }},

@@ -168,7 +168,7 @@ func (f *fakeHerdr) run(_ context.Context, args ...string) ([]byte, error) {
 			return []byte(`{"id":"x","result":{"process_info":{"foreground_process_group_id":9,"foreground_processes":[{"name":"lazygit","pid":9}],"shell_pid":2}}}`), nil
 		}
 		return []byte(`{"id":"x","result":{"process_info":{"foreground_process_group_id":2,"foreground_processes":[{"name":"fish","pid":2}],"shell_pid":2}}}`), nil
-	case "agent start", "pane close", "tab rename":
+	case "agent start", "pane close", "tab rename", "workspace close", "workspace rename":
 		return []byte(`{"id":"x","result":{}}`), nil
 	}
 	return nil, errors.New("unexpected " + strings.Join(args, " "))

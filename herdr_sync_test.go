@@ -95,6 +95,19 @@ func TestHerdrListsEveryWorkspace(t *testing.T) {
 	}
 }
 
+func TestHerdrWorkspaceMenuCloses(t *testing.T) {
+	a, tt, f, _ := herdrFixtureApp(t, "~/src/app")
+	a.syncHerdr("local")
+	tt.Frame()
+	if err := tt.RightClick("boat"); err != nil {
+		t.Fatal(err)
+	}
+	click(t, tt, "Close workspace")
+	tt.Frame()
+	click(t, tt, "Close")
+	waitFor(t, tt, func() bool { return len(f.called("workspace", "close")) == 1 })
+}
+
 func TestHerdrCreatesWorkspaceWhenThereIsNone(t *testing.T) {
 	a, tt, f, s := herdrFixtureApp(t, "~/src/new")
 	a.herdr["local"].snap.Workspaces = nil

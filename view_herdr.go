@@ -99,7 +99,18 @@ func (a *app) herdrChildren(p *palette, s *session) {
 			if hp, w := a.herdrWorkspace(s, id); w != nil {
 				herdrStateMark(p, w.AgentStatus, hp.err != nil)
 			}
-		}, nil, func() { a.showHerdrWorkspace(s, id) })
+		}, func(m *ui.Menu) {
+			m.Item(locales.RenameWorkspace()).OnClick(a.act(func() {
+				if _, w := a.herdrWorkspace(s, id); w != nil {
+					a.askHerdrName(s, locales.RenameWorkspace(), w.Label, "workspace", "rename", w.ID)
+				}
+			}))
+			m.Item(locales.CloseWorkspace()).OnClick(a.act(func() {
+				if _, w := a.herdrWorkspace(s, id); w != nil {
+					a.askHerdr(s, locales.CloseWorkspaceTitle(w.Label), locales.CloseWorkspaceMessage(), "workspace", "close", w.ID)
+				}
+			}))
+		}, func() { a.showHerdrWorkspace(s, id) })
 	}
 }
 
