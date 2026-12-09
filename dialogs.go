@@ -191,6 +191,7 @@ func (a *app) removeRemote(r remote) {
 func (a *app) dialogs(p *palette) {
 	ui.Column().Key("add-remote-sheet").Children(func() { a.addRemoteSheet(p) })
 	ui.Column().Key("remove-remote-sheet").Children(func() { a.removeRemoteSheet(p) })
+	ui.Column().Key("import-connections-sheet").Children(func() { a.importSheet(p) })
 	ui.Column().Key("new-session-sheet").Children(func() { a.newSessionSheet(p) })
 	ui.Column().Key("command-palette").Children(func() { a.paletteSheet(p) })
 	ui.Column().Key("worktree-sheet").Children(func() { a.worktreeSheet(p) })

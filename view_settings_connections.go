@@ -49,7 +49,10 @@ func (a *app) connectionsPage(p *palette) {
 			caption = locales.RemotesSaved(len(a.remotes))
 		}
 		settingsSection(p, locales.PlacesRemotes(), caption, func() {
-			primaryButton("add-remote", locales.AddRemote(), nil).OnClick(a.act(a.openAddRemote))
+			ui.Row().Style(style.Gap(8), style.NoShrink(true)).Children(func() {
+				a.importButton()
+				primaryButton("add-remote", locales.AddRemote(), nil).OnClick(a.act(a.openAddRemote))
+			})
 		}, func() {
 			if len(a.remotes) == 0 {
 				return

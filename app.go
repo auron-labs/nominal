@@ -117,6 +117,12 @@ type app struct {
 	addOpen    bool
 	removing   remote
 	removeOpen bool
+	// importOpen shows the sheet of hosts found in SSH config and tailmux;
+	// importing is set while they are looked for.
+	importOpen     bool
+	importing      bool
+	importSSH      []importHost
+	importTailnets []tailnetHosts
 
 	finding *ui.Signal[bool]
 	query   *ui.Signal[string]

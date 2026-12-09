@@ -1239,5 +1239,26 @@
   "agentsByPlace": "By place",
   "agentsOrder": "Order agents",
   "uploading": "Uploading…",
-  "foldersNotUploaded": "Folders can't be uploaded."
+  "foldersNotUploaded": "Folders can't be uploaded.",
+  "importConnections": "Import connections",
+  "searchingConnections": "Looking for hosts…",
+  "noConnectionsFound": "No hosts found.",
+  "sshConfigHosts": "SSH config",
+  "tailscaleHosts": "Tailscale · {tailnet}",
+  "@tailscaleHosts": {
+    "placeholders": {
+      "tailnet": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionCount": "{count, plural, one {# connection} other {# connections}}",
+  "@connectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  }
 }

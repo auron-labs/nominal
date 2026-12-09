@@ -5191,3 +5191,75 @@ func FoldersNotUploaded() string {
 func (msgs Messages) FoldersNotUploaded() string {
 	return Catalog.Format(msgs.locale, "foldersNotUploaded", nil)
 }
+
+// ImportConnections says "Import connections"
+// in the language the app shows.
+func ImportConnections() string {
+	return i18n.Say(func(l string) string { return In(l).ImportConnections() })
+}
+
+// ImportConnections says "Import connections"
+// in the language of msgs.
+func (msgs Messages) ImportConnections() string {
+	return Catalog.Format(msgs.locale, "importConnections", nil)
+}
+
+// SearchingConnections says "Looking for hosts…"
+// in the language the app shows.
+func SearchingConnections() string {
+	return i18n.Say(func(l string) string { return In(l).SearchingConnections() })
+}
+
+// SearchingConnections says "Looking for hosts…"
+// in the language of msgs.
+func (msgs Messages) SearchingConnections() string {
+	return Catalog.Format(msgs.locale, "searchingConnections", nil)
+}
+
+// NoConnectionsFound says "No hosts found."
+// in the language the app shows.
+func NoConnectionsFound() string {
+	return i18n.Say(func(l string) string { return In(l).NoConnectionsFound() })
+}
+
+// NoConnectionsFound says "No hosts found."
+// in the language of msgs.
+func (msgs Messages) NoConnectionsFound() string {
+	return Catalog.Format(msgs.locale, "noConnectionsFound", nil)
+}
+
+// SshConfigHosts says "SSH config"
+// in the language the app shows.
+func SshConfigHosts() string {
+	return i18n.Say(func(l string) string { return In(l).SshConfigHosts() })
+}
+
+// SshConfigHosts says "SSH config"
+// in the language of msgs.
+func (msgs Messages) SshConfigHosts() string {
+	return Catalog.Format(msgs.locale, "sshConfigHosts", nil)
+}
+
+// TailscaleHosts says "Tailscale · {tailnet}"
+// in the language the app shows.
+func TailscaleHosts(tailnet string) string {
+	return i18n.Say(func(l string) string { return In(l).TailscaleHosts(tailnet) })
+}
+
+// TailscaleHosts says "Tailscale · {tailnet}"
+// in the language of msgs.
+func (msgs Messages) TailscaleHosts(tailnet string) string {
+	return Catalog.Format(msgs.locale, "tailscaleHosts", map[string]any{"tailnet": tailnet})
+}
+
+// ConnectionCount says "{count, plural, one {# connection} other {# connections}}"
+// in the language the app shows.
+func ConnectionCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ConnectionCount(count) })
+}
+
+// ConnectionCount says "{count, plural, one {# connection} other {# connections}}"
+// in the language of msgs.
+func (msgs Messages) ConnectionCount(count int) string {
+	return Catalog.Format(msgs.locale, "connectionCount", map[string]any{"count": count})
+}
