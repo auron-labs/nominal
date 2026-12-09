@@ -123,7 +123,7 @@ func shortcutRow(p *palette, key, title, caption string, captionColor style.Colo
 
 // keyCap draws one key of a shortcut.
 func keyCap(p *palette, label string) {
-	ui.Row().Style(style.Height(18), style.NoShrink(true), style.Padding(0, 5), style.Align(style.Center), style.Justify(style.Center), style.Radius(radiusXs), style.Background(p.raised), style.BorderWidth(1), style.BorderColor(p.border)).Children(func() {
+	ui.Row().Style(style.Height(18), style.NoShrink(true), style.Padding(0, 4), style.Align(style.Center), style.Justify(style.Center), style.Radius(radiusXs), style.Background(p.raised), style.BorderWidth(1), style.BorderColor(p.border)).Children(func() {
 		ui.Text(label).Style(style.FontSize(textSize(11)), style.TextColor(p.text), style.SingleLine(true))
 	})
 }

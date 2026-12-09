@@ -19,7 +19,7 @@ const (
 	// herdrPathMax is how many characters of a path the executable menu shows.
 	herdrPathMax = 32
 	// herdrActionColumn holds a remote row's button, so the states line up.
-	herdrActionColumn = 72
+	herdrActionColumn = 80
 )
 
 // worktreePresets are the worktree folder patterns the menu offers; the
@@ -46,7 +46,7 @@ func (a *app) herdrPage(p *palette) {
 				a.dynamic(func() {
 					a.choiceRow(p, "worktrees", locales.WorktreeFolder(), locales.WorktreeFolderCaption(), prefs.HerdrWorktreePattern,
 						presetOptions(worktreePresets, prefs.HerdrWorktreePattern),
-						func(p *preferences, v string) { p.HerdrWorktreePattern = v })
+						func(p *preferences, v string) { p.HerdrWorktreePattern = v })()
 				})
 			},
 		)
@@ -57,7 +57,7 @@ func (a *app) herdrPage(p *palette) {
 				a.dynamic(func() {
 					a.choiceRow(p, "agent", locales.DefaultAgentCommand(), locales.DefaultAgentCommandCaption(), prefs.HerdrDefaultAgent,
 						agentOptions(prefs.HerdrDefaultAgent),
-						func(p *preferences, v string) { p.HerdrDefaultAgent = v })
+						func(p *preferences, v string) { p.HerdrDefaultAgent = v })()
 				})
 			},
 			a.switchRow(p, "notify", locales.NotifyAgent(), notifyCaption(), prefs.HerdrNotify,

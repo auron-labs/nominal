@@ -531,7 +531,7 @@ func (a *app) removeRemoteSheet(p *palette) {
 // raisedButton is the design's secondary button: a raised face with an icon
 // and a caption.
 func raisedButton(p *palette, key string, icon *ui.SVG, label string) ui.Element {
-	b := components.Button("", components.ButtonSecondary).Key(key).Label(label).Style(style.Height(32), style.Padding(0, 12), style.Gap(6), style.Align(style.Center))
+	b := components.Button("", components.ButtonSecondary).Key(key).Label(label).Style(style.Height(32), style.Padding(0, 16), style.Gap(6), style.Align(style.Center))
 	b.Children(func() {
 		if icon != nil {
 			ui.Icon(icon).Style(style.Width(14), style.Height(14), style.TextColor(p.text))

@@ -138,7 +138,7 @@ func (a *app) openWithRows(p *palette) []func() {
 				}
 				options = append(options, components.NativeSelectOption[string]{Value: openCustom, Label: locales.OpenWithCustom()})
 				a.choiceRow(p, "open-with", locales.OpenWith(), locales.OpenWithCaption(), a.openWithChoice(prefs), options,
-					func(p *preferences, v string) { p.OpenWith = v })
+					func(p *preferences, v string) { p.OpenWith = v })()
 			})
 		},
 		func() {

@@ -652,3 +652,16 @@ func TestLocalCommandFinishes(t *testing.T) {
 		t.Fatalf("notes %q", notes)
 	}
 }
+
+func TestChoiceRowsShowInSettings(t *testing.T) {
+	a, tt := newTestApp(t)
+	for page, names := range map[settingsPage][]string{pageGeneral: {"Open files with"}, pageHerdr: {"Worktree folder", "Default agent command"}} {
+		a.openSettings(page)
+		tt.Frame()
+		for _, name := range names {
+			if _, ok := tt.AccessNamed(name); !ok {
+				t.Errorf("no %q", name)
+			}
+		}
+	}
+}
