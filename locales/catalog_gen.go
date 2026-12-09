@@ -1796,25 +1796,25 @@ func (msgs Messages) Cursor() string {
 	return Catalog.Format(msgs.locale, "cursor", nil)
 }
 
-// CursorBlock says "Block"
+// CursorBlock says "Square"
 // in the language the app shows.
 func CursorBlock() string {
 	return i18n.Say(func(l string) string { return In(l).CursorBlock() })
 }
 
-// CursorBlock says "Block"
+// CursorBlock says "Square"
 // in the language of msgs.
 func (msgs Messages) CursorBlock() string {
 	return Catalog.Format(msgs.locale, "cursorBlock", nil)
 }
 
-// CursorBar says "Bar"
+// CursorBar says "Line"
 // in the language the app shows.
 func CursorBar() string {
 	return i18n.Say(func(l string) string { return In(l).CursorBar() })
 }
 
-// CursorBar says "Bar"
+// CursorBar says "Line"
 // in the language of msgs.
 func (msgs Messages) CursorBar() string {
 	return Catalog.Format(msgs.locale, "cursorBar", nil)
