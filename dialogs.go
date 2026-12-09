@@ -326,8 +326,8 @@ func (s solid) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]float32) {
 	p.Fill(box, s.color, radii[0])
 }
 
-func sheetHeader(p *palette, title, subtitle string) ui.Element {
-	return ui.Column().Style(style.Gap(2)).Children(func() {
+func sheetHeader(p *palette, title, subtitle string) {
+	ui.Column().Style(style.Gap(2)).Children(func() {
 		ui.Text(title).Style(style.FontWeight(600), style.TextColor(p.text)).Role(ui.RoleHeading)
 		if subtitle != "" {
 			ui.Text(subtitle).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted))

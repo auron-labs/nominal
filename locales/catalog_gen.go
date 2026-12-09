@@ -2000,18 +2000,6 @@ func (msgs Messages) Close() string {
 	return Catalog.Format(msgs.locale, "close", nil)
 }
 
-// NewSessionSubtitle says "Pick where it runs, then what to open."
-// in the language the app shows.
-func NewSessionSubtitle() string {
-	return i18n.Say(func(l string) string { return In(l).NewSessionSubtitle() })
-}
-
-// NewSessionSubtitle says "Pick where it runs, then what to open."
-// in the language of msgs.
-func (msgs Messages) NewSessionSubtitle() string {
-	return Catalog.Format(msgs.locale, "newSessionSubtitle", nil)
-}
-
 // FilterPlaces says "Filter places"
 // in the language the app shows.
 func FilterPlaces() string {
@@ -2048,16 +2036,52 @@ func (msgs Messages) PlacesRemotes() string {
 	return Catalog.Format(msgs.locale, "placesRemotes", nil)
 }
 
-// OpenAs says "Open as"
+// Filter says "Filter"
 // in the language the app shows.
-func OpenAs() string {
-	return i18n.Say(func(l string) string { return In(l).OpenAs() })
+func Filter() string {
+	return i18n.Say(func(l string) string { return In(l).Filter() })
 }
 
-// OpenAs says "Open as"
+// Filter says "Filter"
 // in the language of msgs.
-func (msgs Messages) OpenAs() string {
-	return Catalog.Format(msgs.locale, "openAs", nil)
+func (msgs Messages) Filter() string {
+	return Catalog.Format(msgs.locale, "filter", nil)
+}
+
+// GroupShell says "Shell"
+// in the language the app shows.
+func GroupShell() string {
+	return i18n.Say(func(l string) string { return In(l).GroupShell() })
+}
+
+// GroupShell says "Shell"
+// in the language of msgs.
+func (msgs Messages) GroupShell() string {
+	return Catalog.Format(msgs.locale, "groupShell", nil)
+}
+
+// GroupKeepsRunning says "Keeps running"
+// in the language the app shows.
+func GroupKeepsRunning() string {
+	return i18n.Say(func(l string) string { return In(l).GroupKeepsRunning() })
+}
+
+// GroupKeepsRunning says "Keeps running"
+// in the language of msgs.
+func (msgs Messages) GroupKeepsRunning() string {
+	return Catalog.Format(msgs.locale, "groupKeepsRunning", nil)
+}
+
+// GroupAgents says "Agents"
+// in the language the app shows.
+func GroupAgents() string {
+	return i18n.Say(func(l string) string { return In(l).GroupAgents() })
+}
+
+// GroupAgents says "Agents"
+// in the language of msgs.
+func (msgs Messages) GroupAgents() string {
+	return Catalog.Format(msgs.locale, "groupAgents", nil)
 }
 
 // FieldFolder says "Folder"
@@ -2084,40 +2108,28 @@ func (msgs Messages) SshShell() string {
 	return Catalog.Format(msgs.locale, "sshShell", nil)
 }
 
-// SshShellCaption says "Login shell."
+// SshShellCaption says "Login shell"
 // in the language the app shows.
 func SshShellCaption() string {
 	return i18n.Say(func(l string) string { return In(l).SshShellCaption() })
 }
 
-// SshShellCaption says "Login shell."
+// SshShellCaption says "Login shell"
 // in the language of msgs.
 func (msgs Messages) SshShellCaption() string {
 	return Catalog.Format(msgs.locale, "sshShellCaption", nil)
 }
 
-// HerdrCaptionOn says "Agents and worktrees on {place}."
+// HerdrCaptionOn says "Agents and worktrees on {place}"
 // in the language the app shows.
 func HerdrCaptionOn(place string) string {
 	return i18n.Say(func(l string) string { return In(l).HerdrCaptionOn(place) })
 }
 
-// HerdrCaptionOn says "Agents and worktrees on {place}."
+// HerdrCaptionOn says "Agents and worktrees on {place}"
 // in the language of msgs.
 func (msgs Messages) HerdrCaptionOn(place string) string {
 	return Catalog.Format(msgs.locale, "herdrCaptionOn", map[string]any{"place": place})
-}
-
-// HerdrCaptionHere says "Agents on {place}."
-// in the language the app shows.
-func HerdrCaptionHere(place string) string {
-	return i18n.Say(func(l string) string { return In(l).HerdrCaptionHere(place) })
-}
-
-// HerdrCaptionHere says "Agents on {place}."
-// in the language of msgs.
-func (msgs Messages) HerdrCaptionHere(place string) string {
-	return Catalog.Format(msgs.locale, "herdrCaptionHere", map[string]any{"place": place})
 }
 
 // HerdrOffered says "herdr is offered on remotes where it's turned on in Settings."
@@ -2156,18 +2168,6 @@ func (msgs Messages) DefaultChip() string {
 	return Catalog.Format(msgs.locale, "defaultChip", nil)
 }
 
-// LocalCaption says "{os} · {count, plural, one {# shell} other {# shells}} shown"
-// in the language the app shows.
-func LocalCaption(os string, count int) string {
-	return i18n.Say(func(l string) string { return In(l).LocalCaption(os, count) })
-}
-
-// LocalCaption says "{os} · {count, plural, one {# shell} other {# shells}} shown"
-// in the language of msgs.
-func (msgs Messages) LocalCaption(os string, count int) string {
-	return Catalog.Format(msgs.locale, "localCaption", map[string]any{"os": os, "count": count})
-}
-
 // PlatformLinux says "Linux"
 // in the language the app shows.
 func PlatformLinux() string {
@@ -2180,13 +2180,13 @@ func (msgs Messages) PlatformLinux() string {
 	return Catalog.Format(msgs.locale, "platformLinux", nil)
 }
 
-// HiddenShellsHint says "{count, plural, one {# hidden shell} other {# hidden shells}}. Show them in"
+// HiddenShellsHint says "{count, plural, one {# hidden shell} other {# hidden shells}} ·"
 // in the language the app shows.
 func HiddenShellsHint(count int) string {
 	return i18n.Say(func(l string) string { return In(l).HiddenShellsHint(count) })
 }
 
-// HiddenShellsHint says "{count, plural, one {# hidden shell} other {# hidden shells}}. Show them in"
+// HiddenShellsHint says "{count, plural, one {# hidden shell} other {# hidden shells}} ·"
 // in the language of msgs.
 func (msgs Messages) HiddenShellsHint(count int) string {
 	return Catalog.Format(msgs.locale, "hiddenShellsHint", map[string]any{"count": count})
@@ -2202,18 +2202,6 @@ func SettingsConnectionsLink() string {
 // in the language of msgs.
 func (msgs Messages) SettingsConnectionsLink() string {
 	return Catalog.Format(msgs.locale, "settingsConnectionsLink", nil)
-}
-
-// EnterToOpen says "Enter to open · Esc to close"
-// in the language the app shows.
-func EnterToOpen() string {
-	return i18n.Say(func(l string) string { return In(l).EnterToOpen() })
-}
-
-// EnterToOpen says "Enter to open · Esc to close"
-// in the language of msgs.
-func (msgs Messages) EnterToOpen() string {
-	return Catalog.Format(msgs.locale, "enterToOpen", nil)
 }
 
 // OpenShell says "Open {name}"
@@ -4220,25 +4208,25 @@ func (msgs Messages) KeyboardShortcuts() string {
 	return Catalog.Format(msgs.locale, "keyboardShortcuts", nil)
 }
 
-// MuxCaption says "Sessions on {place}."
+// MuxCaption says "Sessions on {place}"
 // in the language the app shows.
 func MuxCaption(place string) string {
 	return i18n.Say(func(l string) string { return In(l).MuxCaption(place) })
 }
 
-// MuxCaption says "Sessions on {place}."
+// MuxCaption says "Sessions on {place}"
 // in the language of msgs.
 func (msgs Messages) MuxCaption(place string) string {
 	return Catalog.Format(msgs.locale, "muxCaption", map[string]any{"place": place})
 }
 
-// HerdrCoreCaption says "Terminals that stay alive on {place}."
+// HerdrCoreCaption says "Terminals that stay alive on {place}"
 // in the language the app shows.
 func HerdrCoreCaption(place string) string {
 	return i18n.Say(func(l string) string { return In(l).HerdrCoreCaption(place) })
 }
 
-// HerdrCoreCaption says "Terminals that stay alive on {place}."
+// HerdrCoreCaption says "Terminals that stay alive on {place}"
 // in the language of msgs.
 func (msgs Messages) HerdrCoreCaption(place string) string {
 	return Catalog.Format(msgs.locale, "herdrCoreCaption", map[string]any{"place": place})

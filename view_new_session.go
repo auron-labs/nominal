@@ -2,7 +2,6 @@ package main
 
 import (
 	"mygo-terminal/locales"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -14,13 +13,9 @@ import (
 )
 
 const (
-	newSessionWidth  = 680
-	newSessionList   = 248
-	newSessionBody   = 452
-	newSessionPad    = 16
-	cardGap          = 8
-	cardHeight       = 78
-	detailInnerWidth = newSessionWidth - 2 - newSessionList - 2*newSessionPad
+	newSessionWidth  = 640
+	newSessionList   = 216
+	newSessionHeight = 500
 )
 
 // newSessionDialog is the state of the New session dialog: the place and what
@@ -32,11 +27,11 @@ type newSessionDialog struct {
 	kind   string
 	folder string
 	// openButton is the primary button, which takes the focus when a place or
-	// a card is chosen so that Enter opens.
+	// what to run is chosen so that Enter opens.
 	openButton ui.Element
 }
 
-// kindOption is something a session can run at a place, shown as a card.
+// kindOption is something a session can run at a place, shown as a row.
 type kindOption struct {
 	kind      string
 	icon      *ui.SVG
@@ -110,7 +105,7 @@ func (a *app) defaultFolder(pl place) string {
 	return prefs.DefaultFolder
 }
 
-// kindOptions are the cards of a place: its shells, the multiplexers
+// kindOptions are the rows of a place: its shells, the multiplexers
 // installed there, and herdr where offered and not known to be missing.
 func (a *app) kindOptions(pl place) []kindOption {
 	var options []kindOption
@@ -126,15 +121,15 @@ func (a *app) kindOptions(pl place) []kindOption {
 	}
 	for _, sh := range a.shells {
 		if sh.distro() == pl.distro && !a.hiddenShells[sh.key()] {
-			options = append(options, kindOption{kind: sh.key(), icon: shellIcon(&sh), title: sh.Name, caption: filepath.Base(sh.Path), isDefault: sh.Default, action: locales.OpenShell(sh.Name)})
+			options = append(options, kindOption{kind: sh.key(), icon: shellIcon(&sh), title: sh.Name, caption: sh.Path, isDefault: sh.Default, action: locales.OpenShell(sh.Name)})
 		}
 	}
 	options = append(options, a.muxOptions(pl)...)
-	// With nothing else to open the card stays: the dialog needs one.
+	// With nothing else to open herdr stays: the dialog needs a choice.
 	if a.herdrMissing[pl.key()] && len(options) > 0 {
 		return options
 	}
-	herdr.caption = locales.HerdrCaptionHere(pl.label())
+	herdr.caption = locales.HerdrCaptionOn(pl.label())
 	return append(options, herdr)
 }
 
@@ -177,21 +172,14 @@ func (a *app) newSessionSheet(p *palette) {
 	d := &a.newSession
 	components.Dialog(a.openSignal(&d.open), components.DialogOptions{Label: locales.NewSession()}, func(panel ui.Element) {
 		panel.Material(solid{p.panel}).Style(style.Width(newSessionWidth), style.Padding(0), style.Gap(0), style.BorderWidth(1), style.BorderColor(p.windowBorder), style.Radius(radiusMd), style.Overflow(style.Clip), style.Shadow(style.BoxShadow{}))
-		ui.Row().Style(style.Padding(newSessionPad, newSessionPad, 12, newSessionPad), style.Align(style.Start)).Children(func() {
-			sheetHeader(p, locales.NewSession(), locales.NewSessionSubtitle()).Style(style.Grow(1))
+		ui.Row().Style(style.Padding(12, 12, 12, 20), style.Align(style.Center)).Children(func() {
+			ui.Text(locales.NewSession()).Style(style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text), style.Grow(1)).Role(ui.RoleHeading)
 			components.IconButton(lucide.X(), locales.Close(), components.IconButtonPlain).Key("close").OnClick(a.act(func() {
 				d.open = false
 			}))
 		})
-		ui.Column().Key("filter").Style(style.Padding(0, newSessionPad, 12, newSessionPad)).Children(func() {
-			in := components.TextBox(mirror(a, &d.filter), components.TextBoxOptions{})
-			in.Placeholder(locales.FilterPlaces()).Label(locales.FilterPlaces()).AutoFocus()
-			in.Style(style.Height(32), style.Background(p.raised), style.Padding(0, 0, 0, 34))
-			in.OnSubmit(func() { a.openFromDialog() })
-			ui.Icon(lucide.Search()).Style(style.Width(14), style.Height(14), style.TextColor(p.textMuted), style.Position(style.Absolute), style.Left(newSessionPad+12), style.Top(9)).IgnoreInput(true)
-		})
-		ui.Box().Style(style.Height(1), style.Background(p.border))
-		ui.Row().Style(style.Height(newSessionBody), style.Shrink(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+		ui.Box().Style(style.Height(1), style.NoShrink(true), style.Background(p.border))
+		ui.Row().Style(style.MaxHeight(newSessionHeight), style.Shrink(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
 			a.placeList(p)
 			a.newSessionDetail(p)
 		})
@@ -199,23 +187,40 @@ func (a *app) newSessionSheet(p *palette) {
 	})
 }
 
+// inlineInput is a text box with an icon inside its leading edge.
+func inlineInput(p *palette, key string, icon *ui.SVG, value *ui.Signal[string], height float32) *components.TextBoxControl {
+	var in *components.TextBoxControl
+	ui.Row().Key(key).Style(style.NoShrink(true), style.Align(style.Center)).Children(func() {
+		in = components.TextBox(value, components.TextBoxOptions{})
+		in.Style(style.Grow(1), style.MinWidth(0), style.Height(height), style.Background(p.raised), style.Padding(0, 8, 0, 30))
+		ui.Icon(icon).Style(style.Width(12), style.Height(12), style.TextColor(p.textMuted), style.Position(style.Absolute), style.Left(10), style.Top((height-12)/2)).IgnoreInput(true)
+	})
+	return in
+}
+
 func (a *app) placeList(p *palette) {
-	ui.ScrollView().Key("places").TrackScroll(a.scrollFor("new-session-places")).Style(style.Width(newSessionList), style.NoShrink(true), style.BorderColor(p.border), style.BorderWidth(0, 1, 0, 0)).Scrollbars(false).Children(func() {
-		a.dynamic(func() {
-			local, remotes := a.newSessionPlaces()
-			ui.Column().Style(style.Padding(8), style.Gap(2)).Children(func() {
-				for _, group := range []struct {
-					title  string
-					places []place
-				}{{locales.PlacesLocal(), local}, {locales.PlacesRemotes(), remotes}} {
-					if len(group.places) == 0 {
-						continue
+	d := &a.newSession
+	ui.Column().Style(style.Width(newSessionList), style.NoShrink(true), style.MinHeight(0), style.Padding(8), style.Gap(2), style.BorderColor(p.border), style.BorderWidth(0, 1, 0, 0)).Children(func() {
+		in := inlineInput(p, "filter", lucide.Search(), mirror(a, &d.filter), 28)
+		in.Placeholder(locales.Filter()).Label(locales.FilterPlaces()).AutoFocus()
+		in.OnSubmit(func() { a.openFromDialog() })
+		ui.ScrollView().Key("places").TrackScroll(a.scrollFor("new-session-places")).Style(style.Grow(1), style.MinHeight(0)).Scrollbars(false).Children(func() {
+			a.dynamic(func() {
+				local, remotes := a.newSessionPlaces()
+				ui.Column().Style(style.Gap(2)).Children(func() {
+					for _, group := range []struct {
+						title  string
+						places []place
+					}{{locales.PlacesLocal(), local}, {locales.PlacesRemotes(), remotes}} {
+						if len(group.places) == 0 {
+							continue
+						}
+						ui.Text(group.title).Style(style.FontSize(textSize(11)), style.TextColor(p.textSubtle), style.SingleLine(true), style.Padding(10, 8, 4))
+						for _, pl := range group.places {
+							a.placeRow(p, pl)
+						}
 					}
-					ui.Text(group.title).Style(style.FontSize(textSize(11)), style.TextColor(p.textSubtle), style.SingleLine(true), style.Padding(8, 12, 4))
-					for _, pl := range group.places {
-						a.placeRow(p, pl)
-					}
-				}
+				})
 			})
 		})
 	})
@@ -223,7 +228,7 @@ func (a *app) placeList(p *palette) {
 
 func (a *app) placeRow(p *palette, pl place) {
 	selected := pl.key() == a.newSession.place.key()
-	row := ui.ButtonBase().Key(pl.key()).Style(style.Height(36), style.NoShrink(true), style.Padding(0, 12), style.Gap(10), style.Align(style.Center), style.Radius(radiusSm), style.Hover(style.Background(p.hover))).Label(pl.label()).AccessSelected(selected)
+	row := ui.ButtonBase().Key(pl.key()).Style(style.Height(32), style.NoShrink(true), style.Padding(0, 8), style.Gap(8), style.Align(style.Center), style.Radius(radiusSm), style.Hover(style.Background(p.hover))).Label(pl.label()).AccessSelected(selected)
 	if selected {
 		row.Style(style.Background(p.raised))
 	}
@@ -231,16 +236,17 @@ func (a *app) placeRow(p *palette, pl place) {
 		a.selectPlace(pl)
 		a.newSession.openButton.Focus()
 	}))
+	color := p.textMuted
+	if selected {
+		color = p.text
+	}
 	row.Children(func() {
-		ui.Icon(placeIcon(pl)).Style(style.Width(14), style.Height(14), style.TextColor(p.text), style.NoShrink(true))
-		ui.Text(pl.label()).Style(style.FontSize(textSize(13)), style.TextColor(p.text), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+		ui.Icon(placeIcon(pl)).Style(style.Width(14), style.Height(14), style.TextColor(color), style.NoShrink(true))
+		ui.Text(pl.label()).Style(style.FontSize(textSize(13)), style.TextColor(color), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		if r := pl.remote; r != nil && r.Label != "" {
 			labelChip(p, r.Label)
 		}
 		ui.Spacer()
-		if (pl.remote == nil || pl.remote.Herdr) && !a.herdrMissing[pl.key()] {
-			ui.Icon(lucide.Bot()).Style(style.Width(12), style.Height(12), style.TextColor(p.textMuted), style.NoShrink(true))
-		}
 		stateDot(statusColor(p, a.placeStatus(pl)))
 	})
 }
@@ -248,52 +254,77 @@ func (a *app) placeRow(p *palette, pl place) {
 func (a *app) newSessionDetail(p *palette) {
 	d := &a.newSession
 	ui.ScrollView().Key("detail").TrackScroll(a.scrollFor("new-session-detail")).Style(style.Grow(1), style.MinWidth(0)).Children(func() {
-		ui.Column().Style(style.Padding(newSessionPad), style.Gap(16)).Children(func() {
+		ui.Column().Style(style.Padding(16, 12), style.Gap(16)).Children(func() {
 			a.dynamic(func() {
-				options := a.kindOptions(d.place)
-				ui.Column().Style(style.Gap(2)).Children(func() {
-					ui.Text(d.place.label()).Style(style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true))
-					ui.Text(a.placeCaption(d.place, options)).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted))
+				ui.Row().Style(style.Padding(0, 10), style.Gap(8), style.Align(style.Center)).Children(func() {
+					ui.Text(d.place.label()).Style(style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true), style.NoShrink(true))
+					ui.Text(a.placeCaption(d.place)).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 				})
-				ui.Column().Style(style.Gap(8)).Children(func() {
-					ui.Text(locales.OpenAs()).Style(style.FontSize(textSize(11)), style.FontWeight(500), style.TextColor(p.text))
-					cols := 3
-					if len(options) <= 2 {
-						cols = 2
-					}
-					width := float32((detailInnerWidth - cardGap*(cols-1)) / cols)
-					ui.Row().Key("cards").Style(style.Wrap(true), style.Gap(cardGap)).Children(func() {
-						for _, o := range options {
-							a.kindCard(p, o, width)
-						}
-					})
-					a.detailHint(p)
-				})
+				a.kindGroups(p)
 			})
-			field(p, "folder", locales.FieldFolder(), mirror(a, &d.folder), func(in *components.TextBoxControl) {
-				in.OnSubmit(func() { a.openFromDialog() })
+			ui.Row().Style(style.Padding(0, 10), style.Gap(10), style.Align(style.Center)).Children(func() {
+				caption := ui.Text(locales.FieldFolder()).Style(style.FontSize(textSize(11)), style.FontWeight(500), style.TextColor(p.textMuted))
+				ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+					in := inlineInput(p, "folder", lucide.Folder(), mirror(a, &d.folder), 32)
+					in.LabelledBy(caption)
+					in.OnSubmit(func() { a.openFromDialog() })
+				})
 			})
 		})
 	})
 }
 
-// placeCaption describes the place under its name.
-func (a *app) placeCaption(pl place, options []kindOption) string {
-	if r := pl.remote; r != nil {
-		parts := []string{r.address()}
-		if r.Label != "" {
-			parts = append(parts, r.Label)
+// kindGroups lists what the place can run: shells, then multiplexers, then
+// herdr, each group with its hint.
+func (a *app) kindGroups(p *palette) {
+	pl := a.newSession.place
+	var shells, muxes, agents []kindOption
+	for _, o := range a.kindOptions(pl) {
+		switch {
+		case o.kind == kindHerdr:
+			agents = append(agents, o)
+		case slices.Contains(a.muxFound[pl.key()], o.kind):
+			muxes = append(muxes, o)
+		default:
+			shells = append(shells, o)
 		}
-		if r.Herdr {
-			parts = append(parts, locales.HerdrEnabled())
+	}
+	for _, group := range []struct {
+		key, title string
+		options    []kindOption
+	}{{"shells", locales.GroupShell(), shells}, {"muxes", locales.GroupKeepsRunning(), muxes}, {"agents", locales.GroupAgents(), agents}} {
+		if len(group.options) == 0 {
+			continue
 		}
-		return strings.Join(parts, " · ")
+		ui.Column().Key(group.key).Style(style.Gap(2)).Children(func() {
+			ui.Text(group.title).Style(style.FontSize(textSize(11)), style.FontWeight(500), style.TextColor(p.textMuted), style.Padding(0, 10, 4))
+			for _, o := range group.options {
+				a.kindRow(p, o)
+			}
+			if group.key == "shells" && pl.kind == placeLocal {
+				a.hiddenShellsHint(p)
+			}
+		})
 	}
-	shells := len(options) - len(a.muxFound[pl.key()])
-	if slices.ContainsFunc(options, func(o kindOption) bool { return o.kind == kindHerdr }) {
-		shells--
+	if pl.kind == placeRemote {
+		ui.Text(locales.HerdrOffered()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.Padding(0, 10), style.Wrap(true))
 	}
-	return locales.LocalCaption(osName(), shells)
+}
+
+// placeCaption describes the place beside its name.
+func (a *app) placeCaption(pl place) string {
+	r := pl.remote
+	if r == nil {
+		return osName()
+	}
+	parts := []string{r.address()}
+	if r.Label != "" {
+		parts = append(parts, r.Label)
+	}
+	if r.Herdr {
+		parts = append(parts, locales.HerdrEnabled())
+	}
+	return strings.Join(parts, " · ")
 }
 
 func osName() string {
@@ -306,73 +337,62 @@ func osName() string {
 	return locales.PlatformLinux()
 }
 
-// detailHint is the line under the cards: where herdr is offered on a remote,
-// or how many shells are hidden on this computer.
-func (a *app) detailHint(p *palette) {
+// hiddenShellsHint says how many shells of this computer are hidden, with a
+// link to where they are shown again.
+func (a *app) hiddenShellsHint(p *palette) {
+	hidden := 0
+	for _, sh := range a.shells {
+		if sh.distro() == "" && a.hiddenShells[sh.key()] {
+			hidden++
+		}
+	}
+	if hidden == 0 {
+		return
+	}
 	hint := func(s string) ui.Element {
 		return ui.Text(s).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted))
 	}
-	switch a.newSession.place.kind {
-	case placeRemote:
-		hint(locales.HerdrOffered()).Style(style.Wrap(true))
-	case placeLocal:
-		hidden := 0
-		for _, sh := range a.shells {
-			if sh.distro() == "" && a.hiddenShells[sh.key()] {
-				hidden++
-			}
-		}
-		if hidden == 0 {
-			return
-		}
-		ui.Row().Style(style.Gap(4), style.Wrap(true)).Children(func() {
-			hint(locales.HiddenShellsHint(hidden))
-			link := ui.ButtonBase().Key("hidden-link").Label(locales.SettingsConnectionsLink())
-			link.Children(func() { hint(locales.SettingsConnectionsLink()).Style(style.TextColor(p.text), style.Underline(true)) })
-			link.OnClick(a.act(func() {
-				a.newSession.open = false
-				a.openSettings(pageConnections)
-			}))
-		})
-	case placeWSL:
-	}
+	ui.Row().Style(style.Padding(4, 10, 0), style.Gap(4), style.Wrap(true)).Children(func() {
+		hint(locales.HiddenShellsHint(hidden))
+		link := ui.ButtonBase().Key("hidden-link").Label(locales.SettingsConnectionsLink())
+		link.Children(func() { hint(locales.SettingsConnectionsLink()) })
+		link.OnClick(a.act(func() {
+			a.newSession.open = false
+			a.openSettings(pageConnections)
+		}))
+	})
 }
 
-func (a *app) kindCard(p *palette, o kindOption, width float32) {
+func (a *app) kindRow(p *palette, o kindOption) {
 	d := &a.newSession
 	selected := o.kind == d.kind
-	card := ui.ButtonBase().Key("kind:"+o.kind).Style(style.Width(width), style.Height(cardHeight), style.Padding(12), style.Radius(radiusSm), style.BorderWidth(1), style.Hover(style.Background(p.hover))).
+	row := ui.ButtonBase().Key("kind:"+o.kind).Style(style.Height(32), style.NoShrink(true), style.Padding(0, 10), style.Gap(10), style.Align(style.Center), style.Radius(radiusSm), style.Hover(style.Background(p.hover))).
 		Role(ui.RoleRadio).Checked(selected).Label(o.title)
+	color := p.textMuted
 	if selected {
-		card.Style(style.BorderColor(p.focusRing), style.Background(p.raised))
-	} else {
-		card.Style(style.BorderColor(p.border))
+		row.Style(style.Background(p.raised))
+		color = p.text
 	}
-	card.OnClick(a.act(func() {
+	row.OnClick(a.act(func() {
 		d.kind = o.kind
 		d.openButton.Focus()
 	}))
-	card.Children(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinWidth(0), style.Gap(2)).Children(func() {
-			ui.Row().Style(style.Height(16), style.Align(style.Center), style.Margin(0, 0, 4, 0)).Children(func() {
-				ui.Icon(o.icon).Style(style.Width(14), style.Height(14), style.TextColor(p.text), style.NoShrink(true))
-				ui.Spacer()
-				if o.isDefault {
-					ui.Row().Style(style.Height(16), style.Padding(0, 6), style.Radius(radiusXs), style.Background(p.hover), style.Align(style.Center)).Children(func() {
-						ui.Text(locales.DefaultChip()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
-					})
-				}
-			})
-			ui.Text(o.title).Style(style.FontSize(textSize(13)), style.FontWeight(500), style.TextColor(p.text), style.SingleLine(true), style.Ellipsis("…"))
-			ui.Text(o.caption).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.Ellipsis("…"))
-		})
+	row.Children(func() {
+		ui.Icon(o.icon).Style(style.Width(14), style.Height(14), style.TextColor(color), style.NoShrink(true))
+		ui.Text(o.title).Style(style.FontSize(textSize(13)), style.TextColor(p.text), style.SingleLine(true), style.NoShrink(true))
+		ui.Text(o.caption).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
+		if o.isDefault {
+			ui.Text(locales.DefaultChip()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.NoShrink(true))
+		}
+		if selected {
+			ui.Icon(lucide.Check()).Style(style.Width(14), style.Height(14), style.TextColor(p.text), style.NoShrink(true))
+		}
 	})
 }
 
 func (a *app) newSessionFooter(p *palette) {
 	d := &a.newSession
-	ui.Row().Style(style.Height(56), style.NoShrink(true), style.Padding(0, newSessionPad), style.Gap(8), style.Align(style.Center), style.BorderColor(p.border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-		ui.Text(locales.EnterToOpen()).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true))
+	ui.Row().Style(style.NoShrink(true), style.Padding(12, 20), style.Gap(8), style.Align(style.Center), style.BorderColor(p.border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 		ui.Spacer()
 		raisedButton(p, "cancel", nil, locales.Cancel()).Style(style.Padding(0, 16)).OnClick(a.act(func() {
 			d.open = false

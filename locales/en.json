@@ -336,15 +336,17 @@
     }
   },
   "close": "Close",
-  "newSessionSubtitle": "Pick where it runs, then what to open.",
   "filterPlaces": "Filter places",
   "placesLocal": "Local",
   "placesRemotes": "Remotes",
-  "openAs": "Open as",
+  "filter": "Filter",
+  "groupShell": "Shell",
+  "groupKeepsRunning": "Keeps running",
+  "groupAgents": "Agents",
   "fieldFolder": "Folder",
   "sshShell": "SSH shell",
-  "sshShellCaption": "Login shell.",
-  "herdrCaptionOn": "Agents and worktrees on {place}.",
+  "sshShellCaption": "Login shell",
+  "herdrCaptionOn": "Agents and worktrees on {place}",
   "@herdrCaptionOn": {
     "placeholders": {
       "place": {
@@ -353,33 +355,11 @@
       }
     }
   },
-  "herdrCaptionHere": "Agents on {place}.",
-  "@herdrCaptionHere": {
-    "placeholders": {
-      "place": {
-        "type": "String",
-        "example": "This PC"
-      }
-    }
-  },
   "herdrOffered": "herdr is offered on remotes where it's turned on in Settings.",
   "herdrEnabled": "herdr enabled",
   "defaultChip": "Default",
-  "localCaption": "{os} · {count, plural, one {# shell} other {# shells}} shown",
-  "@localCaption": {
-    "placeholders": {
-      "os": {
-        "type": "String",
-        "example": "Windows"
-      },
-      "count": {
-        "type": "int",
-        "example": "3"
-      }
-    }
-  },
   "platformLinux": "Linux",
-  "hiddenShellsHint": "{count, plural, one {# hidden shell} other {# hidden shells}}. Show them in",
+  "hiddenShellsHint": "{count, plural, one {# hidden shell} other {# hidden shells}} ·",
   "@hiddenShellsHint": {
     "placeholders": {
       "count": {
@@ -389,7 +369,6 @@
     }
   },
   "settingsConnectionsLink": "Settings → Connections",
-  "enterToOpen": "Enter to open · Esc to close",
   "openShell": "Open {name}",
   "@openShell": {
     "placeholders": {
@@ -925,7 +904,7 @@
   "newWorkspace": "New workspace",
   "closeWorkspace": "Close workspace",
   "keyboardShortcuts": "Keyboard shortcuts",
-  "muxCaption": "Sessions on {place}.",
+  "muxCaption": "Sessions on {place}",
   "@muxCaption": {
     "placeholders": {
       "place": {
@@ -934,7 +913,7 @@
       }
     }
   },
-  "herdrCoreCaption": "Terminals that stay alive on {place}.",
+  "herdrCoreCaption": "Terminals that stay alive on {place}",
   "@herdrCoreCaption": {
     "placeholders": {
       "place": {
