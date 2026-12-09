@@ -1750,7 +1750,7 @@
             {"id":"sb-herdr-local-sub","type":"text","content":"4 workspaces","fill":"$Mygo:type.caption.color","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
           ]},
           {"id":"frame-1804","type":"frame","alignItems":"center","height":16,"justifyContent":"center","layout":"horizontal","name":"State","width":16,"children":[
-            {"id":"ellipse-162","type":"ellipse","fill":"$Mygo:color.status.connected","height":6,"width":6}
+            {"id":"ref-113","type":"ref","name":"Agent state","ref":"agent-state-working"}
           ]}
         ]},
         {"id":"sb-ws-tide","type":"frame","alignItems":"center","cornerRadius":"$Mygo:radius.sm","fill":"$Mygo:color.surface.raised","gap":"$Mygo:space.8","height":42,"layout":"horizontal","name":"Workspace TIDE-BDM","padding":[0,"$Mygo:space.8",0,"$Mygo:space.16"],"width":"fill_container","children":[
@@ -1764,7 +1764,7 @@
             {"id":"sb-ws-tide-branch","type":"text","content":"main","fill":"$Mygo:color.text-muted","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
           ]},
           {"id":"frame-1807","type":"frame","alignItems":"center","height":16,"justifyContent":"center","layout":"horizontal","name":"State","width":16,"children":[
-            {"id":"ellipse-163","type":"ellipse","fill":"$Mygo:color.status.connected","height":6,"width":6}
+            {"id":"ref-114","type":"ref","name":"Agent state","ref":"agent-state-working"}
           ]}
         ]},
         {"id":"sb-ws-home","type":"frame","alignItems":"center","cornerRadius":"$Mygo:radius.sm","fill":null,"gap":"$Mygo:space.8","height":32,"layout":"horizontal","name":"Workspace ~","padding":[0,"$Mygo:space.8",0,"$Mygo:space.16"],"width":"fill_container","children":[
@@ -1775,7 +1775,7 @@
           ]},
           {"id":"sb-ws-home-label","type":"text","content":"~","fill":"$Mygo:type.body.color","fontFamily":"$Mygo:type.body.family","fontSize":"$Mygo:type.body.size","fontStyle":"$Mygo:type.body.style","fontWeight":"$Mygo:type.body.weight","letterSpacing":"$Mygo:type.body.tracking","width":"fill_container"},
           {"id":"frame-1810","type":"frame","alignItems":"center","height":16,"justifyContent":"center","layout":"horizontal","name":"State","width":16,"children":[
-            {"id":"ellipse-164","type":"ellipse","fill":"$Mygo:color.status.offline","height":6,"width":6}
+            {"id":"ref-115","type":"ref","name":"Agent state","ref":"agent-state-idle"}
           ]}
         ]},
         {"id":"sb-ws-openfactory","type":"frame","alignItems":"center","cornerRadius":"$Mygo:radius.sm","fill":null,"gap":"$Mygo:space.8","height":42,"layout":"horizontal","name":"Workspace openfactory","padding":[0,"$Mygo:space.8",0,"$Mygo:space.16"],"width":"fill_container","children":[
@@ -1789,7 +1789,7 @@
             {"id":"sb-ws-openfactory-branch","type":"text","content":"main","fill":"$Mygo:color.text-muted","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
           ]},
           {"id":"frame-1813","type":"frame","alignItems":"center","height":16,"justifyContent":"center","layout":"horizontal","name":"State","width":16,"children":[
-            {"id":"ellipse-165","type":"ellipse","fill":"$Mygo:color.status.offline","height":6,"width":6}
+            {"id":"ref-120","type":"ref","name":"Agent state","ref":"agent-state-blocked"}
           ]}
         ]},
         {"id":"sb-ws-blueline","type":"frame","alignItems":"center","cornerRadius":"$Mygo:radius.sm","fill":null,"gap":"$Mygo:space.8","height":42,"layout":"horizontal","name":"Workspace blueline","padding":[0,"$Mygo:space.8",0,"$Mygo:space.16"],"width":"fill_container","children":[
@@ -1803,7 +1803,7 @@
             {"id":"sb-ws-blueline-branch","type":"text","content":"feat/agents-panel","fill":"$Mygo:color.text-muted","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
           ]},
           {"id":"frame-1816","type":"frame","alignItems":"center","height":16,"justifyContent":"center","layout":"horizontal","name":"State","width":16,"children":[
-            {"id":"ellipse-166","type":"ellipse","fill":"$Mygo:color.status.offline","height":6,"width":6}
+            {"id":"ref-121","type":"ref","name":"Agent state","ref":"agent-state-done"}
           ]}
         ]},
         {"id":"frame-1817","type":"frame","height":6,"layout":"none","width":1},
@@ -1823,7 +1823,7 @@
             {"id":"sb-herdr-covenent-sub","type":"text","content":"3 workspaces","fill":"$Mygo:type.caption.color","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
           ]},
           {"id":"frame-1832","type":"frame","alignItems":"center","height":16,"justifyContent":"center","layout":"horizontal","name":"State","width":16,"children":[
-            {"id":"ellipse-168","type":"ellipse","fill":"$Mygo:color.status.connected","height":6,"width":6}
+            {"id":"ref-127","type":"ref","name":"Agent state","ref":"agent-state-blocked"}
           ]}
         ]},
         {"id":"sb-ws-irori","type":"frame","alignItems":"center","cornerRadius":"$Mygo:radius.sm","fill":null,"gap":"$Mygo:space.8","height":42,"layout":"horizontal","name":"Workspace irori","padding":[0,"$Mygo:space.8",0,"$Mygo:space.16"],"width":"fill_container","children":[
@@ -1837,7 +1837,7 @@
             {"id":"sb-ws-irori-branch","type":"text","content":"main","fill":"$Mygo:color.text-muted","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
           ]},
           {"id":"frame-1835","type":"frame","alignItems":"center","height":16,"justifyContent":"center","layout":"horizontal","name":"State","width":16,"children":[
-            {"id":"ellipse-169","type":"ellipse","fill":"$Mygo:color.status.offline","height":6,"width":6}
+            {"id":"ref-128","type":"ref","name":"Agent state","ref":"agent-state-idle"}
           ]}
         ]},
         {"id":"sb-ws-blueline-2","type":"frame","alignItems":"center","cornerRadius":"$Mygo:radius.sm","fill":null,"gap":"$Mygo:space.8","height":42,"layout":"horizontal","name":"Workspace blueline","padding":[0,"$Mygo:space.8",0,"$Mygo:space.16"],"width":"fill_container","children":[
@@ -1851,7 +1851,7 @@
             {"id":"sb-ws-blueline-2-branch","type":"text","content":"main","fill":"$Mygo:color.text-muted","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
           ]},
           {"id":"frame-1838","type":"frame","alignItems":"center","height":16,"justifyContent":"center","layout":"horizontal","name":"State","width":16,"children":[
-            {"id":"ellipse-170","type":"ellipse","fill":"$Mygo:color.status.offline","height":6,"width":6}
+            {"id":"ref-129","type":"ref","name":"Agent state","ref":"agent-state-unknown"}
           ]}
         ]},
         {"id":"sb-ws-t3","type":"frame","alignItems":"center","cornerRadius":"$Mygo:radius.sm","fill":null,"gap":"$Mygo:space.8","height":42,"layout":"horizontal","name":"Workspace t3-a20772d2","padding":[0,"$Mygo:space.8",0,"$Mygo:space.16"],"width":"fill_container","children":[
@@ -1865,7 +1865,7 @@
             {"id":"sb-ws-t3-branch","type":"text","content":"t3-a20772d2","fill":"$Mygo:color.text-muted","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
           ]},
           {"id":"frame-1841","type":"frame","alignItems":"center","height":16,"justifyContent":"center","layout":"horizontal","name":"State","width":16,"children":[
-            {"id":"ellipse-171","type":"ellipse","fill":"$Mygo:color.status.offline","height":6,"width":6}
+            {"id":"ref-130","type":"ref","name":"Agent state","ref":"agent-state-idle"}
           ]}
         ]}
       ]},
@@ -1878,8 +1878,8 @@
           {"id":"icon-10","type":"icon","fill":"$Mygo:color.text-muted","height":12,"icon":"chevron-down","library":"lucide","width":12}
         ]},
         {"id":"sb-agent-1","type":"frame","alignItems":"start","cornerRadius":"$Mygo:radius.sm","gap":"$Mygo:space.8","height":"fit_content","layout":"horizontal","name":"Agent TIDE-BDM","padding":["$Mygo:space.6","$Mygo:space.8"],"width":"fill_container","children":[
-          {"id":"frame-247","type":"frame","alignItems":"center","height":18,"justifyContent":"center","layout":"horizontal","name":"State","width":12,"children":[
-            {"id":"sb-agent-1-dot","type":"ellipse","fill":"$Mygo:color.status.connected","height":6,"width":6}
+          {"id":"frame-247","type":"frame","alignItems":"center","height":18,"justifyContent":"center","layout":"horizontal","name":"State","width":16,"children":[
+            {"id":"ref-131","type":"ref","name":"Agent state","ref":"agent-state-working"}
           ]},
           {"id":"frame-248","type":"frame","gap":"$Mygo:space.2","height":"fit_content","layout":"vertical","width":"fill_container","children":[
             {"id":"frame-249","type":"frame","alignItems":"center","clip":true,"gap":"$Mygo:space.4","height":18,"layout":"horizontal","width":"fill_container","children":[
@@ -1896,8 +1896,8 @@
           ]}
         ]},
         {"id":"sb-agent-2","type":"frame","alignItems":"start","cornerRadius":"$Mygo:radius.sm","gap":"$Mygo:space.8","height":"fit_content","layout":"horizontal","name":"Agent blueline","padding":["$Mygo:space.6","$Mygo:space.8"],"width":"fill_container","children":[
-          {"id":"frame-260","type":"frame","alignItems":"center","height":18,"justifyContent":"center","layout":"horizontal","name":"State","width":12,"children":[
-            {"id":"sb-agent-2-dot","type":"ellipse","fill":"$Mygo:color.status.offline","height":6,"width":6}
+          {"id":"frame-260","type":"frame","alignItems":"center","height":18,"justifyContent":"center","layout":"horizontal","name":"State","width":16,"children":[
+            {"id":"ref-132","type":"ref","name":"Agent state","ref":"agent-state-blocked"}
           ]},
           {"id":"frame-261","type":"frame","gap":"$Mygo:space.2","height":"fit_content","layout":"vertical","width":"fill_container","children":[
             {"id":"frame-262","type":"frame","alignItems":"center","clip":true,"gap":"$Mygo:space.4","height":18,"layout":"horizontal","width":"fill_container","children":[
@@ -2744,6 +2744,45 @@
       {"id":"ref-117","type":"ref","name":"Sidebar","ref":"sidebar","x":0,"y":0},
       {"id":"ref-118","type":"ref","descendants":{"top-changes-count":{"fill":"$Mygo:color.text"},"top-changes/icon-33":{"fill":"$Mygo:color.text"}},"name":"Top bar","ref":"frame-820","x":300,"y":0},
       {"id":"ref-119","type":"ref","name":"Tabs","ref":"frame-826","x":308,"y":52}
+    ]},
+    {"id":"agent-states","type":"frame","cornerRadius":"$Mygo:radius.md","fill":"$Mygo:color.chrome","gap":"$Mygo:space.24","height":"fit_content","layout":"horizontal","name":"Agent states","padding":"$Mygo:space.16","width":"fit_content","x":1400,"y":6420,"children":[
+      {"id":"frame-449","type":"frame","alignItems":"center","gap":"$Mygo:space.8","height":"fit_content","layout":"vertical","name":"Working","width":"fit_content","children":[
+        {"id":"agent-state-working","type":"frame","height":16,"layout":"none","name":"Agent state / working","reusable":true,"width":16,"children":[
+          {"id":"agent-state-working-icon","type":"icon","fill":"$Mygo:color.status.connected","height":12,"icon":"loader-circle","library":"lucide","width":12,"x":2,"y":2}
+        ]},
+        {"id":"text-420","type":"text","content":"Working","fill":"$Mygo:type.caption.color","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
+      ]},
+      {"id":"frame-452","type":"frame","alignItems":"center","gap":"$Mygo:space.8","height":"fit_content","layout":"vertical","name":"Needs input","width":"fit_content","children":[
+        {"id":"agent-state-blocked","type":"frame","height":16,"layout":"none","name":"Agent state / blocked","reusable":true,"width":16,"children":[
+          {"id":"agent-state-blocked-halo","type":"ellipse","fill":"$Mygo:color.status.connecting","height":14,"opacity":0.25,"width":14,"x":1,"y":1},
+          {"id":"agent-state-blocked-dot","type":"ellipse","fill":"$Mygo:color.status.connecting","height":8,"width":8,"x":4,"y":4}
+        ]},
+        {"id":"text-421","type":"text","content":"Needs input","fill":"$Mygo:type.caption.color","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
+      ]},
+      {"id":"frame-453","type":"frame","alignItems":"center","gap":"$Mygo:space.8","height":"fit_content","layout":"vertical","name":"Done","width":"fit_content","children":[
+        {"id":"agent-state-done","type":"frame","height":16,"layout":"none","name":"Agent state / done","reusable":true,"width":16,"children":[
+          {"id":"agent-state-done-icon","type":"icon","fill":"$Mygo:color.status.connected","height":12,"icon":"circle-check","library":"lucide","width":12,"x":2,"y":2}
+        ]},
+        {"id":"text-422","type":"text","content":"Done","fill":"$Mygo:type.caption.color","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
+      ]},
+      {"id":"frame-454","type":"frame","alignItems":"center","gap":"$Mygo:space.8","height":"fit_content","layout":"vertical","name":"Idle","width":"fit_content","children":[
+        {"id":"agent-state-idle","type":"frame","height":16,"layout":"none","name":"Agent state / idle","reusable":true,"width":16,"children":[
+          {"id":"agent-state-idle-ring","type":"ellipse","height":8,"stroke":"$Mygo:color.status.offline","strokeAlignment":"inner","strokeWidth":1.5,"width":8,"x":4,"y":4}
+        ]},
+        {"id":"text-423","type":"text","content":"Idle","fill":"$Mygo:type.caption.color","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
+      ]},
+      {"id":"frame-455","type":"frame","alignItems":"center","gap":"$Mygo:space.8","height":"fit_content","layout":"vertical","name":"Unknown","width":"fit_content","children":[
+        {"id":"agent-state-unknown","type":"frame","height":16,"layout":"none","name":"Agent state / unknown","reusable":true,"width":16,"children":[
+          {"id":"agent-state-unknown-icon","type":"icon","fill":"$Mygo:color.status.offline","height":12,"icon":"circle-dashed","library":"lucide","width":12,"x":2,"y":2}
+        ]},
+        {"id":"text-424","type":"text","content":"Unknown","fill":"$Mygo:type.caption.color","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
+      ]},
+      {"id":"frame-456","type":"frame","alignItems":"center","gap":"$Mygo:space.8","height":"fit_content","layout":"vertical","name":"Disconnected","width":"fit_content","children":[
+        {"id":"agent-state-failed","type":"frame","height":16,"layout":"none","name":"Agent state / failed","reusable":true,"width":16,"children":[
+          {"id":"agent-state-failed-icon","type":"icon","fill":"$Mygo:color.status.error","height":12,"icon":"circle-x","library":"lucide","width":12,"x":2,"y":2}
+        ]},
+        {"id":"text-425","type":"text","content":"Disconnected","fill":"$Mygo:type.caption.color","fontFamily":"$Mygo:type.caption.family","fontSize":"$Mygo:type.caption.size","fontStyle":"$Mygo:type.caption.style","fontWeight":"$Mygo:type.caption.weight","letterSpacing":"$Mygo:type.caption.tracking"}
+      ]}
     ]}
   ],
   "blueline": {

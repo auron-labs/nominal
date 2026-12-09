@@ -76,6 +76,19 @@ func TestImportHostsSavesRemote(t *testing.T) {
 	}
 }
 
+func TestImportSheetImportsSSHHosts(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.importSSH = []importHost{{Name: "api", Host: "10.0.0.9", Port: 22, User: "ada"}}
+	a.importOpen = true
+	a.changed()
+	tt.Frame()
+	click(t, tt, "SSH config")
+	waitFor(t, tt, func() bool { return len(a.remotes) == 1 })
+	if a.importOpen {
+		t.Fatal("the sheet stays open after importing")
+	}
+}
+
 func TestUniqueRemoteName(t *testing.T) {
 	taken := []remote{{Name: "api"}, {Name: "API 2"}}
 	if got := uniqueRemoteName("api", taken); got != "api 3" {
