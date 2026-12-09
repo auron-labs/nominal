@@ -275,3 +275,18 @@ func TestClosingASessionCountsItsAgents(t *testing.T) {
 		t.Fatalf("open = %v, without the agents counted", a.closeOpen)
 	}
 }
+
+func TestHerdrRowShowsTheMostPressingState(t *testing.T) {
+	a, _, _, s := herdrFixtureApp(t, "~/src/app")
+	workspaces := a.herdr["local"].snap.Workspaces
+	for i := range workspaces {
+		workspaces[i].AgentStatus = agentUnknown
+	}
+	if got, _ := a.herdrState(s); got != agentIdle {
+		t.Fatalf("unknown only = %q", got)
+	}
+	workspaces[0].AgentStatus = agentDone
+	if got, _ := a.herdrState(s); got != agentDone {
+		t.Fatalf("done = %q", got)
+	}
+}

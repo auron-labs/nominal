@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"mygo-terminal/locales"
+	"time"
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
@@ -11,44 +12,50 @@ import (
 	"github.com/auron-labs/mygo/ui"
 )
 
-// herdrState is how herdr at a session's place shows on its sidebar row: an
-// agent waiting for the user in any workspace, else one working, and whether
+// herdrState is how herdr at a session's place shows on its sidebar row: the
+// state of the workspace that most needs the user, idle at least, and whether
 // herdr can be reached.
 func (a *app) herdrState(s *session) (status agentStatus, failed bool) {
+	status = agentIdle
 	hp := a.herdr[s.place.key()]
 	if hp == nil {
 		return status, false
 	}
 	if hp.snap != nil {
 		for _, w := range hp.snap.Workspaces {
-			switch w.AgentStatus {
-			case agentBlocked:
-				return agentBlocked, hp.err != nil
-			case agentWorking:
-				status = agentWorking
-			case agentIdle, agentDone, agentUnknown:
+			if agentRank(w.AgentStatus) < agentRank(status) {
+				status = w.AgentStatus
 			}
 		}
 	}
 	return status, hp.err != nil
 }
 
-// herdrStateMark draws a state in the slot the rows share: a question mark
-// for an agent waiting for the user, green while it works, red when herdr
-// can't be reached, muted otherwise.
+// herdrStateMark draws an agent's state in the slot the rows share, or that
+// herdr can't be reached.
 func herdrStateMark(p *palette, status agentStatus, failed bool) {
-	switch {
-	case failed:
-		stateDot(p.failed)
-	case status == agentBlocked:
-		ui.Row().Style(style.Width(16), style.Height(16), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-			ui.Icon(lucide.CircleQuestionMark()).Style(style.Width(14), style.Height(14), style.TextColor(p.connecting))
-		})
-	case status == agentWorking:
-		stateDot(p.connected)
-	default:
-		stateDot(p.offline)
-	}
+	ui.Row().Style(style.Width(16), style.Height(16), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+		icon := func(svg *ui.SVG, color style.Color) ui.Element {
+			return ui.Icon(svg).Style(style.Width(12), style.Height(12), style.TextColor(color))
+		}
+		switch {
+		case failed:
+			icon(lucide.CircleX(), p.failed)
+		case status == agentBlocked:
+			ui.Row().Style(style.Width(14), style.Height(14), style.Radius(7), style.Background(p.connecting.Alpha(0.25)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(p.connecting))
+			})
+		case status == agentWorking:
+			turn := ui.Loop(time.Second, ui.Linear)
+			icon(lucide.LoaderCircle(), p.connected).Style(style.Rotate(func() float32 { return turn.Get() * 360 }))
+		case status == agentDone:
+			icon(lucide.CircleCheck(), p.connected)
+		case status == agentIdle:
+			ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.BorderWidth(1.5), style.BorderColor(p.offline))
+		default:
+			icon(lucide.CircleDashed(), p.offline)
+		}
+	})
 }
 
 // herdrSubtitle is what a herdr session's row says under its name: how many
@@ -121,23 +128,23 @@ func (a *app) herdrChildren(p *palette, s *session) {
 func workspaceRow(a *app, p *palette, s *session, id string, names func() (label, branch string), trailing func(), menu func(*ui.Menu), choose func()) {
 	selected := live(a, func() bool { return s == a.selected && !a.settingsOpen && s.workspace == id })
 	label := live(a, func() string { l, _ := names(); return l })
-	row := ui.ButtonBase().Key("ws:"+s.place.key()+":"+id).Style(style.Height(30), style.NoShrink(true), style.Padding(0, 8, 0, 16), style.Gap(8), style.Align(style.Center), style.Radius(radiusSm), style.Hover(style.Background(p.hover)),
+	row := ui.ButtonBase().Key("ws:"+s.place.key()+":"+id).Style(style.MinHeight(30), style.NoShrink(true), style.Padding(0, 8, 0, 16), style.Gap(8), style.Align(style.Center), style.Radius(radiusSm), style.Hover(style.Background(p.hover)),
 		style.When(selected, style.Background(p.raised))).Label(label).AccessSelected(selected)
 	row.OnClick(a.act(choose))
 	if menu != nil {
 		row.PopoverMenu(menu)
 	}
 	row.Children(func() {
-		ui.Box().Style(style.Width(1), style.Height(30), style.NoShrink(true), style.Background(p.border))
+		ui.Box().Style(style.Width(1), style.AlignSelf(style.Stretch), style.NoShrink(true), style.Background(p.border))
 		ui.Box().Style(style.Width(6), style.Height(1), style.NoShrink(true))
 		ui.Row().Style(style.Width(18), style.Height(18), style.NoShrink(true), style.Radius(radiusXs), style.Background(p.raised), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 			ui.Icon(lucide.Folder()).Style(style.Width(12), style.Height(12), style.TextColor(p.textMuted))
 		})
-		ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(6), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
-			ui.Text(label).Style(style.FontSize(textSize(13)), style.TextColor(p.text), style.SingleLine(true), style.NoShrink(true))
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Padding(4, 0), style.Overflow(style.Clip)).Children(func() {
+			ui.Text(label).Style(style.FontSize(textSize(13)), style.TextColor(p.text), style.SingleLine(true), style.Ellipsis("…"))
 			a.dynamic(func() {
 				if _, branch := names(); branch != "" {
-					ui.Text(branch).Style(style.FontSize(textSize(11)), style.TextColor(p.textSubtle), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+					ui.Text(branch).Style(style.FontSize(textSize(11)), style.TextColor(p.textSubtle), style.SingleLine(true), style.Ellipsis("…"))
 				}
 			})
 		})
