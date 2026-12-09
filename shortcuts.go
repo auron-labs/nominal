@@ -68,7 +68,7 @@ var shortcutActions = []struct {
 	}},
 	{actCloseWorkspace, locales.CloseWorkspace, func(a *app) {
 		if s := a.shownSession(); s != nil && s.kind == kindHerdrCore {
-			a.askCloseCoreWorkspace(s)
+			a.askCloseCoreWorkspace(s, s.workspace)
 		}
 	}},
 	{actToggleSidebar, locales.ToggleSidebar, func(a *app) { a.sidebarHidden = !a.sidebarHidden }},

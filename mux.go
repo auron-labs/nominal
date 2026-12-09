@@ -701,14 +701,13 @@ func (a *app) renameCoreWorkspace(s *session, id, name string) {
 	})
 }
 
-// askCloseCoreWorkspace asks to end the terminals of the shown herdr-core
-// workspace.
-func (a *app) askCloseCoreWorkspace(s *session) {
+// askCloseCoreWorkspace asks to end the terminals of herdr-core workspace id.
+func (a *app) askCloseCoreWorkspace(s *session, id string) {
 	mp := a.mux[muxKey(s)]
 	if mp == nil {
 		return
 	}
-	i := slices.IndexFunc(mp.workspaces, func(w muxWorkspace) bool { return w.id == s.workspace })
+	i := slices.IndexFunc(mp.workspaces, func(w muxWorkspace) bool { return w.id == id })
 	if i < 0 {
 		return
 	}

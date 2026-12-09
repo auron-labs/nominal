@@ -156,6 +156,33 @@ func TestHerdrCoreRenameWorkspace(t *testing.T) {
 	waitFor(t, tt, func() bool { return name() == "baz" })
 }
 
+func TestHerdrCoreWorkspaceMenu(t *testing.T) {
+	// No herdr-core to attach with: the panes' terminals fail to start.
+	t.Setenv("HOME", t.TempDir())
+	a, tt := newTestApp(t)
+	f := &fakeCore{}
+	f.add("/home/dev/src/foo", "")
+	f.add("/home/dev/src/bar", "")
+	a.programHosts = func(place, string) herdrHost { return f }
+	s := a.openSession(place{kind: placeLocal}, kindHerdrCore, "~")
+	waitFor(t, tt, func() bool { return len(a.mux[muxKey(s)].workspaces) == 2 })
+	tt.Frame()
+
+	if err := tt.RightClick("bar"); err != nil {
+		t.Fatal(err)
+	}
+	// The menu stays open as the app changes under it.
+	for range 3 {
+		a.changed()
+		tt.Advance(time.Second)
+		tt.Frame()
+	}
+	click(t, tt, "Close workspace")
+	tt.Frame()
+	click(t, tt, "Close")
+	waitFor(t, tt, func() bool { return len(f.list()) == 1 && f.list()[0].Address == "t1" })
+}
+
 func TestProjectOpensInHerdrCore(t *testing.T) {
 	// No herdr-core to attach with: the panes' terminals fail to start.
 	t.Setenv("PATH", t.TempDir())

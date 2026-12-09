@@ -80,10 +80,12 @@ func (a *app) sidebar(p *palette) {
 		a.sidebarHeader()
 		a.filterTrack(p)
 		ui.ScrollView().TrackScroll(a.scrollFor("sidebar")).Style(style.Grow(1), style.MinHeight(0)).Scrollbars(false).Children(func() {
-			a.dynamic(func() {
+			// Rows stay while the list keeps its shape, so a menu open on one
+			// isn't closed by every change of the app; they follow the rest.
+			keyed(a, a.sidebarShape, func(string) {
 				ui.Column().Style(style.Gap(2)).Children(func() {
 					for _, g := range a.placeGroups() {
-						a.placeHeader(p, g.place)
+						a.dynamic(func() { a.placeHeader(p, g.place) })
 						for _, s := range g.sessions {
 							a.sessionRow(p, s)
 							switch s.kind {
@@ -101,6 +103,29 @@ func (a *app) sidebar(p *palette) {
 		ui.Box().Style(style.Height(1), style.NoShrink(true), style.Background(p.border))
 		a.sidebarFooter(p)
 	})
+}
+
+// sidebarShape names the rows the sidebar lists: places, sessions and their
+// workspaces, in order.
+func (a *app) sidebarShape() string {
+	var b strings.Builder
+	for _, g := range a.placeGroups() {
+		b.WriteString("\x00p" + g.place.key())
+		for _, s := range g.sessions {
+			b.WriteString("\x00s" + strconv.Itoa(s.id))
+			switch hp, mp := a.herdr[s.place.key()], a.mux[muxKey(s)]; {
+			case s.kind == kindHerdr && hp != nil && hp.snap != nil:
+				for _, w := range hp.snap.Workspaces {
+					b.WriteString("\x00w" + w.ID)
+				}
+			case s.kind == kindHerdrCore && mp != nil:
+				for _, w := range mp.workspaces {
+					b.WriteString("\x00w" + w.id)
+				}
+			}
+		}
+	}
+	return b.String()
 }
 
 // filterTrack chooses which sessions the sidebar lists.
@@ -198,13 +223,10 @@ func labelChip(p *palette, label string) {
 }
 
 func (a *app) sessionRow(p *palette, s *session) {
-	selected := s == a.selected && !a.settingsOpen && s.workspace == ""
-	row := ui.ButtonBase().Key(s.id).Style(style.Height(40), style.NoShrink(true), style.Padding(0, 8), style.Gap(10), style.Align(style.Center), style.Radius(radiusSm)).Label(s.title()).AccessSelected(selected)
-	if selected {
-		row.Style(style.Background(p.raised))
-	} else {
-		row.Style(style.Hover(style.Background(p.hover)))
-	}
+	selected := live(a, func() bool { return s == a.selected && !a.settingsOpen && s.workspace == "" })
+	row := ui.ButtonBase().Key(s.id).Style(style.Height(40), style.NoShrink(true), style.Padding(0, 8), style.Gap(10), style.Align(style.Center), style.Radius(radiusSm),
+		style.When(selected, style.Background(p.raised)), style.When(func() bool { return !selected() }, style.Hover(style.Background(p.hover)))).
+		Label(live(a, s.title)).AccessSelected(selected)
 	row.OnClick(a.act(func() {
 		a.selectSession(s)
 	}))
@@ -231,44 +253,52 @@ func (a *app) sessionRow(p *palette, s *session) {
 	}
 	row.PopoverMenu(menu)
 	row.Children(func() {
-		iconColor := p.textMuted
-		weight := 400
-		if selected {
-			iconColor, weight = p.text, 600
-		}
-		ui.Icon(a.sessionIcon(s)).Style(style.Width(16), style.Height(16), style.TextColor(iconColor), style.NoShrink(true))
-		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-			ui.Text(s.title()).Style(style.FontSize(textSize(13)), style.FontWeight(style.Weight(weight)), style.TextColor(p.text), style.SingleLine(true), style.Ellipsis("…"))
-			ui.Text(a.sessionSubtitle(s)).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true)).TruncateMiddle()
-		})
-		if selected {
-			components.IconButton(lucide.Ellipsis(), locales.More(), components.IconButtonPlain).Key("session-menu").PopoverMenuButton(menu)
-		}
-		if s.muted {
-			mutedMark(p)
-		}
-		if n := s.alerts(); n > 0 {
-			label := strconv.Itoa(n)
-			if n > 9 {
-				label = "9+"
+		a.dynamic(func() {
+			iconColor := p.textMuted
+			weight := 400
+			if selected() {
+				iconColor, weight = p.text, 600
 			}
-			ui.Row().Style(style.Height(16), style.MinWidth(16), style.Padding(0, 4), style.Radius(999), style.Background(p.badge), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
-				ui.Text(label).Style(style.FontSize(textSize(9)), style.FontWeight(700), style.TextColor(p.onBadge))
+			ui.Icon(a.sessionIcon(s)).Style(style.Width(16), style.Height(16), style.TextColor(iconColor), style.NoShrink(true))
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+				ui.Text(s.title()).Style(style.FontSize(textSize(13)), style.FontWeight(style.Weight(weight)), style.TextColor(p.text), style.SingleLine(true), style.Ellipsis("…"))
+				ui.Text(a.sessionSubtitle(s)).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true)).TruncateMiddle()
 			})
+		})
+		a.when(selected, func() {
+			components.IconButton(lucide.Ellipsis(), locales.More(), components.IconButtonPlain).Key("session-menu").PopoverMenuButton(menu)
+		})
+		a.dynamic(func() { a.sessionMarks(p, s) })
+	})
+}
+
+// sessionMarks are the marks trailing a session's row: muted, its alerts, and
+// its state.
+func (a *app) sessionMarks(p *palette, s *session) {
+	if s.muted {
+		mutedMark(p)
+	}
+	if n := s.alerts(); n > 0 {
+		label := strconv.Itoa(n)
+		if n > 9 {
+			label = "9+"
 		}
-		if s.kind == kindHerdr {
-			status, failed := a.herdrState(s)
-			herdrStateMark(p, status, failed)
+		ui.Row().Style(style.Height(16), style.MinWidth(16), style.Padding(0, 4), style.Radius(999), style.Background(p.badge), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+			ui.Text(label).Style(style.FontSize(textSize(9)), style.FontWeight(700), style.TextColor(p.onBadge))
+		})
+	}
+	if s.kind == kindHerdr {
+		status, failed := a.herdrState(s)
+		herdrStateMark(p, status, failed)
+		return
+	}
+	if mp := a.mux[muxKey(s)]; s.kind == kindHerdrCore && mp != nil {
+		if status := coreAgentsStatus(mp, ""); status != agentIdle {
+			herdrStateMark(p, status, false)
 			return
 		}
-		if mp := a.mux[muxKey(s)]; s.kind == kindHerdrCore && mp != nil {
-			if status := coreAgentsStatus(mp, ""); status != agentIdle {
-				herdrStateMark(p, status, false)
-				return
-			}
-		}
-		stateDot(statusColor(p, s.status()))
-	})
+	}
+	stateDot(statusColor(p, s.status()))
 }
 
 // mutedMark shows that the notifications of a session's or tab's agents are off.

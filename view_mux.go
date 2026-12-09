@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"mygo-terminal/locales"
+	"slices"
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/style"
@@ -16,18 +17,35 @@ func (a *app) muxWorkspaces(p *palette, s *session) {
 		return
 	}
 	for _, w := range mp.workspaces {
-		selected := s == a.selected && !a.settingsOpen && s.workspace == w.id
-		workspaceRow(a, p, s, w.id, w.name, "", selected, func() {
-			herdrStateMark(p, coreAgentsStatus(mp, w.id), mp.err != nil)
+		id := w.id
+		// The row outlasts this list: it reads the place anew.
+		workspaceRow(a, p, s, id, func() (string, string) {
+			return coreWorkspaceName(a.mux[muxKey(s)], id), ""
+		}, func() {
+			if mp := a.mux[muxKey(s)]; mp != nil {
+				herdrStateMark(p, coreAgentsStatus(mp, id), mp.err != nil)
+			}
 		}, func(m *ui.Menu) {
 			m.Item(locales.RenameWorkspace()).OnClick(a.act(func() {
 				a.question, a.questionOpen = herdrQuestion{
-					title: locales.RenameWorkspace(), name: w.name,
-					apply: func(name string) { a.renameCoreWorkspace(s, w.id, name) },
+					title: locales.RenameWorkspace(), name: coreWorkspaceName(a.mux[muxKey(s)], id),
+					apply: func(name string) { a.renameCoreWorkspace(s, id, name) },
 				}, true
 			}))
-		}, func() { a.showMuxWorkspace(s, w.id) })
+			m.Item(locales.CloseWorkspace()).OnClick(a.act(func() { a.askCloseCoreWorkspace(s, id) }))
+		}, func() { a.showMuxWorkspace(s, id) })
 	}
+}
+
+// coreWorkspaceName is the listed name of herdr-core workspace id, or "".
+func coreWorkspaceName(mp *muxPlace, id string) string {
+	if mp == nil {
+		return ""
+	}
+	if i := slices.IndexFunc(mp.workspaces, func(w muxWorkspace) bool { return w.id == id }); i >= 0 {
+		return mp.workspaces[i].name
+	}
+	return ""
 }
 
 // coreAgentsStatus is the state the agents and commands of a herdr-core

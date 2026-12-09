@@ -87,23 +87,31 @@ func (a *app) herdrChildren(p *palette, s *session) {
 	if hp == nil || hp.snap == nil {
 		return
 	}
-	for i := range hp.snap.Workspaces {
-		w := &hp.snap.Workspaces[i]
-		selected := s == a.selected && !a.settingsOpen && s.workspace == w.ID
-		workspaceRow(a, p, s, w.ID, w.Label, hp.snap.branch(w), selected, func() {
-			herdrStateMark(p, w.AgentStatus, hp.err != nil)
-		}, nil, func() { a.showHerdrWorkspace(s, w.ID) })
+	for _, w := range hp.snap.Workspaces {
+		id := w.ID
+		// The row outlasts this snapshot: it reads the workspace anew.
+		workspaceRow(a, p, s, id, func() (string, string) {
+			if hp, w := a.herdrWorkspace(s, id); w != nil {
+				return w.Label, hp.snap.branch(w)
+			}
+			return "", ""
+		}, func() {
+			if hp, w := a.herdrWorkspace(s, id); w != nil {
+				herdrStateMark(p, w.AgentStatus, hp.err != nil)
+			}
+		}, nil, func() { a.showHerdrWorkspace(s, id) })
 	}
 }
 
-// workspaceRow is a workspace's row under its session in the sidebar, with
-// its branch when known, trailing after the name and menu, if any, on a right
-// click. choose runs on a click.
-func workspaceRow(a *app, p *palette, s *session, id, label, branch string, selected bool, trailing func(), menu func(*ui.Menu), choose func()) {
-	row := ui.ButtonBase().Key("ws:"+s.place.key()+":"+id).Style(style.Height(30), style.NoShrink(true), style.Padding(0, 8, 0, 16), style.Gap(8), style.Align(style.Center), style.Radius(radiusSm), style.Hover(style.Background(p.hover))).Label(label).AccessSelected(selected)
-	if selected {
-		row.Style(style.Background(p.raised))
-	}
+// workspaceRow is the row of workspace id under its session in the sidebar,
+// with the name and branch, if any, names gives, trailing after them, and
+// menu, if any, on a right click. choose runs on a click. The row stays while
+// the sidebar keeps its shape, so names and trailing follow the app's changes.
+func workspaceRow(a *app, p *palette, s *session, id string, names func() (label, branch string), trailing func(), menu func(*ui.Menu), choose func()) {
+	selected := live(a, func() bool { return s == a.selected && !a.settingsOpen && s.workspace == id })
+	label := live(a, func() string { l, _ := names(); return l })
+	row := ui.ButtonBase().Key("ws:"+s.place.key()+":"+id).Style(style.Height(30), style.NoShrink(true), style.Padding(0, 8, 0, 16), style.Gap(8), style.Align(style.Center), style.Radius(radiusSm), style.Hover(style.Background(p.hover)),
+		style.When(selected, style.Background(p.raised))).Label(label).AccessSelected(selected)
 	row.OnClick(a.act(choose))
 	if menu != nil {
 		row.PopoverMenu(menu)
@@ -116,13 +124,13 @@ func workspaceRow(a *app, p *palette, s *session, id, label, branch string, sele
 		})
 		ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(6), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
 			ui.Text(label).Style(style.FontSize(textSize(13)), style.TextColor(p.text), style.SingleLine(true), style.NoShrink(true))
-			if branch != "" {
-				ui.Text(branch).Style(style.FontSize(textSize(11)), style.TextColor(p.textSubtle), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-			}
+			a.dynamic(func() {
+				if _, branch := names(); branch != "" {
+					ui.Text(branch).Style(style.FontSize(textSize(11)), style.TextColor(p.textSubtle), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+				}
+			})
 		})
-		if trailing != nil {
-			trailing()
-		}
+		a.dynamic(trailing)
 	})
 }
 

@@ -11,11 +11,17 @@ import (
 // herdrView is what a herdr session shows of its place: the last snapshot and
 // the workspace the session shows, or nil.
 func (a *app) herdrView(s *session) (hp *herdrPlace, w *herdrWorkspace) {
+	return a.herdrWorkspace(s, s.workspace)
+}
+
+// herdrWorkspace is herdr at the session's place and its workspace id, if
+// listed.
+func (a *app) herdrWorkspace(s *session, id string) (hp *herdrPlace, w *herdrWorkspace) {
 	hp = a.herdr[s.place.key()]
 	if hp == nil || hp.snap == nil {
 		return hp, nil
 	}
-	return hp, hp.snap.workspace(s.workspace)
+	return hp, hp.snap.workspace(id)
 }
 
 // shownWorkspace is the workspace the session shows now, or nil.
