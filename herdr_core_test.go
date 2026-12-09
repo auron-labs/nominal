@@ -27,7 +27,7 @@ func TestListHerdrCoreGroupsWorkspaces(t *testing.T) {
 	f.exec("t2", "vim")
 	f.add("/home/dev", "")
 	f.add("/srv/site", "")
-	repos := map[string]string{}
+	repos := newCoreRepos()
 
 	items, workspaces := buildHerdrCore(context.Background(), f, "/home/dev", repos, coreLayout{}, f.list())
 	want := []muxWorkspace{{id: "t1", name: "app"}, {id: "t3", name: "~"}, {id: "t4", name: "site"}}
@@ -38,8 +38,8 @@ func TestListHerdrCoreGroupsWorkspaces(t *testing.T) {
 		t.Fatalf("items = %+v", items)
 	}
 
-	// A workspace is named after the folder its first tab is in now, and a
-	// folder's repository is looked up once.
+	// A workspace is named after the folder its first tab is in now, and only
+	// the folders of workspaces that did something are looked up again.
 	f.cd("t4", "/srv/other")
 	if _, workspaces = buildHerdrCore(context.Background(), f, "/home/dev", repos, coreLayout{}, f.list()); workspaces[2].name != "other" {
 		t.Fatalf("workspaces = %+v", workspaces)
@@ -449,7 +449,8 @@ func (f *fakeCore) list() []coreTerminal {
 type fakeCore struct {
 	mu    sync.Mutex
 	terms []coreTerminal
-	// repos are the git directories of folders, as git prints them.
+	// repos is what git prints of folders: the directory, then a tab and the
+	// branch.
 	repos map[string]string
 	execs int
 	runs  [][]string
@@ -847,5 +848,27 @@ func TestHerdrCoreWorkspaceShortcuts(t *testing.T) {
 	waitFor(t, tt, func() bool { return len(s.tabs) == 0 && len(f.list()) == 0 })
 	if s.muxCreating != 0 || len(f.runs) != 1 {
 		t.Fatalf("started %d terminals", len(f.runs))
+	}
+}
+
+func TestCoreWorkspaceShowsItsBranch(t *testing.T) {
+	f := &fakeCore{repos: map[string]string{"/home/dev/src/app": "/home/dev/src/app/.git\tmain"}}
+	repos := newCoreRepos()
+	terms := []coreTerminal{{Address: "t1", Cwd: "/home/dev/src/app"}}
+	build := func() muxWorkspace {
+		_, workspaces := buildHerdrCore(context.Background(), f, "/home/dev", repos, coreLayout{}, terms)
+		return workspaces[0]
+	}
+	if w := build(); w.name != "app" || w.branch != "main" {
+		t.Fatalf("workspace %+v", w)
+	}
+	build()
+	if f.execs != 1 {
+		t.Fatalf("git asked %d times with nothing happening", f.execs)
+	}
+	f.repos["/home/dev/src/app"] = "/home/dev/src/app/.git\tfix"
+	terms[0].Title = "git switch fix"
+	if w := build(); w.branch != "fix" {
+		t.Fatalf("branch %q after a switch", w.branch)
 	}
 }

@@ -21,8 +21,22 @@ import (
 )
 
 // muxWorkspace is a group of herdr-core terminals, with the name the user gave
-// it, else that of the repository or folder its first terminal is in now.
-type muxWorkspace struct{ id, name string }
+// it, else that of the repository or folder its first terminal is in now, and
+// the branch checked out there, "" outside a repository.
+type muxWorkspace struct{ id, name, branch string }
+
+// coreRepos is what git said of the folders of herdr-core's workspaces.
+type coreRepos struct {
+	// names and branches are by folder.
+	names, branches map[string]string
+	// activity is what each workspace's terminals were doing when its folder
+	// was last asked about: a branch is switched by doing something.
+	activity map[string]string
+}
+
+func newCoreRepos() *coreRepos {
+	return &coreRepos{names: map[string]string{}, branches: map[string]string{}, activity: map[string]string{}}
+}
 
 // coreTerminal is the part of a herdr-core terminal the app reads.
 type coreTerminal struct {
@@ -89,18 +103,19 @@ func coreAgent(t coreTerminal) *herdrAgent {
 }
 
 // coreRepoScript prints, for each folder given, the git directory its
-// repository shares (the main one's for a worktree), or an empty line.
-const coreRepoScript = `for d; do git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo; done`
+// repository shares (the main one's for a worktree) and the branch checked out,
+// tab separated, each empty without one.
+const coreRepoScript = `for d; do printf '%s\t%s\n' "$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" "$(git -C "$d" symbolic-ref --short -q HEAD 2>/dev/null)"; done`
 
 // streamHerdrCore subscribes to herdr-core's events and calls emit with the
 // terminals, as items in the order of the layout document and the workspaces
 // they form, first from its snapshot, then each time an event or a change of
 // the document changes them. It returns when the stream ends, or when nothing
 // arrived for silence, as herdr-core sends a heartbeat every 15 s; the error
-// says why. repos caches the repository each folder is in, by folder; it
+// says why. repos caches what git said of the workspaces' folders; it
 // belongs to the caller's goroutine and this one's. The document is kept in
 // doc.
-func streamHerdrCore(ctx context.Context, h herdrHost, silence time.Duration, home string, repos map[string]string, doc *coreDoc, emit func([]muxItem, []muxWorkspace)) error {
+func streamHerdrCore(ctx context.Context, h herdrHost, silence time.Duration, home string, repos *coreRepos, doc *coreDoc, emit func([]muxItem, []muxWorkspace)) error {
 	st, err := h.stream(ctx, "connect")
 	if err != nil {
 		return err
@@ -230,14 +245,15 @@ func followCoreDoc(ctx context.Context, h herdrHost, rpc *coreRPC, doc *coreDoc,
 // buildHerdrCore groups terminals into items and workspaces by the layout, in
 // its order. A workspace the user didn't name is named after the repository,
 // or else the folder, its first terminal is in.
-func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos map[string]string, layout coreLayout, terms []coreTerminal) ([]muxItem, []muxWorkspace) {
+func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos *coreRepos, layout coreLayout, terms []coreTerminal) ([]muxItem, []muxWorkspace) {
 	byAddress := make(map[string]coreTerminal, len(terms))
 	for _, t := range terms {
 		byAddress[t.Address] = t
 	}
 	items := make([]muxItem, 0, len(terms))
 	var workspaces []muxWorkspace
-	folders := map[string]string{} // workspace id → its first terminal's folder
+	folders := map[string]string{}  // workspace id → its first terminal's folder
+	activity := map[string]string{} // workspace id → what its terminals are doing
 	for _, w := range layout.reconcile(terms).Workspaces {
 		for _, tb := range w.Tabs {
 			for i, addr := range tb.Panes {
@@ -255,6 +271,12 @@ func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos map[str
 					it.split, it.vertical = tb.Panes[0], tb.Vertical
 				}
 				items = append(items, it)
+				state, title := "", t.Title
+				if it.agent != nil {
+					// An agent animates its title, so only its state counts.
+					state, title = string(it.agent.AgentStatus), ""
+				}
+				activity[w.ID] += strings.Join([]string{it.id, it.dir, it.program, state, title, ""}, "\x00")
 				if _, ok := folders[w.ID]; !ok {
 					folders[w.ID] = it.dir
 					workspaces = append(workspaces, muxWorkspace{id: w.ID, name: w.Name})
@@ -262,27 +284,31 @@ func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos map[str
 			}
 		}
 	}
-	var unknown []string
-	for _, dir := range folders {
-		if _, ok := repos[dir]; !ok && !slices.Contains(unknown, dir) {
-			unknown = append(unknown, dir)
+	var ask []string
+	for id, dir := range folders {
+		_, known := repos.names[dir]
+		if (!known || repos.activity[id] != activity[id]) && !slices.Contains(ask, dir) {
+			ask = append(ask, dir)
 		}
+		repos.activity[id] = activity[id]
 	}
-	if len(unknown) > 0 {
-		findCoreRepos(ctx, h, unknown, repos)
+	if len(ask) > 0 {
+		slices.Sort(ask)
+		findCoreRepos(ctx, h, ask, repos)
 	}
 	for i, w := range workspaces {
 		dir := folders[w.id]
-		workspaces[i].name = cmp.Or(w.name, repos[dir], path.Base(abbreviateHome(dir, home)))
+		workspaces[i].name = cmp.Or(w.name, repos.names[dir], path.Base(abbreviateHome(dir, home)))
+		workspaces[i].branch = repos.branches[dir]
 	}
 	return items, workspaces
 }
 
-// findCoreRepos records in repos the repository of each folder. It asks over a
+// findCoreRepos records in repos the repository and branch of each folder. It asks over a
 // connection of its own, as the event stream's would interleave the answer
 // with notifications. Not worth failing for: the workspaces then take their
-// folders' names.
-func findCoreRepos(ctx context.Context, h herdrHost, folders []string, repos map[string]string) {
+// folders' names and show no branch.
+func findCoreRepos(ctx context.Context, h herdrHost, folders []string, repos *coreRepos) {
 	var out struct {
 		Stdout []byte `json:"stdout"` // base64 in the JSON
 	}
@@ -291,11 +317,12 @@ func findCoreRepos(ctx context.Context, h herdrHost, folders []string, repos map
 	}
 	lines := strings.Split(string(out.Stdout), "\n")
 	for i, dir := range folders {
+		line := ""
 		if i < len(lines) {
-			repos[dir] = repoName(lines[i])
-		} else {
-			repos[dir] = ""
+			line = lines[i]
 		}
+		gitDir, branch, _ := strings.Cut(line, "\t")
+		repos.names[dir], repos.branches[dir] = repoName(gitDir), strings.TrimSpace(branch)
 	}
 }
 

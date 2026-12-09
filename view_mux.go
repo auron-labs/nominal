@@ -20,7 +20,8 @@ func (a *app) muxWorkspaces(p *palette, s *session) {
 		id := w.id
 		// The row outlasts this list: it reads the place anew.
 		workspaceRow(a, p, s, id, func() (string, string) {
-			return coreWorkspaceName(a.mux[muxKey(s)], id), ""
+			w := coreWorkspace(a.mux[muxKey(s)], id)
+			return w.name, w.branch
 		}, func() {
 			if mp := a.mux[muxKey(s)]; mp != nil {
 				herdrStateMark(p, coreAgentsStatus(mp, id), mp.err != nil)
@@ -37,16 +38,19 @@ func (a *app) muxWorkspaces(p *palette, s *session) {
 	}
 }
 
-// coreWorkspaceName is the listed name of herdr-core workspace id, or "".
-func coreWorkspaceName(mp *muxPlace, id string) string {
+// coreWorkspace is the listed herdr-core workspace id, or an empty one.
+func coreWorkspace(mp *muxPlace, id string) muxWorkspace {
 	if mp == nil {
-		return ""
+		return muxWorkspace{}
 	}
 	if i := slices.IndexFunc(mp.workspaces, func(w muxWorkspace) bool { return w.id == id }); i >= 0 {
-		return mp.workspaces[i].name
+		return mp.workspaces[i]
 	}
-	return ""
+	return muxWorkspace{}
 }
+
+// coreWorkspaceName is the listed name of herdr-core workspace id, or "".
+func coreWorkspaceName(mp *muxPlace, id string) string { return coreWorkspace(mp, id).name }
 
 // coreAgentsStatus is the state the agents and commands of a herdr-core
 // workspace show as, or of all of them for workspace "": an agent waiting for

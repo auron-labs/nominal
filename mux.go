@@ -306,9 +306,9 @@ func (a *app) pollMux(ctx context.Context, key, kind string, mp *muxPlace) {
 func (a *app) followCore(ctx context.Context, key string, mp *muxPlace) {
 	defer errorreport.RecoverAndRepanicWithTags("mux.follow", kindHerdrCore)
 	var home string
-	// shortcut: a folder's repository is looked up once, so a folder that
-	// becomes a repository later keeps its folder name until the next start.
-	repos := map[string]string{}
+	// shortcut: git is asked when a workspace's terminals do something, so a
+	// branch switched outside them shows once they next do.
+	repos := newCoreRepos()
 	for {
 		var err error
 		if home == "" {
