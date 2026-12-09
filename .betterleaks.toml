@@ -11,3 +11,8 @@ paths = [
   "(?:^|/)__tests__/",
   '_test\.go$',
 ]
+
+# Translated screen text names password fields.
+[[allowlists]]
+targetRules = ["generic-password"]
+paths = ["^locales/"]
