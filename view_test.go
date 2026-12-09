@@ -543,6 +543,19 @@ func waitForTerminalFocus(t *testing.T, tt *ui.Tester) {
 	waitFor(t, tt, func() bool { return tt.Focused("Terminal") })
 }
 
+func TestTabBarFollowsSelectedSession(t *testing.T) {
+	a, tt := newTestApp(t)
+	first := a.openSession(place{kind: placeLocal}, a.shells[0].key(), "~")
+	tt.Frame()
+	second := a.openSession(place{kind: placeLocal}, a.shells[0].key(), "~")
+	tt.Frame()
+
+	click(t, tt, "New tab")
+	if len(first.tabs) != 1 || len(second.tabs) != 2 {
+		t.Fatalf("tabs: first %d, second %d", len(first.tabs), len(second.tabs))
+	}
+}
+
 func TestNewSessionFocusesTerminal(t *testing.T) {
 	a, tt := newTestApp(t)
 	a.openNewSession()

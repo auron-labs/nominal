@@ -68,7 +68,11 @@ func (a *app) viewIn(p *palette) {
 		ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 			a.titleBar(p)
 			a.when(func() bool { return a.settingsOpen }, func() { a.settings(p) }, func() {
-				a.when(func() bool { return a.selected != nil }, func() { a.tabBar(p, a.selected) })
+				keyed(a, func() *session { return a.selected }, func(s *session) {
+					if s != nil {
+						a.tabBar(p, s)
+					}
+				})
 				a.panel(p)
 			})
 		})
