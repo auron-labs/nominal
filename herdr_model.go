@@ -19,6 +19,9 @@ const (
 	agentBlocked agentStatus = "blocked"
 	agentDone    agentStatus = "done"
 	agentUnknown agentStatus = "unknown"
+	// agentRunning is the app's, not herdr's: a command that reports no state
+	// is in front of a herdr-core terminal's shell.
+	agentRunning agentStatus = "running"
 )
 
 // The parts of `herdr api snapshot` the app uses.

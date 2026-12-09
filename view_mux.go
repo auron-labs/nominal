@@ -50,15 +50,15 @@ func coreWorkspaceName(mp *muxPlace, id string) string {
 
 // coreAgentsStatus is the state the agents and commands of a herdr-core
 // workspace show as, or of all of them for workspace "": an agent waiting for
-// the user, else an agent working or a command running, else an agent done.
+// the user, else an agent working, else a command running, else an agent done.
 func coreAgentsStatus(mp *muxPlace, workspace string) agentStatus {
 	status := agentIdle
 	for _, it := range mp.items {
 		if workspace != "" && it.workspace != workspace {
 			continue
 		}
-		if _, running := mp.commands[it.id]; running && agentRank(agentWorking) < agentRank(status) {
-			status = agentWorking
+		if _, running := mp.commands[it.id]; running && agentRank(agentRunning) < agentRank(status) {
+			status = agentRunning
 		}
 		if it.agent != nil && agentRank(it.agent.AgentStatus) < agentRank(status) {
 			status = it.agent.AgentStatus

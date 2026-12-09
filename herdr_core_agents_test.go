@@ -86,10 +86,10 @@ func TestHerdrCoreCommandFinishes(t *testing.T) {
 	waitFor(t, tt, func() bool { return s.workspace == "t1" && len(s.tabs) == 1 })
 	mp := a.mux[muxKey(s)]
 
-	// A command in another workspace shows as working, and its end is told of.
+	// A command in another workspace shows as running, and its end is told of.
 	f.exec("t2", "cargo")
 	a.pollMuxNow(s)
-	waitFor(t, tt, func() bool { return coreAgentsStatus(mp, "t2") == agentWorking })
+	waitFor(t, tt, func() bool { return coreAgentsStatus(mp, "t2") == agentRunning })
 	f.cd("t2", "/home/dev/src/bar")
 	a.pollMuxNow(s)
 	waitFor(t, tt, func() bool { return len(notes) == 1 })

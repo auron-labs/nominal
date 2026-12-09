@@ -48,6 +48,8 @@ func herdrStateMark(p *palette, status agentStatus, failed bool) {
 		case status == agentWorking:
 			turn := ui.Loop(time.Second, ui.Linear)
 			icon(lucide.LoaderCircle(), p.connected).Style(style.Rotate(func() float32 { return turn.Get() * 360 }))
+		case status == agentRunning:
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(p.connected))
 		case status == agentDone:
 			icon(lucide.CircleCheck(), p.connected)
 		case status == agentIdle:

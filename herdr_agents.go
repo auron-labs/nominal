@@ -66,7 +66,7 @@ func agentStateLabel(status agentStatus) string {
 		return locales.AgentStateBlocked()
 	case agentDone:
 		return locales.AgentStateDone()
-	case agentUnknown:
+	case agentUnknown, agentRunning:
 	}
 	return locales.AgentStateUnknown()
 }
@@ -211,13 +211,15 @@ func agentRank(status agentStatus) int {
 		return 0
 	case agentWorking:
 		return 1
-	case agentDone:
+	case agentRunning:
 		return 2
-	case agentIdle:
+	case agentDone:
 		return 3
+	case agentIdle:
+		return 4
 	case agentUnknown:
 	}
-	return 4
+	return 5
 }
 
 // noticeKind is what a notification tells of an agent.
