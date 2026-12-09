@@ -44,6 +44,7 @@ const (
 	scopeAll = iota
 	scopeSessions
 	scopeTabs
+	scopeConnections
 	scopeHerdr
 	scopeCount
 )
@@ -54,6 +55,8 @@ func (k paletteKind) inScope(scope int) bool {
 		return k == paletteSession || k == paletteOpen
 	case scopeTabs:
 		return k == paletteTab
+	case scopeConnections:
+		return k == paletteOpen
 	case scopeHerdr:
 		return k == paletteHerdrPane || k == paletteProject
 	}
@@ -440,7 +443,7 @@ func (a *app) paletteHeader(p *palette) {
 		})
 		a.dynamic(func() {
 			ui.Row().Style(style.Gap(6), style.NoShrink(true)).Children(func() {
-				for i, label := range []string{locales.FilterAll(), locales.PaletteSessions(), locales.PaletteTabs(), locales.FilterHerdr()} {
+				for i, label := range []string{locales.FilterAll(), locales.PaletteSessions(), locales.PaletteTabs(), locales.SettingsConnections(), locales.FilterHerdr()} {
 					selected := i == st.scope
 					chip := ui.ButtonBase().Key("scope:"+strconv.Itoa(i)).Style(style.Height(24), style.Padding(0, 8), style.Radius(radiusSm), style.Align(style.Center), style.Hover(style.Background(p.hover), style.BorderWidth(1), style.BorderColor(p.border))).
 						Label(label).Role(ui.RoleRadio).Checked(selected)

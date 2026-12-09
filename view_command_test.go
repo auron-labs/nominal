@@ -138,6 +138,29 @@ func TestPaletteOpenStartsSessionAtPlace(t *testing.T) {
 	}
 }
 
+func TestPaletteConnectionsScopeListsShellsAndRemotes(t *testing.T) {
+	a, _ := newTestApp(t)
+	a.remotes = append(a.remotes, remote{ID: 7, Name: "api-01", Host: "127.0.0.1", Port: 1, User: "deploy"})
+	a.openPalette()
+	a.command.scope = scopeConnections
+	rows := flatRows(a.paletteSections())
+	if len(rows) == 0 {
+		t.Fatal("the Connections scope is empty")
+	}
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		if r.item.kind != paletteOpen {
+			t.Fatalf("Connections lists a %d item: %s", r.item.kind, r.item.title)
+		}
+		ids[i] = r.item.id
+	}
+	for _, want := range []string{"open:local:" + a.shellFor("").key(), "open:remote:7:" + kindSSH} {
+		if !slices.Contains(ids, want) {
+			t.Fatalf("Connections does not list %q: %v", want, ids)
+		}
+	}
+}
+
 func TestEmptyPaletteListsPlacesToOpen(t *testing.T) {
 	a, tt, _, _ := paletteApp(t)
 	a.remotes = append(a.remotes, remote{ID: 7, Name: "api-01", Host: "127.0.0.1", Port: 1, User: "deploy"})
