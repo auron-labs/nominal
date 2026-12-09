@@ -43,10 +43,13 @@ type layoutWorkspace struct {
 }
 
 // layoutTab holds one or two terminal addresses. Split is the first one's
-// share of the tab in percent, 0 until it was resized.
+// share of the tab in percent, 0 until it was resized. Vertical puts the
+// second under the first.
 type layoutTab struct {
 	Panes []string `json:"panes"`
 	Split int      `json:"split,omitempty"`
+	// Vertical is only meaningful with two panes.
+	Vertical bool `json:"vertical,omitempty"`
 }
 
 // parseCoreLayout reads a document's value; one that is missing or of another
@@ -75,7 +78,7 @@ func (l coreLayout) reconcile(terms []coreTerminal) coreLayout {
 	for _, w := range l.Workspaces {
 		nw := layoutWorkspace{ID: w.ID, Name: w.Name}
 		for _, tb := range w.Tabs {
-			nt := layoutTab{Split: tb.Split}
+			nt := layoutTab{Split: tb.Split, Vertical: tb.Vertical}
 			for _, addr := range tb.Panes {
 				if live[addr] && !placed[addr] && len(nt.Panes) < 2 {
 					nt.Panes = append(nt.Panes, addr)
@@ -99,7 +102,7 @@ func (l coreLayout) reconcile(terms []coreTerminal) coreLayout {
 		case workspace == "":
 			out.addTab(t.Address, t.Address)
 		case t.Labels[coreSplitLabel] != "":
-			out.addSplit(workspace, t.Labels[coreSplitLabel], t.Address)
+			out.addSplit(workspace, t.Labels[coreSplitLabel], t.Address, false)
 		default:
 			out.addTab(workspace, t.Address)
 		}
@@ -142,12 +145,13 @@ func (l *coreLayout) addTab(workspace, addr string) {
 
 // addSplit puts addr beside first, which must be alone in its tab of the
 // workspace; else addr gets a tab of its own.
-func (l *coreLayout) addSplit(workspace, first, addr string) {
+func (l *coreLayout) addSplit(workspace, first, addr string, vertical bool) {
 	l.remove(addr)
 	if w := l.workspace(workspace); w != nil {
 		for i, tb := range w.Tabs {
 			if len(tb.Panes) == 1 && tb.Panes[0] == first {
 				w.Tabs[i].Panes = append(w.Tabs[i].Panes, addr)
+				w.Tabs[i].Vertical = vertical
 				return
 			}
 		}

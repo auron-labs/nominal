@@ -54,6 +54,8 @@ type muxItem struct {
 	// split tab's first terminal, 0 until it was resized.
 	workspace, split string
 	splitPercent     int
+	// vertical is set on the second terminal of a tab split top and bottom.
+	vertical bool
 	// agent is the agent a herdr-core terminal reports, or nil.
 	agent *herdrAgent
 	// lost is set while herdr-core recovers a terminal whose program was lost.
@@ -433,8 +435,10 @@ func (a *app) syncMuxSession(s *session) {
 		switch {
 		case sp.id == "":
 		case len(t.panes) == 1:
+			t.vertical = sp.vertical
 			t.panes = append(t.panes, a.newMuxPane(s, sp))
 		default:
+			t.vertical = sp.vertical
 			t.panes[1].dir = sp.dir
 			a.syncCoreLost(t.panes[1], sp)
 		}
@@ -659,14 +663,14 @@ func (a *app) newMuxTab(s *session, dir, workspace string) {
 func (a *app) splitMuxTab(s *session, t *tab) {
 	first := t.panes[0]
 	it := muxItem{dir: first.dir}
-	workspace := s.workspace
+	workspace, vertical := s.workspace, t.vertical
 	a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
 		var err error
 		it.id, err = createMux(ctx, mp.host, s.kind, it.dir, nil)
 		if err != nil {
 			return err
 		}
-		return writeCoreLayout(ctx, mp.host, &mp.doc, func(l *coreLayout) { l.addSplit(workspace, first.muxID, it.id) })
+		return writeCoreLayout(ctx, mp.host, &mp.doc, func(l *coreLayout) { l.addSplit(workspace, first.muxID, it.id, vertical) })
 	}, func(err error) {
 		a.pollMuxNow(s)
 		if err != nil {

@@ -2,10 +2,13 @@ package main
 
 import (
 	"embed"
+	"log"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
+	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/ui"
 )
@@ -119,4 +122,22 @@ func placeIcon(pl place) *ui.SVG {
 		return logoWindows
 	}
 	return lucide.Monitor()
+}
+
+var (
+	splitHorizontalIcon = menuIcon(lucide.Columns2)
+	splitVerticalIcon   = menuIcon(lucide.Rows2)
+)
+
+// menuIcon makes svg a menu item's image, once; without one the item shows
+// its text alone.
+func menuIcon(svg func() *ui.SVG) func() ui.MenuIcon {
+	return sync.OnceValue(func() ui.MenuIcon {
+		icon, err := mygo.NewMenuIconSVG(svg(), true)
+		if err != nil {
+			log.Printf("make a menu icon: %v", err)
+			return nil
+		}
+		return icon
+	})
 }

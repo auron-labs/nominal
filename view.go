@@ -337,16 +337,25 @@ func statusColor(p *palette, s paneStatus) style.Color {
 	return p.offline
 }
 
-// toolbar is the files button and the menu of the shown tab's actions.
+// toolbar is the split and files buttons and the menu of the shown tab's
+// actions.
 func (a *app) toolbar() {
+	// The menu buttons stay outside the part remade on every change, which
+	// would close their menus.
+	a.when(func() bool {
+		s := a.selected
+		return s != nil && s.started && canSplit(s.kind) && s.activeTab() != nil
+	}, func() {
+		components.IconButton(lucide.Columns2(), locales.SplitPane(), components.IconButtonPlain).Key("split").PopoverMenuButton(a.splitMenu)
+	})
 	a.dynamic(func() {
 		files := components.IconButton(lucide.FolderOpen(), locales.Files(), components.IconButtonPlain).Key("files").AccessSelected(a.filesOpen)
 		if a.filesOpen {
 			files.Style(style.Background(style.Palette.SurfaceHover))
 		}
 		files.OnClick(a.act(a.toggleFiles))
-		components.IconButton(lucide.Ellipsis(), locales.More(), components.IconButtonPlain).Key("more").PopoverMenuButton(a.tabMenu)
 	})
+	components.IconButton(lucide.Ellipsis(), locales.More(), components.IconButtonPlain).Key("more").PopoverMenuButton(a.tabMenu)
 }
 
 func (a *app) tabMenu(m *ui.Menu) {
@@ -355,13 +364,6 @@ func (a *app) tabMenu(m *ui.Menu) {
 		return
 	}
 	pn := t.active()
-	split := locales.SplitPane()
-	if len(t.panes) > 1 {
-		split = locales.ClosePane()
-	}
-	if canSplit(a.selected.kind) {
-		m.Item(split).OnClick(a.act(a.toggleSplit))
-	}
 	if hasWorkspaces(a.selected.kind) {
 		m.Item(locales.NewWorkspace()).OnClick(a.act(func() { a.newWorkspace(a.selected) }))
 	}
@@ -369,6 +371,21 @@ func (a *app) tabMenu(m *ui.Menu) {
 	m.Item(locales.Reconnect()).Disabled(pn.status == statusConnecting || pn.status == statusConnected).OnClick(a.act(func() {
 		a.reconnect(pn)
 	}))
+}
+
+// splitMenu offers both directions to split the shown tab, or closing the
+// focused pane once it is split.
+func (a *app) splitMenu(m *ui.Menu) {
+	t := a.selected.activeTab()
+	if t == nil {
+		return
+	}
+	if len(t.panes) > 1 {
+		m.Item(locales.ClosePane()).OnClick(a.act(a.toggleSplit))
+		return
+	}
+	m.Item(locales.SplitHorizontal()).Subtitle(locales.SplitHorizontalCaption()).Icon(splitHorizontalIcon()).OnClick(a.act(func() { a.splitTab(false) }))
+	m.Item(locales.SplitVertical()).Subtitle(locales.SplitVerticalCaption()).Icon(splitVerticalIcon()).OnClick(a.act(func() { a.splitTab(true) }))
 }
 
 // windowControls are the minimize, maximize and close buttons the window
@@ -451,7 +468,7 @@ func (a *app) emptyState(p *palette) {
 	})
 }
 
-// panes shows the shown tab's terminals: one, or two side by side.
+// panes shows the shown tab's terminals: one, or two.
 func (a *app) panes(p *palette) {
 	ui.DynamicOn(func() string {
 		a.rev.Get()
@@ -459,7 +476,7 @@ func (a *app) panes(p *palette) {
 		if t == nil {
 			return ""
 		}
-		return fmt.Sprintf("%d:%d", t.id, len(t.panes))
+		return fmt.Sprintf("%d:%d:%t", t.id, len(t.panes), t.vertical)
 	}, func(key string) {
 		t := a.selected.activeTab()
 		if t == nil || key == "" {
@@ -475,11 +492,15 @@ func (a *app) panes(p *palette) {
 			}
 			ui.Watch(func() float32 { return t.split.Get() }, func(_, _ float32) { a.writeCoreSplit(s, t) })
 		}
-		ui.SplitPercent(t.split,
+		split := ui.SplitPercent
+		if t.vertical {
+			split = ui.SplitVerticalPercent
+		}
+		split(t.split,
 			func() { a.paneBox(p, t, t.panes[0], false) },
 			func() { a.paneBox(p, t, t.panes[1], false) },
 		).Reset(50).Key(t.id).
-			Style(style.Grow(1), style.MinWidth(0)).Dividers(style.Rule{Width: 1, Color: p.border})
+			Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0)).Dividers(style.Rule{Width: 1, Color: p.border})
 	})
 }
 
@@ -488,8 +509,15 @@ func (a *app) paneBox(p *palette, t *tab, pn *pane, inset bool) {
 	el := ui.Column().Key(pn.id).Style(style.Width(style.Fill), style.Height(style.Fill))
 	if inset {
 		el.Style(style.Padding(terminalInsetY, terminalInsetX), style.Background(a.shownTheme(p).Background))
+		el.Children(func() { a.pane(p, t, pn) })
+		return
 	}
-	el.Children(func() { a.pane(p, t, pn) })
+	// A split pane keeps its border's room, so focus moves nothing.
+	focused := live(a, func() bool { return t.active() == pn })
+	el.Style(style.Padding(4)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Radius(radiusSm), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(style.Transparent),
+			style.When(focused, style.BorderColor(p.iconFaint))).Children(func() { a.pane(p, t, pn) })
+	})
 }
 
 // pane shows one terminal, or why it has none yet.

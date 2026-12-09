@@ -252,7 +252,7 @@ func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos map[str
 				if i == 0 {
 					it.splitPercent = tb.Split
 				} else {
-					it.split = tb.Panes[0]
+					it.split, it.vertical = tb.Panes[0], tb.Vertical
 				}
 				items = append(items, it)
 				if _, ok := folders[w.ID]; !ok {

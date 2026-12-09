@@ -653,6 +653,19 @@ func TestLocalCommandFinishes(t *testing.T) {
 	}
 }
 
+func TestSplitMenuSplitsTopAndBottom(t *testing.T) {
+	a, tt := newTestApp(t)
+	s := a.openSession(place{kind: placeLocal}, "", "~")
+	tt.Frame()
+	click(t, tt, "Split pane")
+	tt.Frame()
+	click(t, tt, "Split vertical")
+	if tab := s.activeTab(); len(tab.panes) != 2 || !tab.vertical {
+		t.Fatalf("%d panes, vertical %v", len(tab.panes), tab.vertical)
+	}
+	a.closeAll()
+}
+
 func TestChoiceRowsShowInSettings(t *testing.T) {
 	a, tt := newTestApp(t)
 	for page, names := range map[settingsPage][]string{pageGeneral: {"Open files with"}, pageHerdr: {"Worktree folder", "Default agent command"}} {
@@ -663,5 +676,38 @@ func TestChoiceRowsShowInSettings(t *testing.T) {
 				t.Errorf("no %q", name)
 			}
 		}
+	}
+}
+
+func TestToolbarMenuStaysOpenThroughChanges(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.openSession(place{kind: placeLocal}, "", "~")
+	tt.Frame()
+	click(t, tt, "Split pane")
+	a.changed()
+	tt.Frame()
+	if _, ok := tt.AccessNamed("Split vertical"); !ok {
+		t.Fatal("the split menu closed")
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(time.Second)
+	// "More" also names the sidebar rows' buttons, so the toolbar's is
+	// clicked where it is.
+	tt.ClickAt(ui.Point{X: 1256, Y: 22})
+	a.changed()
+	tt.Frame()
+	if _, ok := tt.AccessNamed("Find"); !ok {
+		t.Fatal("the More menu closed")
+	}
+	a.closeAll()
+}
+
+func TestCoreLayoutKeepsASplitsDirection(t *testing.T) {
+	var l coreLayout
+	l.addTab("w", "t1")
+	l.addSplit("w", "t1", "t2", true)
+	got := l.reconcile([]coreTerminal{{Address: "t1"}, {Address: "t2"}})
+	if len(got.Workspaces) != 1 || len(got.Workspaces[0].Tabs) != 1 || !got.Workspaces[0].Tabs[0].Vertical {
+		t.Fatalf("layout %+v", got)
 	}
 }

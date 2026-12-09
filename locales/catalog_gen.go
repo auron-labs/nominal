@@ -176,6 +176,54 @@ func (msgs Messages) SplitPane() string {
 	return Catalog.Format(msgs.locale, "splitPane", nil)
 }
 
+// SplitHorizontal says "Split horizontal"
+// in the language the app shows.
+func SplitHorizontal() string {
+	return i18n.Say(func(l string) string { return In(l).SplitHorizontal() })
+}
+
+// SplitHorizontal says "Split horizontal"
+// in the language of msgs.
+func (msgs Messages) SplitHorizontal() string {
+	return Catalog.Format(msgs.locale, "splitHorizontal", nil)
+}
+
+// SplitHorizontalCaption says "Panes side by side"
+// in the language the app shows.
+func SplitHorizontalCaption() string {
+	return i18n.Say(func(l string) string { return In(l).SplitHorizontalCaption() })
+}
+
+// SplitHorizontalCaption says "Panes side by side"
+// in the language of msgs.
+func (msgs Messages) SplitHorizontalCaption() string {
+	return Catalog.Format(msgs.locale, "splitHorizontalCaption", nil)
+}
+
+// SplitVertical says "Split vertical"
+// in the language the app shows.
+func SplitVertical() string {
+	return i18n.Say(func(l string) string { return In(l).SplitVertical() })
+}
+
+// SplitVertical says "Split vertical"
+// in the language of msgs.
+func (msgs Messages) SplitVertical() string {
+	return Catalog.Format(msgs.locale, "splitVertical", nil)
+}
+
+// SplitVerticalCaption says "Panes top and bottom"
+// in the language the app shows.
+func SplitVerticalCaption() string {
+	return i18n.Say(func(l string) string { return In(l).SplitVerticalCaption() })
+}
+
+// SplitVerticalCaption says "Panes top and bottom"
+// in the language of msgs.
+func (msgs Messages) SplitVerticalCaption() string {
+	return Catalog.Format(msgs.locale, "splitVerticalCaption", nil)
+}
+
 // ClosePane says "Close pane"
 // in the language the app shows.
 func ClosePane() string {

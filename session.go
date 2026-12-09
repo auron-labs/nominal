@@ -24,6 +24,8 @@ type tab struct {
 	focus int
 	// split is the first pane's share of a split tab's width, in percent.
 	split *ui.Signal[float32]
+	// vertical puts the second pane of a split tab under the first.
+	vertical bool
 	// docSplit is the split, in percent, the layout document of a herdr-core
 	// tab last had; splitTimer waits to write a split that differs, and
 	// splitWait is the split it has waited on since it last changed.
@@ -473,6 +475,17 @@ func (a *app) removePane(s *session, t *tab, p *pane) {
 	a.focusTerminal = true
 	if s == a.selected {
 		a.filesFollow(a.activePane())
+	}
+}
+
+// splitTab splits the shown tab, side by side or top and bottom.
+func (a *app) splitTab(vertical bool) {
+	if a.selected == nil {
+		return
+	}
+	if t := a.selected.activeTab(); t != nil && len(t.panes) == 1 {
+		t.vertical = vertical
+		a.toggleSplit()
 	}
 }
 
