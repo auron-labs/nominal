@@ -324,7 +324,12 @@ func (a *app) watchDrop(p *pane, pty *sshPTY, o *terminal.Options) {
 			})
 		}()
 	}
-	o.OnKey = func(ui.Modifiers, ui.Key) bool { return a.keysWhileLost(p) }
+	o.OnKey = func(mods ui.Modifiers, key ui.Key) bool {
+		if a.lineKey(p, mods, key) {
+			return true
+		}
+		return a.keysWhileLost(p)
+	}
 }
 
 // dialPTY signs in to r on a connection of its own and runs command there.
@@ -370,7 +375,25 @@ func (a *app) termOptions(p *pane, o terminal.Options) terminal.Options {
 	o.OnPaste = func(d transfer.Data) bool { return a.pasteClipboard(p, d) }
 	o.OnDrop = func(files []string) bool { return a.dropFiles(p, files) }
 	o.OnSearch = func(st terminal.SearchStatus) { a.searchStatus(p, st) }
+	o.OnKey = func(mods ui.Modifiers, key ui.Key) bool { return a.lineKey(p, mods, key) }
 	return o
+}
+
+// lineKey takes Command+Left and Command+Right, which go to the start and end
+// of the line as Home and End do.
+func (a *app) lineKey(p *pane, mods ui.Modifiers, key ui.Key) bool {
+	if mods != ui.Super || p.term == nil {
+		return false
+	}
+	if key == ui.KeyLeft {
+		p.term.Send([]byte("\x1b[H"))
+		return true
+	}
+	if key == ui.KeyRight {
+		p.term.Send([]byte("\x1b[F"))
+		return true
+	}
+	return false
 }
 
 // keepalive measures the connection's latency until the terminal ends, and

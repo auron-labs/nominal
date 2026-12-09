@@ -68,6 +68,16 @@ func TestKeysWhileDisconnectedAreNotSent(t *testing.T) {
 	}
 }
 
+func TestCmdLeftRightGoToLineStartAndEnd(t *testing.T) {
+	tt, server, _ := remoteSSHPane(t, time.Hour)
+	tt.Key(ui.Super, ui.KeyLeft)
+	tt.Key(ui.Super, ui.KeyRight)
+	waitFor(t, tt, func() bool {
+		_, got := server.stats()
+		return strings.Contains(got, "\x1b[H\x1b[F")
+	})
+}
+
 func TestChangedHostKeyWaitsForTheUser(t *testing.T) {
 	tt, server, p := remoteSSHPane(t, 100*time.Millisecond)
 	p.remote().HostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
