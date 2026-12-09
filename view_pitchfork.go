@@ -213,9 +213,11 @@ func (a *app) daemonRow(p *palette, d pitchforkDaemon) {
 		}
 		caption(uptime, color).Style(s.Width(colDaemonUp), s.NoShrink(true))
 		ui.Row().Style(s.Width(colActions), s.NoShrink(true), s.Height(28), s.Gap(2), s.Align(s.Center)).Children(func() {
-			components.IconButton(lucide.ScrollText(), locales.PitchforkLogs(), components.IconButtonPlain).Key("logs").OnClick(a.act(func() {
-				a.pitchforkUI.selected = d.ID
-			}))
+			if d.state() != daemonStopped {
+				components.IconButton(lucide.ScrollText(), locales.PitchforkLogs(), components.IconButtonPlain).Key("logs").OnClick(a.act(func() {
+					a.pitchforkUI.selected = d.ID
+				}))
+			}
 			if d.state() == daemonRunning || d.state() == daemonStarting {
 				components.IconButton(lucide.Square(), locales.PitchforkStop(), components.IconButtonPlain).Key("stop").Disabled(acting).OnClick(a.act(func() {
 					a.pitchforkAction(d.ID, "stop", d.ID)
