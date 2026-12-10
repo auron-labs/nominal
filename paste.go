@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -23,8 +24,8 @@ import (
 var errUploadFolder = errors.New("folders can't be uploaded")
 
 // pasteClipboard takes a paste that the pane's program can't use as it is:
-// copied files, and an image for a program on another system. It reports
-// whether it took it; the terminal pastes anything else.
+// copied files and images. It reports whether it took it; the terminal pastes
+// anything else.
 func (a *app) pasteClipboard(p *pane, d transfer.Data) bool {
 	local := p.session.place.kind == placeLocal
 	// No files is an error too, and leaves the list empty.
@@ -39,16 +40,36 @@ func (a *app) pasteClipboard(p *pane, d transfer.Data) bool {
 		p.term.Paste(quotePaths(files, p.windowsShell()))
 		return true
 	}
-	// A local program reads the clipboard's image itself.
-	if text, _ := d.Read(transfer.Text); local || len(text) > 0 || readsClipboard(p.term) {
+	if text, _ := d.Read(transfer.Text); len(text) > 0 || readsClipboard(p.term) {
 		return false
 	}
 	png, err := d.Read(transfer.PNG)
 	if err != nil || len(png) == 0 {
 		return false
 	}
-	a.sendFiles(p, nil, png)
+	if local {
+		a.sendFiles(p, nil, png)
+		return true
+	}
+	a.pasteAsk.p, a.pasteAsk.term, a.pasteAsk.image, a.pasteOpen = p, p.term, png, true
+	a.changed()
 	return true
+}
+
+// answerPaste sends the image waiting on the question to its pane, as an
+// uploaded file or as base64 text.
+func (a *app) answerPaste(asBase64 bool) {
+	p, term, image := a.pasteAsk.p, a.pasteAsk.term, a.pasteAsk.image
+	a.pasteOpen, a.focusTerminal = false, true
+	// The pane may have closed or reconnected while the question was up.
+	if p.closed || p.term != term || p.status != statusConnected {
+		return
+	}
+	if asBase64 {
+		term.Paste(base64.StdEncoding.EncodeToString(image))
+		return
+	}
+	a.sendFiles(p, nil, image)
 }
 
 // dropFiles takes files dropped on a pane of another system, which can't
@@ -77,8 +98,8 @@ func quotePaths(paths []string, windows bool) string {
 	return b.String()
 }
 
-// sendFiles makes files, or else image, readable by the pane's WSL
-// distribution or remote, and types their paths there.
+// sendFiles makes files, or else image, readable where the pane's program
+// runs, and types their paths there.
 func (a *app) sendFiles(p *pane, files []string, image []byte) {
 	pl, term, client := p.session.place, p.term, p.client
 	var herdrSSH *sshHerdr // a herdr pane has its host's connection
@@ -92,9 +113,14 @@ func (a *app) sendFiles(p *pane, files []string, image []byte) {
 			paths []string
 			err   error
 		)
-		if pl.kind == placeWSL {
+		switch pl.kind {
+		case placeLocal: // only an image: local files have their paths
+			var file string
+			file, err = saveImage(image)
+			paths = []string{file}
+		case placeWSL:
 			paths, err = wslFiles(pl.distro, files, image)
-		} else {
+		case placeRemote:
 			if herdrSSH != nil {
 				ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
 				client, err = herdrSSH.sshClient(ctx)
@@ -112,7 +138,7 @@ func (a *app) sendFiles(p *pane, files []string, image []byte) {
 			case err != nil:
 				a.report(fmt.Errorf("paste files to %s: %w", pl.label(), err))
 			case !p.closed && p.term == term && p.status == statusConnected:
-				term.Paste(quotePaths(paths, false))
+				term.Paste(quotePaths(paths, p.windowsShell()))
 			}
 		})
 	}()
@@ -183,17 +209,26 @@ func upload(c *sftp.Client, name string, src io.Reader) (string, error) {
 	return to, nil
 }
 
+// saveImage writes image to a new private temporary folder.
+func saveImage(image []byte) (string, error) {
+	dir, err := os.MkdirTemp("", "mygo-paste-")
+	if err != nil {
+		return "", fmt.Errorf("save the image: %w", err)
+	}
+	file := filepath.Join(dir, "image.png")
+	if err := os.WriteFile(file, image, 0o600); err != nil {
+		return "", fmt.Errorf("save the image: %w", err)
+	}
+	return file, nil
+}
+
 // wslFiles is files, or else image saved to the temporary folder, as paths
 // of distro.
 func wslFiles(distro string, files []string, image []byte) ([]string, error) {
 	if image != nil {
-		dir, err := os.MkdirTemp("", "mygo-paste-")
+		file, err := saveImage(image)
 		if err != nil {
-			return nil, fmt.Errorf("save the image: %w", err)
-		}
-		file := filepath.Join(dir, "image.png")
-		if err := os.WriteFile(file, image, 0o600); err != nil {
-			return nil, fmt.Errorf("save the image: %w", err)
+			return nil, err
 		}
 		files = []string{file}
 	}

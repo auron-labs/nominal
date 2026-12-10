@@ -202,6 +202,20 @@ func (a *app) dialogs(p *palette) {
 	ui.Column().Key("license-sheet").Children(func() { a.licenseSheet(p) })
 	ui.Column().Key("close-busy").Children(func() { a.confirmCloseBusy() })
 	ui.Column().Key("prod-confirm").Children(func() { a.confirmProd() })
+	ui.Column().Key("paste-image").Children(func() { a.pasteImageSheet(p) })
+}
+
+// pasteImageSheet asks how a pane of another system gets a pasted image.
+func (a *app) pasteImageSheet(p *palette) {
+	a.sheet(p, &a.pasteOpen, 400, locales.PasteImageTitle, func() {
+		sheetHeader(p, locales.PasteImageTitle(), "")
+		ui.Text(locales.PasteImageMessage(a.pasteAsk.p.session.place.label())).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.Margin(-12, 0, 0, 0))
+		ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+			primaryButton("upload", locales.UploadImage(), nil).AutoFocus().OnClick(a.act(func() { a.answerPaste(false) }))
+			raisedButton(p, "base64", nil, locales.PasteBase64()).OnClick(a.act(func() { a.answerPaste(true) }))
+			raisedButton(p, "cancel", nil, locales.Cancel()).OnClick(a.act(func() { a.pasteOpen, a.focusTerminal = false, true }))
+		})
+	})
 }
 
 // confirmCloseBusy asks before closing a tab, or a session, that something

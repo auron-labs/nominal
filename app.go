@@ -147,7 +147,15 @@ type app struct {
 		t *tab  // nil asks about the whole session
 		p *pane // set asks about this pane of t alone
 	}
-	closeOpen    bool
+	closeOpen bool
+	// pasteAsk is the image waiting for the user to choose how a remote pane
+	// gets it, and pasteOpen shows the question.
+	pasteAsk struct {
+		p     *pane
+		term  *terminal.Terminal
+		image []byte
+	}
+	pasteOpen    bool
 	worktree     worktreeForm
 	worktreeOpen bool
 
@@ -295,7 +303,7 @@ func (a *app) scrollFor(key string) *ui.ScrollState {
 // modalOpen reports whether a sheet or dialog holds the focus over the window.
 func (a *app) modalOpen() bool {
 	return a.settingsOpen || a.paletteOpen || a.keysOpen || a.prodOpen || a.addOpen || a.removeOpen ||
-		a.closeOpen || a.worktreeOpen || a.pitchforkOpen || a.portsOpen || a.questionOpen ||
+		a.closeOpen || a.pasteOpen || a.worktreeOpen || a.pitchforkOpen || a.portsOpen || a.questionOpen ||
 		a.newSession.open || a.about.licenseOpen
 }
 

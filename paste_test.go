@@ -67,6 +67,8 @@ func TestPastedImageAndDroppedFileUploadToTheRemote(t *testing.T) {
 
 	tt.SetClipboardData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, []byte("pixels")))))
 	pasteKey(tt)
+	tt.Frame()
+	click(t, tt, locales.UploadImage())
 	if got := uploaded(t, tt, server, p, "image.png"); got != "pixels" {
 		t.Fatalf("uploaded %q", got)
 	}
@@ -87,6 +89,42 @@ func TestPastedImageAndDroppedFileUploadToTheRemote(t *testing.T) {
 	tt.Frame()
 	if got := uploaded(t, tt, server, p, "notes.txt"); got != "hello" {
 		t.Fatalf("uploaded %q", got)
+	}
+}
+
+func TestPastedImageAsBase64(t *testing.T) {
+	tt, server, _ := remoteSSHPane(t, time.Hour)
+	waitForTerminalFocus(t, tt)
+	tt.SetClipboardData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, []byte("pixels")))))
+	pasteKey(tt)
+	tt.Frame()
+	click(t, tt, locales.PasteBase64())
+	waitFor(t, tt, func() bool {
+		_, got := server.stats()
+		return strings.Contains(got, "cGl4ZWxz")
+	})
+}
+
+func TestLocalPastedImageIsSaved(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	t.Setenv("TMP", tmp)
+	a, tt := newTestApp(t)
+	t.Cleanup(a.closeAll)
+	a.openSession(place{kind: placeLocal}, "", t.TempDir())
+	p := a.activePane()
+	waitFor(t, tt, func() bool { return p.status == statusConnected })
+	image := transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, []byte("pixels"))))
+	if !a.pasteClipboard(p, image) {
+		t.Fatal("the image was left to the terminal")
+	}
+	waitFor(t, tt, func() bool { return p.sending == 0 })
+	files, err := filepath.Glob(filepath.Join(tmp, "mygo-paste-*", "image.png"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("saved %v, %v", files, err)
+	}
+	if got, err := os.ReadFile(files[0]); err != nil || string(got) != "pixels" {
+		t.Fatalf("saved %q, %v", got, err)
 	}
 }
 

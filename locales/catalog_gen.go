@@ -5228,6 +5228,54 @@ func (msgs Messages) FoldersNotUploaded() string {
 	return Catalog.Format(msgs.locale, "foldersNotUploaded", nil)
 }
 
+// PasteImageTitle says "Paste image"
+// in the language the app shows.
+func PasteImageTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PasteImageTitle() })
+}
+
+// PasteImageTitle says "Paste image"
+// in the language of msgs.
+func (msgs Messages) PasteImageTitle() string {
+	return Catalog.Format(msgs.locale, "pasteImageTitle", nil)
+}
+
+// PasteImageMessage says "Upload the image to /tmp on {name} and paste its path, or paste it as base64 text."
+// in the language the app shows.
+func PasteImageMessage(name string) string {
+	return i18n.Say(func(l string) string { return In(l).PasteImageMessage(name) })
+}
+
+// PasteImageMessage says "Upload the image to /tmp on {name} and paste its path, or paste it as base64 text."
+// in the language of msgs.
+func (msgs Messages) PasteImageMessage(name string) string {
+	return Catalog.Format(msgs.locale, "pasteImageMessage", map[string]any{"name": name})
+}
+
+// UploadImage says "Upload"
+// in the language the app shows.
+func UploadImage() string {
+	return i18n.Say(func(l string) string { return In(l).UploadImage() })
+}
+
+// UploadImage says "Upload"
+// in the language of msgs.
+func (msgs Messages) UploadImage() string {
+	return Catalog.Format(msgs.locale, "uploadImage", nil)
+}
+
+// PasteBase64 says "Paste base64"
+// in the language the app shows.
+func PasteBase64() string {
+	return i18n.Say(func(l string) string { return In(l).PasteBase64() })
+}
+
+// PasteBase64 says "Paste base64"
+// in the language of msgs.
+func (msgs Messages) PasteBase64() string {
+	return Catalog.Format(msgs.locale, "pasteBase64", nil)
+}
+
 // ImportConnections says "Import connections"
 // in the language the app shows.
 func ImportConnections() string {

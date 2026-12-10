@@ -18,8 +18,10 @@ Onevra from [auron-labs/mygo](https://github.com/auron-labs/mygo).
   - Find text in the scrollback.
   - Open the files panel to browse the local disk or the remote over SFTP.
     Click a file to paste its quoted path.
-  - Paste or drop files to type their paths. SSH sessions upload them, and
-    pasted images, to `/tmp` first; WSL sessions get the distribution's path.
+  - Paste or drop files to type their paths. SSH sessions upload them to `/tmp`
+    first; WSL sessions get the distribution's path.
+  - Paste an image to type the path of a temporary copy. SSH sessions ask
+    whether to upload it to `/tmp` or paste it as base64.
 - Sessions and their tabs come back the next time you start the app.
 - **herdr** sessions list every [herdr](https://herdr.dev) workspace under
   the session and show the chosen workspace's panes as tabs, on this computer,
