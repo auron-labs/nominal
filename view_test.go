@@ -5,6 +5,9 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
+	"flag"
+	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -18,6 +21,16 @@ import (
 	"github.com/auron-labs/mygo/ui"
 	"golang.org/x/crypto/ssh"
 )
+
+// TestMain silences the app's log, which background work against fake hosts
+// fills with expected failures, unless the tests run with -v.
+func TestMain(m *testing.M) {
+	flag.Parse()
+	if !testing.Verbose() {
+		log.SetOutput(io.Discard)
+	}
+	os.Exit(m.Run())
+}
 
 // newTestApp runs the app's view in a Tester over a throwaway database.
 func newTestApp(t *testing.T) (*app, *ui.Tester) {

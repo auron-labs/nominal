@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	github.com/BurntSushi/toml v1.5.0
-	github.com/auron-labs/mygo v0.13.0
+	github.com/auron-labs/mygo v0.14.0
 	github.com/kevinburke/ssh_config v1.6.0
 	github.com/pkg/sftp v1.13.13
 	github.com/sahilm/fuzzy v0.1.3
