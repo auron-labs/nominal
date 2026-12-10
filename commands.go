@@ -109,7 +109,7 @@ func (a *app) watchForeground(p *pane, term *terminal.Terminal) {
 	defer errorreport.RecoverAndRepanicWithTags("pane.foreground", "local")
 	tick := time.NewTicker(foregroundPoll)
 	defer tick.Stop()
-	var last string
+	var last, lastDir string
 	for {
 		select {
 		case <-term.Done():
@@ -127,6 +127,18 @@ func (a *app) watchForeground(p *pane, term *terminal.Terminal) {
 					a.setCommand(p, name != "", name)
 				}
 			})
+		}
+		// A program in front, such as ssh, may report another machine's
+		// folder: only the shell's own reports are kept.
+		if name == "" {
+			if dir := term.Dir(); dir != "" && dir != lastDir {
+				lastDir = dir
+				a.update(func() {
+					if p.term == term {
+						p.localDir = dir
+					}
+				})
+			}
 		}
 	}
 }

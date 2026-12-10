@@ -40,8 +40,12 @@ type pane struct {
 	id      int
 	session *session
 	// dir is the folder the terminal starts in.
-	dir    string
-	status paneStatus
+	dir string
+	// localDir is the folder a local shell itself is in, last seen while no
+	// command ran in front of it: a command such as ssh may report another
+	// machine's folder, which is not this one.
+	localDir string
+	status   paneStatus
 	// failure is why the connection failed or ended, for the status bar.
 	failure string
 	term    *terminal.Terminal
@@ -103,6 +107,16 @@ func (p *pane) dirNow() string {
 		}
 	}
 	return p.dir
+}
+
+// startDir is the folder a new terminal of p's session starts in: for a local
+// session, the folder of the local shell itself, so that a directory a program
+// such as ssh reported from another machine is not taken for it.
+func (p *pane) startDir() string {
+	if p.session.place.kind == placeLocal && p.muxID == "" && p.localDir != "" {
+		return p.localDir
+	}
+	return p.dirNow()
 }
 
 // start connects the pane in the background.

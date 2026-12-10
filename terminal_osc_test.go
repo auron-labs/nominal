@@ -2,6 +2,7 @@ package main
 
 import (
 	"io"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -182,5 +183,29 @@ func TestNewTabStartsInTheShellsDirectory(t *testing.T) {
 	}
 	if saved := a.savedSessions(); !slices.Equal(saved[0].Tabs, []string{"/srv/app", "/srv/app"}) {
 		t.Fatalf("saved tab folders = %v", saved[0].Tabs)
+	}
+}
+
+func TestNewTabInLocalShellIgnoresAnotherMachinesDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows consoles have no foreground process")
+	}
+	a, tt := newTestApp(t)
+	a.shells = []localShell{{Name: "sh", Path: "/bin/sh", Default: true}}
+	s := a.openSession(place{kind: placeLocal}, a.shells[0].key(), "~")
+	p := s.activeTab().active()
+	waitFor(t, tt, func() bool { return p.status == statusConnected })
+	t.Cleanup(a.closeAll)
+
+	// A command in front, as ssh is, reports the directory of another machine.
+	p.term.Send([]byte("sleep 5\r"))
+	waitFor(t, tt, func() bool { return p.command.running() })
+	want := p.localDir
+	p.term.Feed([]byte("\x1b]7;file://host/srv/app\x07"))
+	waitFor(t, tt, func() bool { return p.dirNow() == "/srv/app" })
+
+	a.newTab(s)
+	if got := a.activePane().dir; got != want {
+		t.Fatalf("new tab starts in %q, want the local shell's %q", got, want)
 	}
 }

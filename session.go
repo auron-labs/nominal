@@ -231,7 +231,7 @@ func (a *app) addTab(s *session, dir string) {
 
 func (a *app) newPane(s *session, dir string) *pane {
 	a.nextID++
-	p := &pane{id: a.nextID, session: s, dir: dir, typeAhead: s.typeAhead}
+	p := &pane{id: a.nextID, session: s, dir: dir, localDir: dir, typeAhead: s.typeAhead}
 	s.typeAhead = ""
 	return p
 }
@@ -330,8 +330,8 @@ func (a *app) newTab(s *session) {
 		return
 	}
 	dir := s.folder
-	if t := s.activeTab(); t != nil && t.active().dirNow() != "" {
-		dir = t.active().dirNow()
+	if t := s.activeTab(); t != nil && t.active().startDir() != "" {
+		dir = t.active().startDir()
 	}
 	a.ensureStarted(s)
 	if isMux(s.kind) {
@@ -508,7 +508,7 @@ func (a *app) toggleSplit() {
 		a.splitMuxTab(s, t)
 		return
 	}
-	p := a.newPane(s, t.panes[0].dirNow())
+	p := a.newPane(s, t.panes[0].startDir())
 	t.panes, t.focus = append(t.panes, p), 1
 	a.start(p)
 	a.changed()
@@ -676,7 +676,7 @@ func (a *app) savedSessions() []savedSession {
 		slices.Sort(ss.MutedPanes)
 		if !mirrored(s.kind) {
 			for _, t := range s.tabs {
-				ss.Tabs = append(ss.Tabs, t.active().dirNow())
+				ss.Tabs = append(ss.Tabs, t.active().startDir())
 			}
 		}
 		saved = append(saved, ss)
