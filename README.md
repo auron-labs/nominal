@@ -2,119 +2,178 @@
 
 ![SSH and terminal workspace](assets/nominal-readme-banner.png)
 
-A native SSH manager and terminal built with MyGo, the framework packages and
-Onevra from [auron-labs/mygo](https://github.com/auron-labs/mygo).
+Nominal is a desktop terminal and SSH manager for macOS, Linux and Windows. It
+keeps your local shells, WSL distributions and SSH servers in one sidebar, and
+brings back every session and tab the next time you open it. It also works
+with [herdr](https://herdr.dev), tmux and zellij, so you can see and switch
+between long-running sessions and coding agents without leaving the app.
 
-- The **sidebar** lists your sessions grouped by place: this computer, each
-  WSL distribution, and each saved remote with its status. A session is a
-  shell started in a folder; filter the list by All, herdr, SSH or Local.
-  - On Linux and macOS, local shells come from `/etc/shells` and `$SHELL`.
-  - On Windows, they are PowerShell, cmd, Git Bash and WSL distributions.
-  - Add any other shell in Settings → Connections by choosing its program,
-    such as an `.exe` on Windows.
-- **Tabs** are the terminals of the selected session, each starting in the
-  folder of the tab it was opened from.
-  - Split a tab to open a second terminal beside it.
-  - Find text in the scrollback.
-  - Open the files panel to browse the local disk or the remote over SFTP.
-    Click a file to paste its quoted path.
-  - Paste or drop files to type their paths. SSH sessions upload them to `/tmp`
-    first; WSL sessions get the distribution's path.
-  - Paste an image to type the path of a temporary copy. SSH sessions ask
-    whether to upload it to `/tmp` or paste it as base64.
-- Sessions and their tabs come back the next time you start the app.
-- **herdr** sessions list every [herdr](https://herdr.dev) workspace under
-  the session and show the chosen workspace's panes as tabs, on this computer,
-  in WSL, or on a remote with herdr turned on. The sidebar lists every agent
-  with its project and state; click one to open its pane. Agents that start
-  waiting for you can notify you, and new tabs can start an agent.
-  Settings → herdr finds, installs and updates herdr.
-  - Clicks, drags and the wheel reach programs in herdr panes that ask for the
-    mouse. The right button keeps the terminal's menu, and Shift+drag selects
-    without sending anything.
-  - herdr's keybindings work in herdr panes, read from this computer's herdr
-    `config.toml` (`HERDR_CONFIG_PATH` if set): workspaces, tabs, panes,
-    splits, agents and detach. `reload_config` reads the file again. Help,
-    zoom, resize and copy modes, moving tabs, worktree open and remove, and
-    custom commands are not supported. App shortcuts come first when a direct
-    binding uses the same keys.
-- **tmux**, **zellij** and **herdr-core** sessions list every tmux or zellij
-  session, or herdr-core terminal, at their place as tabs, each attached in its
-  own terminal, on this computer, in WSL or on a remote. New session offers
-  them where they are installed. A new tab starts one in the shown tab's
-  folder; closing a tab ends it, and closing the sidebar session leaves them
-  running. In herdr-core, Ctrl+Alt+Shift+N (Cmd+Shift+N on macOS) opens a
-  workspace and Ctrl+Alt+Shift+W (Cmd+Shift+W) closes the shown one, and an
-  agent's tab takes the agent's title.
-- Press **Shift twice** to open the command palette and jump to any session,
-  tab or herdr pane, or open a shell or SSH tab at any place. App shortcuts use Ctrl+Shift (Cmd on macOS) so plain Ctrl
-  keys reach the shell; change them in Settings → Keyboard.
-- Terminals follow the shell's title (OSC 0/2) and folder (OSC 7), show program
-  notifications (OSC 9/777), ask before a program reads the clipboard (OSC 52),
-  and warn before closing an SSH tab whose command is still running (OSC 133)
-  or a herdr tab whose agent is working.
-- **Add remote** tests the connection before saving and pins the server's host
-  key, so a changed key is refused later. Passwords are stored in the OS
-  keychain. Key authentication uses the chosen identity file, the default keys
-  in `~/.ssh`, or a running ssh-agent; encrypted keys need the agent.
+## Install
 
-Requires Go 1.27.3 and the native libraries MyGo needs on your platform.
+Download the latest release for your platform from the
+[Releases page](https://github.com/auron-labs/nominal/releases). Builds
+are available for x86-64 (`amd64`) and ARM (`arm64`).
+
+### macOS
+
+1. Download `nominal-<version>-arm64.dmg` for Apple silicon, or
+   `nominal-<version>-amd64.dmg` for Intel.
+2. Open it and drag **Nominal** to **Applications**.
+
+### Windows
+
+1. Download `nominal-setup-<version>-amd64.exe`, or the `arm64` installer for
+   ARM devices.
+2. Run it. Nominal installs for your user account; no administrator rights
+   are needed.
+
+### Linux
+
+Download `nominal-<version>-linux-<arch>.tar.gz` and `install.sh`, then run:
 
 ```sh
-go tool framework dev
-go tool framework build
-go tool framework doctor
+sh install.sh nominal-<version>-linux-<arch>.tar.gz
 ```
 
-Before committing, run the checks that `.github/workflows/ci.yml` runs on Linux
-and Windows:
+This installs Nominal under `~/.local` with a desktop entry. Run it as your
+own user, not with `sudo`.
 
-```sh
-go test ./...
-CGO_ENABLED=0 go test ./...
-go tool mygo vet .
-golangci-lint run
-```
+Each release also includes `.deb` and `.rpm` packages and an Arch Linux
+`PKGBUILD` if you prefer your package manager.
 
-CI also fails if `go tool mygo generate` would change a file.
+### Updating
 
-## Data
+**Settings → About** checks for new releases and installs them.
 
-Remotes, sessions and preferences are stored in `mygo-terminal/app.db`.
+To build Nominal yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-| Platform | Location |
+## Get started
+
+1. Open Nominal. The sidebar shows **This computer**, any WSL distributions,
+   and your saved remotes.
+2. Press Ctrl+Shift+N (Cmd+N on macOS) to start a new session: pick a place, a
+   shell and a folder.
+3. To add an SSH server, choose **Add remote**. Nominal tests the connection
+   before saving it. To bring in hosts you already have, open
+   **Settings → Connections → Import connections**, which reads
+   `~/.ssh/config` and, if `tailmux` is installed, your online Tailscale
+   devices.
+4. Press **Shift twice** to open the command palette and jump to any session,
+   tab or herdr pane.
+
+Quit and reopen the app: your sessions and tabs are still there.
+
+## What you can do
+
+### Sessions and tabs
+
+A session is a shell started in a folder at one place: this computer, a WSL
+distribution or a remote. Its terminals appear as tabs. Filter the sidebar by
+All, herdr, SSH or Local.
+
+- New tabs start in the folder of the tab you opened them from.
+- Split a tab to run a second terminal beside it.
+- Search the scrollback.
+- Open the files panel to browse the local disk, or the remote over SFTP.
+  Click a file to paste its quoted path.
+
+Local shells come from `/etc/shells` and `$SHELL` on macOS and Linux, and are
+PowerShell, cmd, Git Bash and WSL on Windows. Add any other shell in
+**Settings → Connections** by choosing its program.
+
+### Pasting files and images
+
+- Paste or drop files to type their paths. In SSH sessions the files are
+  uploaded to `/tmp` first; in WSL sessions you get the distribution's path.
+- Paste an image to type the path of a temporary copy. SSH sessions ask
+  whether to upload it to `/tmp` or paste it as base64.
+
+### SSH remotes
+
+- When you add a remote, Nominal pins the server's host key. If the key
+  changes later, the connection is refused.
+- Passwords are stored in your OS keychain.
+- Key authentication uses the identity file you choose, the default keys in
+  `~/.ssh`, or a running ssh-agent. Encrypted keys need the agent.
+- Closing an SSH tab whose command is still running asks first.
+
+### herdr
+
+A herdr session lists every herdr workspace under it in the sidebar and shows
+the chosen workspace's panes as tabs. It works on this computer, in WSL, and on
+remotes where you turn herdr on. **Settings → herdr** finds, installs and
+updates herdr.
+
+- The sidebar lists every agent with its project and state. Click one to open
+  its pane.
+- Agents that start waiting for you can send a notification.
+- New tabs can start an agent.
+- Closing a tab whose agent is working asks first.
+- Programs in herdr panes that use the mouse receive clicks, drags and the
+  wheel. Right-click still opens the terminal menu; Shift+drag selects text
+  without sending anything.
+- Your herdr keybindings work in herdr panes. Nominal reads them from
+  `config.toml` on this computer (or `HERDR_CONFIG_PATH`). Workspaces, tabs,
+  panes, splits, agents and detach are supported; `reload_config` reads the
+  file again. Help, zoom, resize and copy modes, moving tabs, worktree open and
+  remove, and custom commands are not. When a herdr binding uses the same keys
+  as an app shortcut, the app shortcut wins.
+
+### tmux, zellij and herdr-core
+
+These sessions list every tmux or zellij session, or herdr-core terminal, at
+their place as tabs, each attached in its own terminal. **New session** offers
+them wherever they are installed.
+
+- A new tab starts one in the current tab's folder.
+- Closing a tab ends it. Closing the sidebar session leaves them running.
+- In herdr-core, Ctrl+Alt+Shift+N (Cmd+Shift+N on macOS) opens a workspace and
+  Ctrl+Alt+Shift+W (Cmd+Shift+W) closes the current one. An agent's tab takes
+  the agent's title.
+
+### Terminal behaviour
+
+Terminals follow the shell's title and working folder, show notifications
+from programs, and ask before a program reads your clipboard.
+
+## Keyboard shortcuts
+
+App shortcuts use Ctrl+Shift (Cmd on macOS), so plain Ctrl keys still reach
+your shell. Change any of them in **Settings → Keyboard**.
+
+| Action | macOS | Linux and Windows |
+| --- | --- | --- |
+| Command palette | Shift, Shift | Shift, Shift |
+| New session | Cmd+N | Ctrl+Shift+N |
+| New tab | Cmd+T | Ctrl+Shift+T |
+| Close tab | Cmd+W | Ctrl+Shift+W |
+| Next / previous tab | Ctrl+Tab / Ctrl+Shift+Tab | Ctrl+Tab / Ctrl+Shift+Tab |
+| Find | Cmd+F | Ctrl+Shift+F |
+| Copy / paste | Cmd+C / Cmd+V | Ctrl+Shift+C / Ctrl+Shift+V |
+| Toggle sidebar | Cmd+B | Ctrl+Shift+B |
+| Switch agent / terminal view | Cmd+J | Ctrl+Shift+J |
+| Settings | Cmd+, | Ctrl+, |
+
+## Your data
+
+Remotes, sessions and preferences are stored in `nominal/app.db` inside:
+
+| Platform | Directory |
 | --- | --- |
 | macOS | `~/Library/Application Support` |
 | Windows | `%AppData%` |
 | Linux | `$XDG_CONFIG_HOME` (usually `~/.config`) |
 
-Run with `-data-dir DIR` to use another directory. Migrations live in
-`database/migrations`.
+Start the app with `-data-dir DIR` to use another directory. Passwords are not
+in this file; they stay in the OS keychain.
 
 ## Error reports
 
-Set `SENTRY_DSN` to send unexpected errors and panics to Sentry. Without it,
-nothing is initialised or sent. You can turn reports off in Settings → General.
+Release builds send unexpected errors and crashes to Sentry. Turn this off in
+**Settings → General**. A build from source sends nothing unless you set
+`SENTRY_DSN` when you start it.
 
-## Updates
+## Contributing
 
-Settings → About checks for updates once `mygo.json` has an `updates` block.
-Create the signing keys with `go tool mygo keygen`, add the public key and
-`"github": "auron-labs/mygo-terminal"` to `updates`, and store the secret key as
-the `MYGO_UPDATER_PRIVATE_KEY` repository secret, which the release workflow
-passes to the build.
-
-## Strings
-
-User-visible strings live in `locales/en.json`. After editing the file, run
-`go tool mygo generate`.
-
-## MCP harness
-
-```sh
-go run . -mcp 127.0.0.1:8080
-```
-
-This serves the UI headlessly over Streamable HTTP at
-`http://127.0.0.1:8080/mcp`, with sample remotes and a throwaway database. The
-listener has no authentication, so keep it on loopback.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, checks and
+release process.

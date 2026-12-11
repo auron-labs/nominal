@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"mygo-terminal/database/migrations"
+	"nominal/database/migrations"
 	"os"
 	"path/filepath"
 	"sync"
@@ -45,7 +45,7 @@ func (q *updateQueue) run() bool {
 // headlessApp is the app over a throwaway database, with sample remotes, for
 // the MCP harness and the tests. It never touches the user's data.
 func headlessApp() (a *app, view func(), cleanup func(), err error) {
-	dir, err := os.MkdirTemp("", "mygo-terminal-*")
+	dir, err := os.MkdirTemp("", "nominal-*")
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("create the sample database folder: %w", err)
 	}

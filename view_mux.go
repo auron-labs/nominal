@@ -2,7 +2,7 @@ package main
 
 import (
 	"errors"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"slices"
 
 	"github.com/auron-labs/mygo/onevra/components"

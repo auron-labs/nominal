@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"runtime"
 	"strings"
 	"time"

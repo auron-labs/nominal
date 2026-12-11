@@ -1,7 +1,7 @@
 package main
 
 import (
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"strings"
 	"testing"
 	"time"

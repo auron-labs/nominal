@@ -1,7 +1,7 @@
 package main
 
 import (
-	"mygo-terminal/locales"
+	"nominal/locales"
 
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/framework/errorreport"

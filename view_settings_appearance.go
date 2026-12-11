@@ -3,7 +3,7 @@ package main
 import (
 	"io"
 	"log"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"runtime"
 	"slices"
 	"strconv"

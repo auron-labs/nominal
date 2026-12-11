@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"errors"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"os"
 	"os/exec"
 	"path/filepath"

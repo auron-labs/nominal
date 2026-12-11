@@ -1,7 +1,7 @@
 package main
 
 import (
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"strconv"
 
 	"github.com/auron-labs/mygo/onevra/components"

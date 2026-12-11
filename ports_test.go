@@ -2,8 +2,8 @@ package main
 
 import (
 	"io"
-	"mygo-terminal/locales"
 	"net"
+	"nominal/locales"
 	"reflect"
 	"strconv"
 	"testing"

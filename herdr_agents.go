@@ -3,7 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"path"
 	"path/filepath"
 	"slices"

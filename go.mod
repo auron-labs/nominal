@@ -1,10 +1,10 @@
-module mygo-terminal
+module nominal
 
 go 1.27.3
 
 require (
 	github.com/BurntSushi/toml v1.5.0
-	github.com/auron-labs/mygo v0.14.0
+	github.com/auron-labs/mygo v0.15.0
 	github.com/kevinburke/ssh_config v1.6.0
 	github.com/pkg/sftp v1.13.13
 	github.com/sahilm/fuzzy v0.1.3
@@ -14,7 +14,9 @@ require (
 
 require (
 	github.com/ProtonMail/go-crypto v1.4.1 // indirect
+	github.com/anchore/go-lzo v0.1.0 // indirect
 	github.com/cloudflare/circl v1.6.2 // indirect
+	github.com/diskfs/go-diskfs v1.9.5 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/getsentry/sentry-go v0.50.0 // indirect
 	github.com/go-text/typesetting v0.3.5 // indirect
@@ -30,6 +32,8 @@ require (
 	github.com/ncruces/go-sqlite3-wasm/v6 v6.7.35401 // indirect
 	github.com/ncruces/go-sqlite3/gormlite v0.34.0 // indirect
 	github.com/ncruces/julianday v1.0.0 // indirect
+	github.com/pierrec/lz4/v4 v4.1.33 // indirect
+	github.com/pkg/xattr v0.4.12 // indirect
 	github.com/pressly/goose/v3 v3.30.2 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect

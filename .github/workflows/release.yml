@@ -1,59 +1,25 @@
-# Builds the app for macOS, Windows and Linux when a version tag is pushed and
-# uploads it, with its signed updates, to a draft release for you to publish.
-# It needs `updates.github` in mygo.json, and the update signing key as the
-# MYGO_UPDATER_PRIVATE_KEY secret (`go tool mygo keygen` makes the pair). Set a
-# SENTRY_DSN secret to compile an error-reporting DSN into the build.
-# Phones need their own signing: iOS builds run on a macOS runner with the
-# Apple team as `ios.team` in mygo.json, and the identifier's provisioning
-# profile and signing certificate installed; Android builds sign with
-# `android.keystore`, its passwords from the MYGO_ANDROID_KEYSTORE_PASSWORD and
-# MYGO_ANDROID_KEY_PASSWORD secrets.
-# Signing and notarizing for other machines:
-# https://github.com/auron-labs/mygo/blob/main/docs/github-actions.md
+# release-please keeps a release pull request open on main. Merging it tags the
+# release, builds the app and its signed updates with MyGo, and publishes them.
 name: Release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
-  draft-release:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Create the draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-              --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
-          fi
-
-  build:
-    needs: draft-release
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: macOS, os: macos-latest, platform: "darwin/arm64,darwin/amd64" }
-          - { name: Windows, os: ubuntu-latest, platform: "windows/amd64,windows/arm64" }
-          - { name: Linux, os: ubuntu-latest, platform: "linux/amd64,linux/arm64" }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - name: Install NSIS, for the Windows installers
-        if: matrix.name == 'Windows'
-        run: sudo apt-get update && sudo apt-get install -y nsis
-      - name: Build and upload
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-          MYGO_LDFLAGS: -X github.com/auron-labs/mygo/framework/errorreport.buildDSN=${{ secrets.SENTRY_DSN }}
-        run: go tool mygo build -platform "${{ matrix.platform }}" -upload
+  release:
+    uses: auron-labs/release-actions/.github/workflows/release.yml@284df820f43a70a275f91644c741dcb56fe02a26 # v1.4.0
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    with:
+      packager: mygo
+      sentry-dsn-var: github.com/auron-labs/mygo/framework/errorreport.buildDSN
+    secrets:
+      APP_ID: ${{ secrets.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+      MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}

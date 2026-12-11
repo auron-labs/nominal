@@ -2,7 +2,7 @@ package main
 
 import (
 	"io"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"os"
 	"path/filepath"
 	"regexp"

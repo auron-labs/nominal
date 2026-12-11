@@ -2,7 +2,7 @@ package main
 
 import (
 	"errors"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"path/filepath"
 	"runtime"
 	"slices"

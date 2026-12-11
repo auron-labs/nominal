@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+#MISE description="Build Nominal and everything it ships for this machine into build/<os>-<arch>/. On macOS it is signed with NOMINAL_SIGN_IDENTITY, by default your Apple Development identity"
+set -euo pipefail
+
+out="build" # "out" in the MyGo configuration
+
+goos="$(go env GOOS)"
+platform="$goos-$(go env GOARCH)"
+
+# mygo build keeps the packages of earlier versions and names, and
+# build:install picks its package by glob.
+rm -rf "${out:?}/$platform"
+
+args=(build -o "$out")
+if [ "$goos" = "darwin" ]; then
+  # macOS keeps what the user allowed the app, such as Screen Recording,
+  # Accessibility and its Keychain items, by its signing identity. An ad hoc
+  # signature changes with every build, so each build would be a new app that
+  # has to be allowed again.
+  identity="${NOMINAL_SIGN_IDENTITY:-}"
+  signer="$identity"
+  if [ -z "$identity" ]; then
+    # Lines read: 1) <SHA-1 hash> "Apple Development: Jane Doe (TEAMID)"
+    match="$(security find-identity -v -p codesigning | grep -E '"(Apple Development|Mac Developer): ' | head -n1 || true)"
+    # codesign refuses a name that two certificates share, so sign by hash.
+    identity="$(awk '{ print $2 }' <<<"$match")"
+    signer="$(cut -d'"' -f2 <<<"$match")"
+  fi
+  if [ -n "$identity" ]; then
+    echo "signing: $signer" >&2
+    args+=(-sign "$identity")
+  else
+    echo "warning: no Apple Development signing identity found, so the app is signed as the MyGo configuration says, ad hoc by default, and macOS then asks for its permissions again after every build. Xcode creates the certificate in Settings > Accounts > Manage Certificates, or set NOMINAL_SIGN_IDENTITY to another identity." >&2
+  fi
+  # Notarization needs a Developer ID and belongs to the release build.
+  args+=(-skip-notarize)
+fi
+
+go tool framework "${args[@]}"

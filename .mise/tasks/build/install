@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+#MISE description="Build Nominal (mise run build) and install it for the current user. macOS: replaces Nominal.app in NOMINAL_APP_DIR (default /Applications). Linux: installs into ~/.local with the build's install.sh. Windows (from Git Bash): runs the per-user installer silently"
+#MISE depends=["build"]
+set -euo pipefail
+
+app_name="Nominal" # "name" in the MyGo configuration
+slug="nominal"     # its "slug", by default the name in lower case with hyphens
+out="build"        # its "out"
+clis=""            # the command-line tools the app ships, separated by spaces
+
+goos="$(go env GOOS)"
+goarch="$(go env GOARCH)"
+dir="$out/$goos-$goarch"
+# Under Git Bash on Windows, HOME may be unset.
+bin_dir="${NOMINAL_BIN_DIR:-${HOME:-$USERPROFILE}/.local/bin}"
+
+case "$goos" in
+  darwin)
+    src="$dir/$app_name.app"
+    app_dir="${NOMINAL_APP_DIR:-/Applications}"
+    app="$app_dir/$app_name.app"
+    if [ ! -d "$src" ]; then
+      echo "$src is missing: 'mise run build' did not produce the app bundle." >&2
+      exit 1
+    fi
+    mkdir -p "$app_dir"
+    rm -rf "$app"
+    # ditto keeps the bundle's signature, symlinks and extended attributes.
+    ditto "$src" "$app"
+    echo "app: $app"
+    cli_dir="$app/Contents/Resources"
+    ;;
+  linux)
+    archive=("$dir/$slug"-*-"linux-$goarch.tar.gz")
+    if [ ! -f "${archive[0]}" ]; then
+      echo "the archive is missing from $dir: 'mise run build' did not produce it." >&2
+      exit 1
+    fi
+    # install.sh puts the app, its desktop entry and its commands under
+    # ~/.local, and refuses to run as root.
+    sh "$dir/install.sh" "${archive[0]}"
+    cli_dir="$HOME/.local/$slug.app"
+    ;;
+  windows)
+    setup=("$dir/$slug"-setup-*-"$goarch.exe")
+    if [ ! -f "${setup[0]}" ]; then
+      echo "the installer is missing from $dir: 'mise run build' did not produce it." >&2
+      exit 1
+    fi
+    # A silent per-user install into %LOCALAPPDATA%\Programs, or into the folder
+    # of the installed version. Start-Process -Wait because the installer is a
+    # GUI program that Git Bash does not wait for.
+    installer="$(cygpath -w "${setup[0]}")"
+    powershell.exe -NoProfile -Command "Start-Process -Wait -FilePath '$installer' -ArgumentList '/S'"
+    echo "installed: ${setup[0]}"
+    # The installer's folder can be changed and Windows symlinks need Developer
+    # Mode, so the tools are copied from the build.
+    cli_dir="$dir"
+    ;;
+  *)
+    echo "no install steps for $goos." >&2
+    exit 1
+    ;;
+esac
+
+[ -n "$clis" ] || exit 0
+
+mkdir -p "$bin_dir"
+for cli in $clis; do
+  cli="$cli$(go env GOEXE)"
+  if [ ! -x "$cli_dir/$cli" ]; then
+    echo "$cli_dir/$cli is missing: the app does not ship $cli." >&2
+    exit 1
+  fi
+  if [ "$goos" = "windows" ]; then
+    cp -f "$cli_dir/$cli" "$bin_dir/$cli"
+  else
+    # A link, so the tool is always the installed app's own copy.
+    ln -sfn "$cli_dir/$cli" "$bin_dir/$cli"
+  fi
+  echo "cli: $bin_dir/$cli"
+done
+
+case ":$PATH:" in
+  *":$bin_dir:"*) ;;
+  *) echo "warning: $bin_dir is not on PATH; add it to run the command-line tools." >&2 ;;
+esac

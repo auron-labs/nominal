@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"slices"
 	"strings"
 	"unicode/utf8"

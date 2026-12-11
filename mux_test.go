@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"os"
 	"path/filepath"
 	"runtime"

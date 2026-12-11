@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"errors"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/components"

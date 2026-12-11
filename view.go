@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"os"
 	"runtime"
 	"slices"

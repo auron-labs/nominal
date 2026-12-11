@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"path"
 	"slices"
 	"strconv"

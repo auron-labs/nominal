@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+#MISE description="Run all tests against an empty home directory"
+set -euo pipefail
+
+# Keep Go's caches and settings, which default to paths under the home
+# directory.
+GOCACHE="$(go env GOCACHE)"
+GOMODCACHE="$(go env GOMODCACHE)"
+GOPATH="$(go env GOPATH)"
+GOENV="$(go env GOENV)"
+export GOCACHE GOMODCACHE GOPATH GOENV
+
+home="$(mktemp -d)"
+trap 'rm -rf "$home"' EXIT
+
+# The app's settings, data and caches resolve under the home directory, so the
+# tests never read or write the developer's own. Linux prefers the XDG
+# variables to HOME, and Windows reads APPDATA and LOCALAPPDATA.
+env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME \
+  HOME="$home" APPDATA="$home/AppData/Roaming" LOCALAPPDATA="$home/AppData/Local" \
+  go test ./... "$@"

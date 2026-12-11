@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log"
 	"math/rand/v2"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"os/exec"
 	"strconv"
 	"strings"

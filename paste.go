@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"os"
 	"path"
 	"path/filepath"

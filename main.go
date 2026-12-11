@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"log"
 	"log/slog"
-	"mygo-terminal/database/migrations"
-	"mygo-terminal/locales"
+	"nominal/database/migrations"
+	"nominal/locales"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -43,7 +43,7 @@ const (
 
 const (
 	appName     = "Nominal"
-	profileName = "mygo-terminal"
+	profileName = "nominal"
 )
 
 // savePreferences returns the autosave function for values. It reports each

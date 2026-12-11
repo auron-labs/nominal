@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	repoURL = "https://github.com/auron-labs/mygo-terminal"
+	repoURL = "https://github.com/auron-labs/nominal"
 	// updateCheckEvery is the least time between automatic update checks.
 	updateCheckEvery = 24 * time.Hour
 	// updatePoll is how often the running app looks whether a check is due.

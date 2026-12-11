@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 	"maps"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"slices"
 	"strconv"
 	"strings"

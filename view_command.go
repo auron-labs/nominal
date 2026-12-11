@@ -2,7 +2,7 @@ package main
 
 import (
 	"cmp"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"path"
 	"slices"
 	"strconv"

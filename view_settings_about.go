@@ -1,7 +1,7 @@
 package main
 
 import (
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"time"
 
 	"github.com/auron-labs/mygo"

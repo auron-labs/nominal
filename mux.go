@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"log"
 	"math"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"path"
 	"regexp"
 	"slices"

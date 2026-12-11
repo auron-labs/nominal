@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"mygo-terminal/locales"
+	"nominal/locales"
 	"os"
 	"os/exec"
 	"path/filepath"
