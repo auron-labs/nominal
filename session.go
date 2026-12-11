@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"mygo-terminal/locales"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -138,6 +139,26 @@ func (s *session) status() paneStatus {
 	return statusConnecting
 }
 
+// dir is the folder the session is named after: the one the shell of its first
+// tab is in now for a shell of this computer or of WSL, else the one it was
+// opened in.
+func (s *session) dir() string {
+	if s.place.kind == placeRemote || mirrored(s.kind) || len(s.tabs) == 0 {
+		return s.folder
+	}
+	p := s.tabs[0].panes[0]
+	// Windows has no foreground process to tell the shell's own reports from
+	// another program's, so localDir stays where the shell started.
+	dir := p.startDir()
+	if runtime.GOOS == "windows" {
+		dir = p.dirNow()
+	}
+	if s.place.kind == placeLocal {
+		dir = abbreviateHome(dir, localHome())
+	}
+	return dir
+}
+
 // title is the folder's name, or ~ for the home folder. A herdr or
 // multiplexer session stands for all of it at its place, so it is named after
 // it.
@@ -145,12 +166,13 @@ func (s *session) title() string {
 	if mirrored(s.kind) {
 		return s.kind
 	}
-	name := strings.TrimRight(s.folder, `/\`)
+	folder := s.dir()
+	name := strings.TrimRight(folder, `/\`)
 	if name == "" {
-		if s.folder == "" {
+		if folder == "" {
 			return "~"
 		}
-		return s.folder
+		return folder
 	}
 	return name[strings.LastIndexAny(name, `/\`)+1:]
 }

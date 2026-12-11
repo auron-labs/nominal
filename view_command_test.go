@@ -117,13 +117,19 @@ func openItem(t *testing.T, a *app, key, kind string) paletteItem {
 	return paletteItem{}
 }
 
-func TestPaletteOpenAddsTabToOpenSession(t *testing.T) {
+func TestPaletteOpenStartsANewLocalSession(t *testing.T) {
 	a, tt, back, front := paletteApp(t)
 	sh := a.shellFor("")
 	a.switchToItem(openItem(t, a, "local", sh.key()))
 	tt.Frame()
-	if len(a.sessions) != 2 || a.selected != front || len(front.tabs) != 2 || front.active != 1 || len(back.tabs) != 2 {
-		t.Fatalf("%d sessions, shown front %v, front tabs %d active %d", len(a.sessions), a.selected == front, len(front.tabs), front.active)
+	if len(a.sessions) != 3 || a.selected != a.sessions[2] || len(a.selected.tabs) != 1 || len(front.tabs) != 1 || len(back.tabs) != 2 {
+		t.Fatalf("%d sessions, front tabs %d, back tabs %d", len(a.sessions), len(front.tabs), len(back.tabs))
+	}
+	// A shell's session is named after the folder it is in now.
+	a.selected.tabs[0].panes[0].localDir = "/srv/api"
+	a.selected.tabs[0].panes[0].term = nil
+	if got := a.selected.title(); got != "api" {
+		t.Fatalf("title %q", got)
 	}
 }
 

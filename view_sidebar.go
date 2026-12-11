@@ -325,7 +325,7 @@ func (a *app) sessionSubtitle(s *session) string {
 	if n := len(s.tabs); n > 1 || isMux(s.kind) {
 		return locales.SessionTerminals(a.kindName(s), n)
 	}
-	folder := s.folder
+	folder := s.dir()
 	if folder == "" {
 		folder = homeFolder
 	}

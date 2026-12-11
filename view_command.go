@@ -122,7 +122,7 @@ func tabItemID(t *tab) string         { return "tab:" + strconv.Itoa(t.id) }
 func (a *app) paletteItems() []paletteItem {
 	var items []paletteItem
 	for _, s := range a.sessions {
-		folder := s.folder
+		folder := s.dir()
 		if folder == "" {
 			folder = homeFolder
 		}
@@ -196,18 +196,15 @@ func (a *app) paletteItems() []paletteItem {
 	return items
 }
 
-// openTabAt opens a tab in a session of kind at pl, the shown one first, or a
-// new session in the place's default folder when none is open.
+// openTabAt opens a new session for a shell of this computer or of WSL, in the
+// place's default folder. For SSH and multiplexers it opens a tab in a session
+// of kind at pl, the shown one first, or a new session when none is open.
 func (a *app) openTabAt(pl place, kind string) {
-	runs := func(s *session) bool {
-		if s.place.key() != pl.key() {
-			return false
-		}
-		if s.kind == kindSSH || kind == kindSSH || mirrored(s.kind) || mirrored(kind) {
-			return s.kind == kind
-		}
-		return a.shellFor(s.kind).key() == kind // "" is the default shell
+	if pl.kind != placeRemote && !mirrored(kind) {
+		a.openSession(pl, kind, a.defaultFolder(pl))
+		return
 	}
+	runs := func(s *session) bool { return s.place.key() == pl.key() && s.kind == kind }
 	s := a.selected
 	if s == nil || !runs(s) {
 		i := slices.IndexFunc(a.sessions, runs)
