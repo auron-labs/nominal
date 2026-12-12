@@ -150,14 +150,7 @@ func settingsRow(p *palette, key, title, caption string, control func()) {
 func (a *app) switchRow(p *palette, key, title, caption string, value bool, set func(*preferences, bool)) func() {
 	return func() {
 		settingsRow(p, key, title, caption, func() {
-			on := ui.NewSignal(value)
-			ui.Watch(on.Get, func(v, _ bool) {
-				if v != value {
-					a.prefs.Update(func(p *preferences) { set(p, v) })
-					a.changed()
-				}
-			})
-			settingsSwitch(p, on, title)
+			settingsSwitch(p, a.prefBool(value, set), title)
 		})
 	}
 }
@@ -170,14 +163,7 @@ func (a *app) choiceRow(p *palette, key, title, caption string, value string, op
 			if !hasOption(options, choice) && len(options) > 0 {
 				choice = options[0].Value
 			}
-			sig := ui.NewSignal(choice)
-			ui.Watch(sig.Get, func(v, _ string) {
-				if v != choice {
-					a.prefs.Update(func(p *preferences) { set(p, v) })
-					a.changed()
-				}
-			})
-			sel := components.NativeSelect(sig, options)
+			sel := components.NativeSelect(a.prefChoice(choice, set), options)
 			sel.Trigger.Key("select").Style(style.Width(settingsControl)).Label(title)
 		})
 	}

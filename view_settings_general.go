@@ -21,7 +21,7 @@ func (a *app) generalPage(p *palette) {
 				func(p *preferences, v string) { p.Launch = v }),
 			a.choiceRow(p, "target", locales.NewSessionDefault(), locales.NewSessionDefaultCaption(), prefs.DefaultTarget, a.targetOptions(),
 				func(p *preferences, v string) { p.DefaultTarget = v }),
-			a.folderRow(p, prefs.DefaultFolder),
+			a.folderRow(p),
 		)
 	})
 	settingsSection(p, locales.Safety(), "", nil, func() {
@@ -92,22 +92,33 @@ func (a *app) targetOptions() []components.NativeSelectOption[string] {
 
 // folderRow chooses where new local sessions start: home, the last folder
 // used, or a folder picked here.
-func (a *app) folderRow(p *palette, folder string) func() {
-	options := []components.NativeSelectOption[string]{
-		{Value: "", Label: locales.FolderHome()},
-		{Value: folderLast, Label: locales.FolderLast()},
+func (a *app) folderRow(p *palette) func() {
+	// The menu reads its options once, and is left showing "Choose…" by that
+	// entry, so the row is remade after either.
+	type row struct {
+		folder string
+		picks  int
 	}
-	if folder != "" && folder != folderLast {
-		options = append(options, components.NativeSelectOption[string]{Value: folder, Label: folder})
+	return func() {
+		keyed(a, func() row { return row{a.prefs.Get().DefaultFolder, a.folderPicks} }, func(r row) {
+			options := []components.NativeSelectOption[string]{
+				{Value: "", Label: locales.FolderHome()},
+				{Value: folderLast, Label: locales.FolderLast()},
+			}
+			if r.folder != "" && r.folder != folderLast {
+				options = append(options, components.NativeSelectOption[string]{Value: r.folder, Label: r.folder})
+			}
+			options = append(options, components.NativeSelectOption[string]{Value: chooseFolder, Label: locales.FolderChoose()})
+			a.choiceRow(p, "folder", locales.DefaultFolder(), locales.DefaultFolderCaption(), r.folder, options, func(p *preferences, v string) {
+				if v == chooseFolder {
+					a.folderPicks++
+					go a.pickDefaultFolder()
+					return
+				}
+				p.DefaultFolder = v
+			})()
+		})
 	}
-	options = append(options, components.NativeSelectOption[string]{Value: chooseFolder, Label: locales.FolderChoose()})
-	return a.choiceRow(p, "folder", locales.DefaultFolder(), locales.DefaultFolderCaption(), folder, options, func(p *preferences, v string) {
-		if v == chooseFolder {
-			go a.pickDefaultFolder()
-			return
-		}
-		p.DefaultFolder = v
-	})
 }
 
 // pickDefaultFolder asks for a folder and stores it as the default.

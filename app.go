@@ -52,6 +52,8 @@ type app struct {
 	// settingsOpen shows the settings in place of the terminal.
 	settingsOpen bool
 	settingsPage settingsPage
+	// folderPicks counts the folder pickers opened from the settings.
+	folderPicks int
 	// fonts are the installed font families, loaded when settings first open.
 	fonts        fontNames
 	fontsLoading bool
@@ -318,8 +320,10 @@ func (a *app) act(fn func()) func() {
 // prefChoice mirrors a preference choice in a signal, saving it as it changes.
 func (a *app) prefChoice[T comparable](value T, set func(*preferences, T)) *ui.Signal[T] {
 	sig := ui.NewSignal(value)
+	saved := value
 	ui.Watch(sig.Get, func(v, _ T) {
-		if v != value {
+		if v != saved {
+			saved = v
 			a.prefs.Update(func(p *preferences) { set(p, v) })
 			a.changed()
 		}
@@ -336,8 +340,10 @@ func (a *app) prefBool(value bool, set func(*preferences, bool)) *ui.Signal[bool
 // not remake the view, which would take the focus from the field.
 func (a *app) quietPref[T comparable](value T, set func(*preferences, T)) *ui.Signal[T] {
 	sig := ui.NewSignal(value)
+	saved := value
 	ui.Watch(sig.Get, func(v, _ T) {
-		if v != value {
+		if v != saved {
+			saved = v
 			a.prefs.Update(func(p *preferences) { set(p, v) })
 		}
 	})

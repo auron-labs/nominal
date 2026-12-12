@@ -8,6 +8,7 @@ import (
 	"flag"
 	"io"
 	"log"
+	"nominal/locales"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -761,4 +762,36 @@ func TestPaneFocusFollowsClicksAndBlinksTheCursor(t *testing.T) {
 		t.Fatalf("the pane drew %d different frames, not a blinking cursor's 2", len(frames))
 	}
 	a.closeAll()
+}
+
+func TestSettingsControlSavesGoingBack(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.openSettings(pageGeneral)
+	tt.Frame()
+	want := a.prefs.Get().CopyOnSelect
+	for i := range 2 {
+		toggle, ok := tt.AccessByRole(ui.RoleSwitch, locales.CopyOnSelect())
+		if !ok {
+			t.Fatal("no copy on select switch")
+		}
+		tt.ClickAt(ui.Point{X: toggle.Bounds.X + toggle.Bounds.W/2, Y: toggle.Bounds.Y + toggle.Bounds.H/2})
+		tt.Advance(300 * time.Millisecond)
+		if got := a.prefs.Get().CopyOnSelect; got == (i == 0 == want) {
+			t.Fatalf("toggle %d left copy on select %v", i+1, got)
+		}
+	}
+}
+
+func TestDefaultFolderRowFollowsThePreference(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.openSettings(pageGeneral)
+	tt.Frame()
+	// As after the folder picker returns.
+	a.update(func() { a.prefs.Update(func(p *preferences) { p.DefaultFolder = "/srv/picked" }) })
+	tt.Frame()
+	click(t, tt, "/srv/picked")
+	click(t, tt, locales.FolderHome())
+	if got := a.prefs.Get().DefaultFolder; got != "" {
+		t.Fatalf("default folder = %q after choosing home", got)
+	}
 }
