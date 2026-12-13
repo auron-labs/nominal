@@ -89,7 +89,8 @@ func muxKillArgs(kind, id string) []string {
 	case kindTmux:
 		return []string{"kill-session", "-t", "=" + id}
 	case kindZellij:
-		return []string{"kill-session", id}
+		// A killed session stays, to be resurrected.
+		return []string{"delete-session", "--force", id}
 	}
 	return []string{"kill", id}
 }
@@ -109,11 +110,11 @@ func parseMuxList(kind string, out []byte) ([]muxItem, error) {
 		// "name [Created 2m ago] (current)"; exited sessions would be
 		// resurrected by attaching, so they are left out.
 		for line := range strings.Lines(string(out)) {
-			fields := strings.Fields(line)
-			if len(fields) == 0 || strings.Contains(line, "(EXITED") || strings.HasPrefix(line, "No active zellij sessions") {
+			name, _, listed := strings.Cut(line, " [Created ")
+			if !listed || strings.Contains(line, "(EXITED") {
 				continue
 			}
-			items = append(items, muxItem{id: fields[0], title: fields[0]})
+			items = append(items, muxItem{id: name, title: name})
 		}
 	}
 	return items, nil
@@ -147,14 +148,14 @@ func listMux(ctx context.Context, h herdrHost, kind string) ([]muxItem, error) {
 
 var unsafeName = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
 
-// muxName is a name for a new zellij session in dir that no listed one has.
-func muxName(dir string, items []muxItem) string {
+// muxName is a name for a new zellij session in dir that is not taken.
+func muxName(dir string, taken []string) string {
 	base := strings.Trim(unsafeName.ReplaceAllString(path.Base(strings.ReplaceAll(dir, `\`, "/")), "-"), "-")
 	if base == "" {
 		base = "session"
 	}
 	name := base
-	for n := 2; slices.ContainsFunc(items, func(it muxItem) bool { return it.id == name }); n++ {
+	for n := 2; slices.Contains(taken, name); n++ {
 		name = base + "-" + strconv.Itoa(n)
 	}
 	return name
@@ -162,14 +163,20 @@ func muxName(dir string, items []muxItem) string {
 
 // createMux starts a session, or terminal, of kind in dir without attaching
 // to it, and returns its id.
-func createMux(ctx context.Context, h herdrHost, kind, dir string, items []muxItem) (string, error) {
+func createMux(ctx context.Context, h herdrHost, kind, dir string) (string, error) {
 	switch kind {
 	case kindTmux:
 		out, err := h.run(ctx, "new-session", "-d", "-P", "-F", "#{session_name}", "-c", dir)
 		return strings.TrimSpace(string(out)), err
 	case kindZellij:
-		name := muxName(dir, items)
-		_, err := h.run(ctx, "attach", "--create-background", name, "options", "--default-cwd", dir)
+		// The short list has exited sessions too, whose name would resurrect
+		// them instead of starting a session.
+		out, err := h.run(ctx, "list-sessions", "--short")
+		if err != nil && !muxNone(err) {
+			return "", err
+		}
+		name := muxName(dir, strings.Split(strings.ReplaceAll(string(out), "\r", ""), "\n"))
+		_, err = h.run(ctx, "attach", "--create-background", name, "options", "--default-cwd", dir)
 		return name, err
 	}
 	args := []string{"run", "--bg", "--json", "--keep", "--no-parent", "--cwd", dir}
@@ -420,7 +427,10 @@ func (a *app) syncMuxSession(s *session) {
 		var t *tab
 		if i := slices.IndexFunc(old, func(t *tab) bool { return t.panes[0].muxID == it.id }); i >= 0 {
 			t = old[i]
-			t.panes[0].dir = it.dir
+			// zellij lists no folder; followZellij reads the shown tab's.
+			if it.dir != "" {
+				t.panes[0].dir = it.dir
+			}
 			syncCoreSplit(t, it.splitPercent)
 			old = slices.Delete(old, i, i+1)
 		} else {
@@ -616,7 +626,7 @@ func (a *app) newMuxTab(s *session, dir, workspace string) {
 			return err
 		}
 		it.dir = resolveHerdrFolder(dir, home)
-		it.id, err = createMux(ctx, mp.host, s.kind, it.dir, mp.items)
+		it.id, err = createMux(ctx, mp.host, s.kind, it.dir)
 		it.title = it.id
 		if err != nil || s.kind != kindHerdrCore {
 			return err
@@ -666,7 +676,7 @@ func (a *app) splitMuxTab(s *session, t *tab) {
 	workspace, vertical := s.workspace, t.vertical
 	a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
 		var err error
-		it.id, err = createMux(ctx, mp.host, s.kind, it.dir, nil)
+		it.id, err = createMux(ctx, mp.host, s.kind, it.dir)
 		if err != nil {
 			return err
 		}

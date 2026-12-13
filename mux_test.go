@@ -38,7 +38,7 @@ func TestMuxNoneAndNames(t *testing.T) {
 		muxNone(errHerdrMissing) || muxNone(&herdrError{Message: "permission denied"}) {
 		t.Error("muxNone misread a failure")
 	}
-	taken := []muxItem{{id: "app"}, {id: "app-2"}}
+	taken := []string{"app", "app-2"}
 	if got := muxName("/home/dev/src/app", taken); got != "app-3" {
 		t.Errorf("name = %q", got)
 	}
@@ -179,6 +179,10 @@ type fakeMux struct {
 	calls  [][]string
 	// started, when set, holds new-session until it is closed.
 	started chan struct{}
+	// short is zellij's short list, panes its list-panes, and events the
+	// stream of `zellij events`, which fails when there is none.
+	short, panes string
+	events       io.ReadWriteCloser
 }
 
 func (f *fakeMux) set(list string) {
@@ -197,7 +201,14 @@ func (f *fakeMux) run(_ context.Context, args ...string) ([]byte, error) {
 	switch args[0] {
 	case "-c":
 		return []byte(f.detect), nil
+	case "--session":
+		return []byte(f.panes), nil
+	case "attach":
+		return nil, nil
 	case "list-sessions":
+		if args[1] == "--short" {
+			return []byte(f.short), nil
+		}
 		if f.list == "" {
 			return nil, &herdrError{Message: "no server running on /tmp/tmux-1000/default"}
 		}
@@ -224,7 +235,12 @@ func (f *fakeMux) called(verb string) [][]string {
 }
 
 func (f *fakeMux) stream(context.Context, ...string) (io.ReadWriteCloser, error) {
-	return nil, errors.New("no stream")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.events == nil {
+		return nil, errors.New("no stream")
+	}
+	return f.events, nil
 }
 func (f *fakeMux) startServer(context.Context) error    { return nil }
 func (f *fakeMux) home(context.Context) (string, error) { return "/home/dev", nil }

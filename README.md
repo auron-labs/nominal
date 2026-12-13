@@ -126,7 +126,11 @@ their place as tabs, each attached in its own terminal. **New session** offers
 them wherever they are installed.
 
 - A new tab starts one in the current tab's folder.
-- Closing a tab ends it. Closing the sidebar session leaves them running.
+- Closing a tab ends it; a zellij session is deleted, so it can't be
+  resurrected. Closing the sidebar session leaves them running.
+- The files and Git panels follow the focused pane of a zellij tab, using
+  zellij 0.46.1 or later. With older versions from 0.44 they follow the focused
+  pane of the session's first zellij tab.
 - In herdr-core, Ctrl+Alt+Shift+N (Cmd+Shift+N on macOS) opens a workspace and
   Ctrl+Alt+Shift+W (Cmd+Shift+W) closes the current one. An agent's tab takes
   the agent's title.

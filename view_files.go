@@ -42,7 +42,11 @@ func (a *app) filesFollow(s *pane) {
 		return
 	}
 	dir := ""
-	if s.term != nil {
+	switch {
+	case s.term == nil:
+	case s.session.kind == kindZellij: // its shells' reports stay in zellij
+		dir = s.dir
+	default:
 		dir = s.term.Dir()
 	}
 	if s == a.files.pane && dir == a.files.followed {

@@ -228,6 +228,7 @@ type app struct {
 	// is the tab being timed.
 	readHold time.Duration
 	shown    shownTab
+	zellij   zellijFollow
 	// retryBase is the first wait before a lost SSH connection is tried again.
 	retryBase time.Duration
 

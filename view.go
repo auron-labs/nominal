@@ -55,6 +55,7 @@ func (a *app) viewIn(p *palette) {
 		a.applyTerminalPrefs()
 		a.applyTerminalTheme()
 		a.watchShown()
+		a.followZellij()
 		a.syncLoads()
 		follow(a, &a.git, "the git changes", readGit)
 		follow(a, &a.pitchfork, "the pitchfork project", readPitchfork)

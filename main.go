@@ -278,6 +278,7 @@ func (a *app) closeAll() {
 	a.stopLoads()
 	a.stopForwards()
 	a.closePreview()
+	a.zellij.stop()
 	for _, s := range a.sessions {
 		for _, t := range s.tabs {
 			for _, p := range t.panes {

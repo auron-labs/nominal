@@ -765,7 +765,7 @@ func (c *fakeCoreConn) Close() error {
 
 func TestCreateMuxRestartsAStaleCoreOnce(t *testing.T) {
 	f := &fakeCore{stale: true}
-	id, err := createMux(context.Background(), f, kindHerdrCore, "/home/dev", nil)
+	id, err := createMux(context.Background(), f, kindHerdrCore, "/home/dev")
 	if err != nil || id != "t1" || f.restarts != 1 || len(f.runs) != 2 {
 		t.Fatalf("id %q, err %v, %d restarts, %d starts", id, err, f.restarts, len(f.runs))
 	}
@@ -773,7 +773,7 @@ func TestCreateMuxRestartsAStaleCoreOnce(t *testing.T) {
 
 func TestCreateMuxReportsOtherRefusalsWithoutRestart(t *testing.T) {
 	f := &refusingCore{fakeCore: &fakeCore{}, err: &herdrError{Kind: "spawn_failed", Message: "cannot start"}}
-	if _, err := createMux(context.Background(), f, kindHerdrCore, "/home/dev", nil); err == nil || !strings.Contains(err.Error(), "cannot start") || f.restarts != 0 {
+	if _, err := createMux(context.Background(), f, kindHerdrCore, "/home/dev"); err == nil || !strings.Contains(err.Error(), "cannot start") || f.restarts != 0 {
 		t.Fatalf("err %v, %d restarts", err, f.restarts)
 	}
 }
