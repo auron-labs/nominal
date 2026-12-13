@@ -439,8 +439,9 @@ func (p *pane) close() {
 	if p.recon != nil {
 		p.recon.stop()
 	}
-	if p.sftp != nil {
-		_ = p.sftp.Close()
+	if c := p.sftp; c != nil {
+		// Close waits for the server's reply, which a silent connection never sends.
+		go func() { _ = c.Close() }()
 	}
 	if p.term != nil {
 		_ = p.term.Close()

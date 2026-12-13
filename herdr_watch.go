@@ -97,7 +97,7 @@ func (a *app) unwatchHerdr(pl place) {
 		return
 	}
 	hp.cancel()
-	hp.host.release()
+	go hp.host.release() // waits for a poll stuck on a silent connection
 	delete(a.herdr, key)
 }
 

@@ -273,7 +273,7 @@ func (a *app) unwatchMux(s *session) {
 		return
 	}
 	mp.cancel()
-	mp.host.release()
+	go mp.host.release() // waits for a listing stuck on a silent connection
 	delete(a.mux, key)
 }
 

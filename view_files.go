@@ -92,7 +92,7 @@ func (a *app) listFiles(s *pane, dir string) {
 			if s.files == nil && opened != nil {
 				if s.closed {
 					if sftpCon != nil {
-						_ = sftpCon.Close()
+						go func() { _ = sftpCon.Close() }() // waits for the server
 					}
 					return
 				}

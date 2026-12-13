@@ -14,7 +14,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
@@ -227,6 +229,129 @@ func echoShell(ch ssh.Channel, state *sshState) {
 
 func (s sshServer) remote() remote {
 	return remote{Name: "test", Host: "127.0.0.1", Port: s.addr.Port, User: "deploy", Auth: authPassword}
+}
+
+// stallable puts a proxy in front of the server. stall makes it stop passing
+// data on without closing anything, as a network that goes silent does, and
+// cut closes its connections.
+func (s sshServer) stallable(t *testing.T) (proxied sshServer, stall, cut func()) {
+	t.Helper()
+	target := s.addr.String()
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var (
+		stalled atomic.Bool
+		mu      sync.Mutex
+		conns   []net.Conn
+	)
+	pipe := func(dst, src net.Conn) {
+		buf := make([]byte, 32<<10)
+		for {
+			n, err := src.Read(buf)
+			if !stalled.Load() {
+				_, _ = dst.Write(buf[:n])
+			}
+			if err != nil {
+				return
+			}
+		}
+	}
+	go func() {
+		for {
+			client, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			server, err := (&net.Dialer{}).DialContext(context.Background(), "tcp", target)
+			if err != nil {
+				_ = client.Close()
+				return
+			}
+			mu.Lock()
+			conns = append(conns, client, server)
+			mu.Unlock()
+			go pipe(server, client)
+			go pipe(client, server)
+		}
+	}()
+	cut = func() {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, c := range conns {
+			_ = c.Close()
+		}
+	}
+	t.Cleanup(func() { _ = ln.Close(); cut() })
+	s.addr = ln.Addr().(*net.TCPAddr)
+	return s, func() { stalled.Store(true) }, cut
+}
+
+// returnsPromptly fails the test when fn waits on the stalled connection,
+// after cut lets it finish.
+func returnsPromptly(t *testing.T, cut, fn func()) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		fn()
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		cut()
+		<-done
+		t.Fatal("blocked on the silent connection")
+	}
+}
+
+func TestClosingASessionWithFilesDoesNotWaitForASilentServer(t *testing.T) {
+	a, tt := newTestApp(t)
+	server, stall, cut := startSSHServer(t, "hunter2").stallable(t)
+	r := addSavedRemote(t, a, server, "")
+	s := a.openSession(place{kind: placeRemote, remote: &r}, kindSSH, "~")
+	p := a.activePane()
+	t.Cleanup(a.closeAll)
+	waitFor(t, tt, func() bool { return p.status == statusConnected })
+	a.toggleFiles()
+	waitFor(t, tt, func() bool { return p.sftp != nil && !a.files.loading })
+
+	stall()
+	returnsPromptly(t, cut, func() { a.closeSession(s) })
+}
+
+func TestClosingAMirroredSessionDoesNotWaitForASilentServer(t *testing.T) {
+	for _, kind := range []string{kindHerdr, kindTmux} {
+		t.Run(kind, func(t *testing.T) {
+			a, tt := newTestApp(t)
+			server, stall, cut := startSSHServer(t, "hunter2").stallable(t)
+			r := addSavedRemote(t, a, server, "")
+			pl := place{kind: placeRemote, remote: &r}
+			s := a.openSession(pl, kind, "~")
+			t.Cleanup(a.closeAll)
+			var host herdrHost
+			if kind == kindHerdr {
+				host = a.herdr[pl.key()].host
+			} else {
+				host = a.mux[muxKey(s)].host
+			}
+			h := host.(*sshHerdr)
+			waitFor(t, tt, func() bool { return h.live.Load() != nil })
+
+			// The next poll opens a session on the connection and holds the
+			// host while it waits for an answer.
+			stall()
+			waitFor(t, tt, func() bool {
+				if h.mu.TryLock() {
+					h.mu.Unlock()
+					return false
+				}
+				return true
+			})
+			returnsPromptly(t, cut, func() { a.closeSession(s) })
+		})
+	}
 }
 
 func TestDialRemotePinsTheHostKey(t *testing.T) {
