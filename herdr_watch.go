@@ -146,6 +146,9 @@ func (a *app) pollHerdr(ctx, first context.Context, loaded func(error), key stri
 				hp.snap = snap
 			}
 			hp.err, hp.at, hp.home = err, at, home
+			if err != nil {
+				a.sandboxTrouble(hp.place.remote)
+			}
 			a.syncHerdr(key)
 		})
 		select {

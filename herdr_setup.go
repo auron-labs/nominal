@@ -150,12 +150,16 @@ func (a *app) newHerdrHost(pl place) herdrHost {
 	return a.herdrHostFor(pl)
 }
 
-// showSettingsPage shows a settings page, starting the checks the herdr page
-// shows.
+// showSettingsPage shows a settings page, starting the checks the herdr and
+// sandbox pages show.
 func (a *app) showSettingsPage(page settingsPage) {
 	a.settingsPage = page
-	if page == pageHerdr {
+	switch page {
+	case pageHerdr:
 		a.refreshHerdrSetup()
+	case pageSandboxes:
+		a.refreshSandboxPage()
+	case pageGeneral, pageAppearance, pageConnections, pageKeyboard, pageAbout:
 	}
 	a.changed()
 }

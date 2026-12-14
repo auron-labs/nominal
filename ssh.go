@@ -10,6 +10,7 @@ import (
 	"nominal/locales"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -72,6 +73,10 @@ func dialRemote(ctx context.Context, r remote, creds sshCredentials) (*dialed, e
 		HostKeyCallback: hostKeyCallback(r.HostKey, d),
 		Timeout:         dialTimeout,
 	}
+	// A server holds keys of several types: ask for the pinned one's first.
+	if key, _, _, _, err := ssh.ParseAuthorizedKey([]byte(r.HostKey)); err == nil {
+		config.HostKeyAlgorithms = hostKeyAlgorithms(key.Type())
+	}
 	addr := hostPort(r.Host, r.Port)
 	done := step(ctx, "tcp connect")
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
@@ -122,6 +127,17 @@ func hostKeyCallback(pinned string, d *dialed) ssh.HostKeyCallback {
 		}
 		return nil
 	}
+}
+
+// hostKeyAlgorithms are the algorithms to offer a server pinned to a key of
+// keyType: those of that type, then the others.
+func hostKeyAlgorithms(keyType string) []string {
+	first := []string{keyType}
+	if keyType == ssh.KeyAlgoRSA {
+		first = []string{ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256, ssh.KeyAlgoRSA}
+	}
+	others := slices.DeleteFunc(ssh.SupportedAlgorithms().HostKeys, func(algo string) bool { return slices.Contains(first, algo) })
+	return slices.Concat(first, others)
 }
 
 // keyTypeLabel shortens an SSH key algorithm for display: "ssh-ed25519" is

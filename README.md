@@ -97,6 +97,20 @@ PowerShell, cmd, Git Bash and WSL on Windows. Add any other shell in
   `~/.ssh`, or a running ssh-agent. Encrypted keys need the agent.
 - Closing an SSH tab whose command is still running asks first.
 
+### Cloud sandboxes
+
+Add a [boat.dev](https://boat.dev) API key in **Settings → Sandboxes**, then
+pick boat.dev in **New session**. Nominal creates the machine, installs
+herdr-core, adds it under Remotes and opens a session.
+
+- The key is stored in your OS keychain.
+- A sandbox runs until you delete it, including after you quit Nominal.
+  boat.dev's free trial does not allow that, so creating one needs a paid plan.
+- When a sandbox can't be reached, Nominal asks boat.dev why. A stopped one
+  reconnects once it is running again; a removed one can be cleared from
+  Nominal.
+- **Copy SSH command** signs in with a key Nominal keeps in its data folder.
+
 ### herdr
 
 A herdr session lists every herdr workspace under it in the sidebar and shows

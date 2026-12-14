@@ -52,6 +52,10 @@ var shortcutActions = []struct {
 	}},
 	{actCloseTab, locales.CloseTab, func(a *app) {
 		s := a.shownSession()
+		if s != nil && s.kind == kindSetup {
+			a.closeSession(s)
+			return
+		}
 		if s == nil || s.activeTab() == nil {
 			return
 		}

@@ -26,6 +26,9 @@ type newSessionDialog struct {
 	place  place
 	kind   string
 	folder string
+	// provider is set while the dialog describes a new sandbox of it, which
+	// name, environment and snapshot are.
+	provider, name, environment, snapshot string
 	// openButton is the primary button, which takes the focus when a place or
 	// what to run is chosen so that Enter opens.
 	openButton ui.Element
@@ -83,6 +86,7 @@ func (a *app) defaultTarget(target string) (place, string) {
 func (a *app) selectPlace(pl place) {
 	a.detectMux(pl)
 	d := &a.newSession
+	d.provider = ""
 	d.place, d.folder = pl, a.defaultFolder(pl)
 	options := a.kindOptions(pl)
 	i := max(0, slices.IndexFunc(options, func(o kindOption) bool { return o.isDefault }))
@@ -157,6 +161,13 @@ func (a *app) newSessionPlaces() (local, remotes []place) {
 // openFromDialog opens the chosen session and closes the dialog.
 func (a *app) openFromDialog() {
 	d := &a.newSession
+	if d.provider != "" {
+		if a.canCreateSandbox() {
+			d.open = false
+			a.createSandbox(d.provider, strings.TrimSpace(d.name), d.environment, d.snapshot)
+		}
+		return
+	}
 	folder := strings.TrimSpace(d.folder)
 	if folder == "" {
 		folder = homeFolder
@@ -220,6 +231,12 @@ func (a *app) placeList(p *palette) {
 							a.placeRow(p, pl)
 						}
 					}
+					if providers := a.sandboxProviders(); len(providers) > 0 {
+						ui.Text(locales.SettingsSandboxes()).Style(style.FontSize(textSize(11)), style.TextColor(p.textSubtle), style.SingleLine(true), style.Padding(10, 8, 4))
+						for _, provider := range providers {
+							a.providerRow(p, provider)
+						}
+					}
 				})
 			})
 		})
@@ -227,7 +244,7 @@ func (a *app) placeList(p *palette) {
 }
 
 func (a *app) placeRow(p *palette, pl place) {
-	selected := pl.key() == a.newSession.place.key()
+	selected := a.newSession.provider == "" && pl.key() == a.newSession.place.key()
 	row := ui.ButtonBase().Key(pl.key()).Style(style.Height(32), style.NoShrink(true), style.Padding(0, 8), style.Gap(8), style.Align(style.Center), style.Radius(radiusSm), style.Hover(style.Background(p.hover))).Label(pl.label()).AccessSelected(selected)
 	if selected {
 		row.Style(style.Background(p.raised))
@@ -241,7 +258,7 @@ func (a *app) placeRow(p *palette, pl place) {
 		color = p.text
 	}
 	row.Children(func() {
-		ui.Icon(placeIcon(pl)).Style(style.Width(14), style.Height(14), style.TextColor(color), style.NoShrink(true))
+		ui.Icon(a.placeIcon(pl)).Style(style.Width(14), style.Height(14), style.TextColor(color), style.NoShrink(true))
 		ui.Text(pl.label()).Style(style.FontSize(textSize(13)), style.TextColor(color), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		if r := pl.remote; r != nil && r.Label != "" {
 			labelChip(p, r.Label)
@@ -255,21 +272,33 @@ func (a *app) newSessionDetail(p *palette) {
 	d := &a.newSession
 	ui.ScrollView().Key("detail").TrackScroll(a.scrollFor("new-session-detail")).Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 		ui.Column().Style(style.Padding(16, 12), style.Gap(16)).Children(func() {
-			a.dynamic(func() {
-				ui.Row().Style(style.Padding(0, 10), style.Gap(8), style.Align(style.Center)).Children(func() {
-					ui.Text(d.place.label()).Style(style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true), style.NoShrink(true))
-					ui.Text(a.placeCaption(d.place)).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-				})
-				a.kindGroups(p)
+			keyed(a, func() string { return d.provider }, func(provider string) {
+				if provider != "" {
+					a.sandboxForm(p, provider)
+					return
+				}
+				a.placeForm(p)
 			})
-			ui.Row().Style(style.Padding(0, 10), style.Gap(10), style.Align(style.Center)).Children(func() {
-				caption := ui.Text(locales.FieldFolder()).Style(style.FontSize(textSize(11)), style.FontWeight(500), style.TextColor(p.textMuted))
-				ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
-					in := inlineInput(p, "folder", lucide.Folder(), mirror(a, &d.folder), 32)
-					in.LabelledBy(caption)
-					in.OnSubmit(func() { a.openFromDialog() })
-				})
-			})
+		})
+	})
+}
+
+// placeForm is what to open at the chosen place, and in which folder.
+func (a *app) placeForm(p *palette) {
+	d := &a.newSession
+	a.dynamic(func() {
+		ui.Row().Style(style.Padding(0, 10), style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(d.place.label()).Style(style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true), style.NoShrink(true))
+			ui.Text(a.placeCaption(d.place)).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+		})
+		a.kindGroups(p)
+	})
+	ui.Row().Style(style.Padding(0, 10), style.Gap(10), style.Align(style.Center)).Children(func() {
+		caption := ui.Text(locales.FieldFolder()).Style(style.FontSize(textSize(11)), style.FontWeight(500), style.TextColor(p.textMuted))
+		ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+			in := inlineInput(p, "folder", lucide.Folder(), mirror(a, &d.folder), 32)
+			in.LabelledBy(caption)
+			in.OnSubmit(func() { a.openFromDialog() })
 		})
 	})
 }
@@ -398,12 +427,16 @@ func (a *app) newSessionFooter(p *palette) {
 			d.open = false
 		}))
 		action := live(a, func() string {
+			if d.provider != "" {
+				return locales.CreateSandbox()
+			}
 			options := a.kindOptions(d.place)
 			i := max(0, slices.IndexFunc(options, func(o kindOption) bool { return o.kind == d.kind }))
 			return options[i].action
 		})
 		b := components.Button("", components.ButtonPrimary).Key("open").Label(action).Style(style.Height(32), style.Padding(0, 16), style.Gap(6), style.Align(style.Center))
 		b.Ref(&d.openButton)
+		b.Disabled(live(a, func() bool { return d.provider != "" && !a.canCreateSandbox() }))
 		b.Children(func() {
 			ui.Text(action).Style(style.FontSize(textSize(11)), style.FontWeight(500), style.SingleLine(true))
 		})

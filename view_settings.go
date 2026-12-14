@@ -16,6 +16,7 @@ const (
 	pageGeneral settingsPage = iota
 	pageAppearance
 	pageConnections
+	pageSandboxes
 	pageHerdr
 	pageKeyboard
 	pageAbout
@@ -36,6 +37,7 @@ var settingsNav = []struct {
 	{pageGeneral, lucide.SlidersHorizontal, locales.SettingsGeneral},
 	{pageAppearance, lucide.Palette, locales.Appearance},
 	{pageConnections, lucide.Plug, locales.SettingsConnections},
+	{pageSandboxes, lucide.Cloud, locales.SettingsSandboxes},
 	{pageHerdr, lucide.Bot, locales.SettingsHerdr},
 	{pageKeyboard, lucide.Keyboard, locales.SettingsKeyboard},
 	{pageAbout, lucide.Info, locales.SettingsAbout},
@@ -65,6 +67,8 @@ func (a *app) settings(p *palette) {
 						a.appearancePage(p)
 					case pageConnections:
 						a.connectionsPage(p)
+					case pageSandboxes:
+						a.sandboxesPage(p)
 					case pageKeyboard:
 						a.keyboardPage(p)
 					case pageHerdr:

@@ -178,6 +178,7 @@ func (a *app) start(p *pane) {
 					a.remoteErr[r.ID] = p.failure
 				}
 				log.Printf("connect %s: %v", label, err)
+				a.sandboxTrouble(p.remote())
 				if p.recon != nil {
 					a.connectionLost(p, p.failure, transient(err))
 				}

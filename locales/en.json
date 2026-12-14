@@ -1247,5 +1247,375 @@
         "example": "3"
       }
     }
+  },
+  "settingsSandboxes": "Sandboxes",
+  "sandboxProviderCaption": "Cloud sandboxes you can create from New session.",
+  "sandboxKeyVerified": "API key verified",
+  "sandboxNotConnected": "Not connected",
+  "sandboxCheckingKey": "Checking the API key…",
+  "sandboxKeyRejected": "{provider} rejected this key. Check that you copied all of it.",
+  "@sandboxKeyRejected": {
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "boat.dev"
+      }
+    }
+  },
+  "apiKey": "API key",
+  "apiKeyOf": "{provider} API key",
+  "@apiKeyOf": {
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "boat.dev"
+      }
+    }
+  },
+  "apiKeyCaption": "Kept in your computer’s keychain.",
+  "replaceKey": "Replace…",
+  "saveKey": "Save key",
+  "showKey": "Show key",
+  "hideKey": "Hide key",
+  "fieldEnvironment": "Environment",
+  "environmentCaption": "Where new sandboxes are created.",
+  "fieldSnapshot": "Base snapshot",
+  "snapshotCaption": "The snapshot new sandboxes start from.",
+  "defaultEnvironment": "default",
+  "baseImage": "base",
+  "yourSandboxes": "Your sandboxes",
+  "sandboxesKeepRunning": "They keep running after you close their tabs or quit Nominal.",
+  "newSandbox": "New sandbox",
+  "noSandboxes": "No sandboxes yet.",
+  "sandboxesNeedKey": "Add a working API key to create your first sandbox.",
+  "columnSandbox": "Sandbox",
+  "columnCreated": "Created",
+  "openSandbox": "Open {name}",
+  "@openSandbox": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "boat-heron"
+      }
+    }
+  },
+  "deleteSandboxNamed": "Delete {name}",
+  "@deleteSandboxNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "boat-heron"
+      }
+    }
+  },
+  "sandboxDeleting": "Deleting…",
+  "sandboxRemovedState": "Removed",
+  "sandboxStoppedState": "Stopped",
+  "sandboxStartingState": "Starting",
+  "sandboxNotSetUp": "Not set up",
+  "justNow": "Just now",
+  "minutesAgo": "{count, plural, one {# minute ago} other {# minutes ago}}",
+  "@minutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "hoursAgo": "{count, plural, one {# hour ago} other {# hours ago}}",
+  "@hoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "yesterday": "Yesterday",
+  "daysAgo": "{count, plural, one {# day ago} other {# days ago}}",
+  "@daysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "sandboxCreates": "Creates the machine, installs herdr-core, adds it under Remotes and opens a session. It runs until you delete it.",
+  "sandboxNeedsKey": "Add your {provider} API key to create sandboxes",
+  "@sandboxNeedsKey": {
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "boat.dev"
+      }
+    }
+  },
+  "openSandboxSettings": "Open Sandbox settings",
+  "sandboxNameTaken": "That name is already in use.",
+  "createSandbox": "Create sandbox",
+  "sandboxActions": "Actions for {name}",
+  "@sandboxActions": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "boat-heron"
+      }
+    }
+  },
+  "newSessionOn": "New session on {name}",
+  "@newSessionOn": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "boat-heron"
+      }
+    }
+  },
+  "copySshCommand": "Copy SSH command",
+  "sandboxSettings": "Sandbox settings",
+  "deleteSandboxMenu": "Delete sandbox…",
+  "deleteSandbox": "Delete sandbox",
+  "deleteSandboxTitle": "Delete \"{name}\"?",
+  "@deleteSandboxTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "boat-heron"
+      }
+    }
+  },
+  "deleteSandboxMessage": "The machine is destroyed on {provider}, removed from Remotes and its tabs close. Anything saved only on the sandbox is lost.",
+  "@deleteSandboxMessage": {
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "boat.dev"
+      }
+    }
+  },
+  "sandboxDeleteFailed": "Could not delete {name}: {reason}",
+  "@sandboxDeleteFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "boat-heron"
+      },
+      "reason": {
+        "type": "String",
+        "example": "timed out"
+      }
+    }
+  },
+  "sandboxCaption": "{provider} sandbox",
+  "@sandboxCaption": {
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "boat.dev"
+      }
+    }
+  },
+  "sandboxRemovedTitle": "{name} was removed from {provider}",
+  "@sandboxRemovedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "boat-heron"
+      },
+      "provider": {
+        "type": "String",
+        "example": "boat.dev"
+      }
+    }
+  },
+  "sandboxRemovedMessage": "The machine no longer exists, so it can’t be reconnected.",
+  "removeFromNominal": "Remove from Nominal",
+  "sandboxStoppedTitle": "{name} is stopped on {provider}",
+  "@sandboxStoppedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "boat-heron"
+      },
+      "provider": {
+        "type": "String",
+        "example": "boat.dev"
+      }
+    }
+  },
+  "sandboxStoppedMessage": "Start it on {provider}. It reconnects once it is running.",
+  "@sandboxStoppedMessage": {
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "boat.dev"
+      }
+    }
+  },
+  "sandboxStartingTitle": "{name} is starting on {provider}",
+  "@sandboxStartingTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "boat-heron"
+      },
+      "provider": {
+        "type": "String",
+        "example": "boat.dev"
+      }
+    }
+  },
+  "sandboxReconnects": "It reconnects once it is running.",
+  "checkAgain": "Check again",
+  "setupTab": "Setup",
+  "settingUp": "Setting up",
+  "setupFailed": "Setup failed",
+  "settingUpName": "Setting up {name}",
+  "@settingUpName": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "boat-heron"
+      }
+    }
+  },
+  "sandboxNotReady": "{name} isn’t ready",
+  "@sandboxNotReady": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "boat-heron"
+      }
+    }
+  },
+  "sandboxMeta": "{provider}  ·  environment {environment}  ·  base snapshot {snapshot}",
+  "@sandboxMeta": {
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "boat.dev"
+      },
+      "environment": {
+        "type": "String",
+        "example": "default"
+      },
+      "snapshot": {
+        "type": "String",
+        "example": "base"
+      }
+    }
+  },
+  "stepCreate": "Create machine",
+  "stepConnect": "Connect over SSH",
+  "stepInstall": "Install herdr-core",
+  "stepAddRemote": "Add to Remotes",
+  "stepOpen": "Open session",
+  "stepCreating": "Creating machine",
+  "stepConnecting": "Connecting over SSH",
+  "stepInstalling": "Installing herdr-core",
+  "stepAdding": "Adding to Remotes",
+  "stepOpening": "Opening session",
+  "stepCreateFailed": "Machine not created",
+  "stepConnectFailed": "Could not connect",
+  "stepInstallFailed": "herdr-core not installed",
+  "stepAddRemoteFailed": "Not added to Remotes",
+  "stepOpenFailed": "Session not opened",
+  "waiting": "Waiting",
+  "seconds": "{count} s",
+  "@seconds": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "18"
+      }
+    }
+  },
+  "failedAfter": "Failed after {duration}",
+  "@failedAfter": {
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "6 s"
+      }
+    }
+  },
+  "setupCarriesOn": "Setup carries on if you switch to another session.",
+  "cancelAndDelete": "Cancel and delete",
+  "sandboxStillRunning": "The machine is still running on {provider}. Delete it if you don’t plan to fix it.",
+  "@sandboxStillRunning": {
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "boat.dev"
+      }
+    }
+  },
+  "retryInstall": "Retry install",
+  "openSshShellButton": "Open SSH shell",
+  "discard": "Discard",
+  "sandboxSetupFailed": "{name} could not be set up",
+  "@sandboxSetupFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "boat-heron"
+      }
+    }
+  },
+  "sandboxCreateFailed": "{provider} couldn’t create the machine: {reason}",
+  "@sandboxCreateFailed": {
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "boat.dev"
+      },
+      "reason": {
+        "type": "String",
+        "example": "trial_auto_stop_required"
+      }
+    }
+  },
+  "sandboxStartFailed": "{name} didn’t start: {reason}",
+  "@sandboxStartFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "boat-heron"
+      },
+      "reason": {
+        "type": "String",
+        "example": "timed out"
+      }
+    }
+  },
+  "sandboxConnectFailed": "Could not connect to the sandbox: {detail}",
+  "@sandboxConnectFailed": {
+    "placeholders": {
+      "detail": {
+        "type": "String",
+        "example": "connection refused"
+      }
+    }
+  },
+  "sandboxCurlMissing": "herdr-core couldn’t be installed because curl is missing from the sandbox.",
+  "sandboxInstallFailed": "herdr-core couldn’t be installed: {reason}",
+  "@sandboxInstallFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "no space left on device"
+      }
+    }
+  },
+  "sandboxAddFailed": "Could not add the sandbox to Remotes: {reason}",
+  "@sandboxAddFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "database is locked"
+      }
+    }
   }
 }

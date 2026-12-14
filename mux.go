@@ -381,6 +381,9 @@ func (a *app) muxListed(key, kind string, mp *muxPlace, home string, items []mux
 				a.syncMuxSession(s)
 			}
 		}
+		if i := slices.IndexFunc(a.sessions, func(s *session) bool { return muxKey(s) == key }); err != nil && i >= 0 {
+			a.sandboxTrouble(a.sessions[i].place.remote)
+		}
 		if kind == kindHerdrCore {
 			a.notifyAgents(&mp.attention, func(s *session) bool { return muxKey(s) == key })
 			if i := slices.IndexFunc(a.sessions, func(s *session) bool { return muxKey(s) == key }); err == nil && i >= 0 {

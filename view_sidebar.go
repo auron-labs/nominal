@@ -85,7 +85,11 @@ func (a *app) sidebar(p *palette) {
 			keyed(a, a.sidebarShape, func(string) {
 				ui.Column().Style(style.Gap(2)).Children(func() {
 					for _, g := range a.placeGroups() {
-						a.dynamic(func() { a.placeHeader(p, g.place) })
+						if _, ok := a.sandboxOf(g.place); ok {
+							a.sandboxHeader(p, g.place)
+						} else {
+							a.dynamic(func() { a.placeHeader(p, g.place) })
+						}
 						for _, s := range g.sessions {
 							a.sessionRow(p, s)
 							switch s.kind {
@@ -111,6 +115,9 @@ func (a *app) sidebarShape() string {
 	var b strings.Builder
 	for _, g := range a.placeGroups() {
 		b.WriteString("\x00p" + g.place.key())
+		if _, ok := a.sandboxOf(g.place); ok {
+			b.WriteString("\x00sandbox")
+		}
 		for _, s := range g.sessions {
 			b.WriteString("\x00s" + strconv.Itoa(s.id))
 			switch hp, mp := a.herdr[s.place.key()], a.mux[muxKey(s)]; {
@@ -231,6 +238,10 @@ func (a *app) sessionRow(p *palette, s *session) {
 		a.selectSession(s)
 	}))
 	menu := func(m *ui.Menu) {
+		if s.kind == kindSetup {
+			m.Item(locales.CloseTab()).OnClick(a.act(func() { a.closeSession(s) }))
+			return
+		}
 		m.Item(locales.NewTab()).OnClick(a.act(func() {
 			a.selectSession(s)
 			a.newTab(s)
@@ -275,6 +286,10 @@ func (a *app) sessionRow(p *palette, s *session) {
 // sessionMarks are the marks trailing a session's row: muted, its alerts, and
 // its state.
 func (a *app) sessionMarks(p *palette, s *session) {
+	if s.kind == kindSetup {
+		setupMark(p, s.setup)
+		return
+	}
 	if s.muted {
 		mutedMark(p)
 	}
@@ -316,6 +331,9 @@ func muteLabel(muted bool) string {
 // sessionSubtitle is what the session runs and where, or how many terminals
 // it has.
 func (a *app) sessionSubtitle(s *session) string {
+	if s.kind == kindSetup {
+		return setupSummary(s.setup)
+	}
 	if s.kind == kindHerdr {
 		return a.herdrSubtitle(s)
 	}

@@ -92,6 +92,8 @@ func distroIcon(distro string, fallback *ui.SVG) *ui.SVG {
 // sessionIcon is the icon of a session's row and tabs.
 func (a *app) sessionIcon(s *session) *ui.SVG {
 	switch {
+	case s.kind == kindSetup:
+		return lucide.Boxes()
 	case s.kind == kindHerdr:
 		return lucide.Bot()
 	case isMux(s.kind):

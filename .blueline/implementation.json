@@ -29,18 +29,18 @@
     {
       "design": "Main.ble",
       "node": "frame-1",
-      "designHash": "5226bf981fc917957ddab435e441fd69c06a0a9eaf0a96e4ebf08f32822f8ee8",
+      "designHash": "170f66db5de514b538778ae4ffd8749c9e752946947917949b6b2ea1cce15f5f",
       "code": [
         {
           "path": "view_settings_connections.go",
-          "hash": "d3d2ab07bb524e8f625cb43b1511effcdace5e14455556e01a92454f0fe7ec22"
+          "hash": "657d8a7111058a2143102043022041f75001a2b8167aaaf5fd7407fd1935d246"
         },
         {
           "path": "view_settings.go",
-          "hash": "7b67461b54d45397b936af75a6471b3f5c386a5c49bb021eb2e3ed896c7ee6ac"
+          "hash": "ddaeee6101fec65be92a7b9b58d96f6e1e00470078f6649ec24f093e08b1b04f"
         }
       ],
-      "stampedAt": "2026-12-09T03:27:02Z"
+      "stampedAt": "2026-12-14T22:47:09Z"
     },
     {
       "design": "Main.ble",
@@ -109,26 +109,26 @@
     {
       "design": "Main.ble",
       "node": "frame-510",
-      "designHash": "feda21b02b04f5522aee475bd53cc3e45e69c699701c6d2eef4822ff8b7054c9",
+      "designHash": "69a38bd75c83a8d1319401a856bec52c3be01a24f114302b7ca3901b5094819e",
       "code": [
         {
           "path": "view_new_session.go",
-          "hash": "f0d3eb0d90df12bfb54895a5b3ae5c282253c124594d3a3ea675aabf428053af"
+          "hash": "49f9331a6d022e40f9320feb0d831ba63183474913b44f3b9aae100a9848360e"
         }
       ],
-      "stampedAt": "2026-12-09T02:06:06Z"
+      "stampedAt": "2026-12-14T22:47:09Z"
     },
     {
       "design": "Main.ble",
       "node": "frame-656",
-      "designHash": "9bf32a88c764f31e17ae2cddcaa16f5fe806bf53dded8e397cb5cc17f95d0575",
+      "designHash": "1b5eb18e44210f1533be67cb1990930ea5275158f386d8728d1baada4bce12e6",
       "code": [
         {
           "path": "view_new_session.go",
-          "hash": "f0d3eb0d90df12bfb54895a5b3ae5c282253c124594d3a3ea675aabf428053af"
+          "hash": "49f9331a6d022e40f9320feb0d831ba63183474913b44f3b9aae100a9848360e"
         }
       ],
-      "stampedAt": "2026-12-09T02:06:06Z"
+      "stampedAt": "2026-12-14T22:47:09Z"
     },
     {
       "design": "Main.ble",
@@ -157,18 +157,18 @@
     {
       "design": "Main.ble",
       "node": "frame-1214",
-      "designHash": "aec74ff95e8c35bf7516abe065e1437c1e05126e38352a7b5fa52a376b9ac125",
+      "designHash": "4a79e0da6dc089a40fd1ed54f8f988e0f3c71ec8ae6db32a582472febd490ed0",
       "code": [
         {
           "path": "view_settings_general.go",
-          "hash": "1e63bee68a213e50461154b7c5a3947aadf0de42cdb279b7d9caa0e27bfa3038"
+          "hash": "bd6a3ecb40bac4fb73648f7eba4d175ececde612b1430430413cb8cb291a89e3"
         },
         {
           "path": "view_settings.go",
-          "hash": "7b67461b54d45397b936af75a6471b3f5c386a5c49bb021eb2e3ed896c7ee6ac"
+          "hash": "ddaeee6101fec65be92a7b9b58d96f6e1e00470078f6649ec24f093e08b1b04f"
         }
       ],
-      "stampedAt": "2026-12-09T03:27:05Z"
+      "stampedAt": "2026-12-14T22:47:09Z"
     },
     {
       "design": "Main.ble",
@@ -189,50 +189,50 @@
     {
       "design": "Main.ble",
       "node": "frame-1446",
-      "designHash": "cae0c393090c13c3fdf7be0a6f5ade4f49515ddc8ebaf29ba4054afc100df1f3",
+      "designHash": "ceaea821bcdf38aa8bc86aa0a1aa0f375ab94834d3d5ce69ab616b557fffbe29",
       "code": [
         {
           "path": "view_settings_herdr.go",
-          "hash": "c5145c4d779fcb7282fd550af3653d073bc37dc977eb8137d24b4be406c260bb"
+          "hash": "7b3f467b57a78f5f976215e949c77d469b00251850d5ec6daed86d372d4c6749"
         },
         {
           "path": "view_settings.go",
-          "hash": "7b67461b54d45397b936af75a6471b3f5c386a5c49bb021eb2e3ed896c7ee6ac"
+          "hash": "ddaeee6101fec65be92a7b9b58d96f6e1e00470078f6649ec24f093e08b1b04f"
         }
       ],
-      "stampedAt": "2026-12-09T03:27:06Z"
+      "stampedAt": "2026-12-14T22:47:09Z"
     },
     {
       "design": "Main.ble",
       "node": "frame-1564",
-      "designHash": "5a18af2cf2c27da070baf58daf8e2421f870d512dde7f51aaebf84feea20d306",
+      "designHash": "0fb520a470c8eaa373d558e8103f91cb3332e28e1f561ef01aadcdd29d88ef8b",
       "code": [
         {
           "path": "view_settings_keyboard.go",
-          "hash": "a5f53f0c0724e221f04ec5042f7a18ccf370c8985cd10b92b34bebc823ba9b22"
+          "hash": "2d7a792ec33b872ccccc84041b642ed398d5994b1332357b7f5b3fd4552f7c4c"
         },
         {
           "path": "view_settings.go",
-          "hash": "7b67461b54d45397b936af75a6471b3f5c386a5c49bb021eb2e3ed896c7ee6ac"
+          "hash": "ddaeee6101fec65be92a7b9b58d96f6e1e00470078f6649ec24f093e08b1b04f"
         }
       ],
-      "stampedAt": "2026-12-09T03:27:06Z"
+      "stampedAt": "2026-12-14T22:47:09Z"
     },
     {
       "design": "Main.ble",
       "node": "frame-1688",
-      "designHash": "36acafb38616c065eb8c91f45b6e564c1fcc0f4a986ca9650d785a2345402c12",
+      "designHash": "067278f1aa5ced6f9c705b09b8f5eaf9428fa3ec3d787f6009552d795dd921e1",
       "code": [
         {
           "path": "view_settings_about.go",
-          "hash": "d3e2f9774c948d81c9f861f8bdac999a220b92a0b990e7646aefa83bd089f0fd"
+          "hash": "b711b388cf7ff2b49ca000f1e7e551cba63dac3ac97df05942f9bac0c6a598ac"
         },
         {
           "path": "view_settings.go",
-          "hash": "7b67461b54d45397b936af75a6471b3f5c386a5c49bb021eb2e3ed896c7ee6ac"
+          "hash": "ddaeee6101fec65be92a7b9b58d96f6e1e00470078f6649ec24f093e08b1b04f"
         }
       ],
-      "stampedAt": "2026-12-09T03:27:07Z"
+      "stampedAt": "2026-12-14T22:47:09Z"
     },
     {
       "design": "Main.ble",
@@ -629,18 +629,18 @@
     {
       "design": "Main.ble",
       "node": "frame-3",
-      "designHash": "f2ccc0693736c068d20d1b324d36a71677001ab8063ab780192cb5b4510557c6",
+      "designHash": "ff057312c05fa3b41dfd9936e08d0c3c1765df56bf95ab97c43ed4f19f0bdb71",
       "code": [
         {
           "path": "view_settings.go",
-          "hash": "7b67461b54d45397b936af75a6471b3f5c386a5c49bb021eb2e3ed896c7ee6ac"
+          "hash": "ddaeee6101fec65be92a7b9b58d96f6e1e00470078f6649ec24f093e08b1b04f"
         },
         {
           "path": "view_settings_connections.go",
-          "hash": "d3d2ab07bb524e8f625cb43b1511effcdace5e14455556e01a92454f0fe7ec22"
+          "hash": "657d8a7111058a2143102043022041f75001a2b8167aaaf5fd7407fd1935d246"
         }
       ],
-      "stampedAt": "2026-12-09T03:27:18Z"
+      "stampedAt": "2026-12-14T22:47:09Z"
     },
     {
       "design": "Main.ble",
@@ -677,6 +677,142 @@
         }
       ],
       "stampedAt": "2026-12-09T03:27:20Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-469",
+      "designHash": "781c25d12346b90275aba872aca2a3fdff72006a360f708beef63b9ff27411c6",
+      "code": [
+        {
+          "path": "view_settings_sandboxes.go",
+          "hash": "58e21890f655e404a950da41aa239500ea44d7dd4c2f6ce9285fc416e0157f82"
+        },
+        {
+          "path": "view_settings.go",
+          "hash": "ddaeee6101fec65be92a7b9b58d96f6e1e00470078f6649ec24f093e08b1b04f"
+        }
+      ],
+      "stampedAt": "2026-12-14T22:46:56Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-522",
+      "designHash": "c695661dcc5943ec92144b0c0672e2dedfad79889dd7dca3e91401646434e0f0",
+      "code": [
+        {
+          "path": "view_settings_sandboxes.go",
+          "hash": "58e21890f655e404a950da41aa239500ea44d7dd4c2f6ce9285fc416e0157f82"
+        }
+      ],
+      "stampedAt": "2026-12-14T22:46:56Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-560",
+      "designHash": "89e00c89fbfd9551569f17972b66dab93f21434cde53e56b375788cab6068b25",
+      "code": [
+        {
+          "path": "view_new_session.go",
+          "hash": "49f9331a6d022e40f9320feb0d831ba63183474913b44f3b9aae100a9848360e"
+        },
+        {
+          "path": "view_sandbox.go",
+          "hash": "0cfe9c23a6bec83d7b77047bfb9fc959ccfbadcda9122f8dd7212b2b311adde8"
+        }
+      ],
+      "stampedAt": "2026-12-14T22:46:56Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-581",
+      "designHash": "9471a878a42553aa3f3991c22d22809cf023f92a1b1a114359627336e12465bb",
+      "code": [
+        {
+          "path": "view_new_session.go",
+          "hash": "49f9331a6d022e40f9320feb0d831ba63183474913b44f3b9aae100a9848360e"
+        },
+        {
+          "path": "view_sandbox.go",
+          "hash": "0cfe9c23a6bec83d7b77047bfb9fc959ccfbadcda9122f8dd7212b2b311adde8"
+        }
+      ],
+      "stampedAt": "2026-12-14T22:46:56Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-602",
+      "designHash": "d293351fffb61cf45534a29b316db882356ffcae1b4be8a6e2efe02b7f631b12",
+      "code": [
+        {
+          "path": "view_sidebar.go",
+          "hash": "3dc1ccabb5273a580972985f826f259a7c857c0874250503143f5de10e97e793"
+        },
+        {
+          "path": "view_sandbox.go",
+          "hash": "0cfe9c23a6bec83d7b77047bfb9fc959ccfbadcda9122f8dd7212b2b311adde8"
+        }
+      ],
+      "stampedAt": "2026-12-14T22:46:56Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-629",
+      "designHash": "b89abf9432188124aeddd8a68b6fe7278fec754b47a35f2ecf5d63287aae3ac5",
+      "code": [
+        {
+          "path": "view_sandbox.go",
+          "hash": "0cfe9c23a6bec83d7b77047bfb9fc959ccfbadcda9122f8dd7212b2b311adde8"
+        },
+        {
+          "path": "sandbox_setup.go",
+          "hash": "16cef211ecc35568f1af0399bd8c352e237c1d8731dcd59de713672784d4ca9b"
+        },
+        {
+          "path": "view.go",
+          "hash": "d9686c1868f3b5294c23cb79d4f38a6fffcf8fc9201b35c8f14511540db3cbc5"
+        }
+      ],
+      "stampedAt": "2026-12-14T22:46:56Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-661",
+      "designHash": "37d81bc8d71e71618cffabf32a345206779ace5d42d26d9bfd8aa301c216b0a5",
+      "code": [
+        {
+          "path": "view_sandbox.go",
+          "hash": "0cfe9c23a6bec83d7b77047bfb9fc959ccfbadcda9122f8dd7212b2b311adde8"
+        },
+        {
+          "path": "sandbox_setup.go",
+          "hash": "16cef211ecc35568f1af0399bd8c352e237c1d8731dcd59de713672784d4ca9b"
+        }
+      ],
+      "stampedAt": "2026-12-14T22:46:56Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-708",
+      "designHash": "9ae8e41785e8e310b769dee8bd70c3c477d14536058e44a76112dad707b94155",
+      "code": [
+        {
+          "path": "view_sandbox.go",
+          "hash": "0cfe9c23a6bec83d7b77047bfb9fc959ccfbadcda9122f8dd7212b2b311adde8"
+        }
+      ],
+      "stampedAt": "2026-12-14T22:46:56Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-722",
+      "designHash": "2446ab477824e252f1dc91f1902d8e6ab300e9afa5720a7fcc1841c16a784180",
+      "code": [
+        {
+          "path": "view_sandbox.go",
+          "hash": "0cfe9c23a6bec83d7b77047bfb9fc959ccfbadcda9122f8dd7212b2b311adde8"
+        }
+      ],
+      "stampedAt": "2026-12-14T22:46:56Z"
     }
   ],
   "ignore": {

@@ -40,6 +40,11 @@ func (a *app) connectionLost(p *pane, cause string, retry bool) {
 	}
 	r.stop()
 	p.status, p.failure, p.command = statusFailed, cause, commandRun{}
+	a.sandboxTrouble(p.remote())
+	// A machine that is gone is not worth another try.
+	if a.sandboxHealthOf(p.session.place) == sandboxRemoved {
+		return
+	}
 	if !retry {
 		return
 	}

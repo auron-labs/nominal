@@ -71,7 +71,11 @@ func (a *app) viewIn(p *palette) {
 			a.titleBar(p)
 			a.when(func() bool { return a.settingsOpen }, func() { a.settings(p) }, func() {
 				keyed(a, func() *session { return a.selected }, func(s *session) {
-					if s != nil {
+					switch {
+					case s == nil:
+					case s.kind == kindSetup:
+						a.setupTabs(p, s)
+					default:
 						a.tabBar(p, s)
 					}
 				})
@@ -156,11 +160,16 @@ func (a *app) titleBar(p *palette) {
 				ui.Text(locales.Settings()).Style(style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true)).Role(ui.RoleHeading)
 			})
 			a.when(func() bool { return a.selected != nil && !a.settingsOpen }, func() {
-				ui.Text(live(a, func() string { return a.selected.title() })).Style(style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleHeading)
+				ui.Text(live(a, func() string {
+					if a.selected.kind == kindSetup {
+						return a.selected.place.label()
+					}
+					return a.selected.title()
+				})).Style(style.FontSize(textSize(13)), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleHeading)
 				ui.Text(live(a, func() string { return a.sessionCaption(a.selected) })).Style(style.FontSize(textSize(11)), style.TextColor(p.textMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 			})
 		})
-		a.when(func() bool { return a.selected != nil && !a.settingsOpen }, func() {
+		a.when(func() bool { return a.selected != nil && a.selected.kind != kindSetup && !a.settingsOpen }, func() {
 			ui.Row().Style(style.NoShrink(true), style.Height(28), style.Gap(8), style.Margin(0, right, 0, 0)).Children(func() {
 				a.when(func() bool { return a.selected.kind == kindHerdr }, func() { a.viewSwitch(p) })
 				a.pitchforkButton(p)
@@ -176,6 +185,9 @@ func (a *app) titleBar(p *palette) {
 
 // sessionCaption is the title bar's line under the session's name.
 func (a *app) sessionCaption(s *session) string {
+	if s.kind == kindSetup {
+		return locales.SandboxCaption(providerName(s.setup.record.Provider))
+	}
 	if s.kind == kindHerdr {
 		return a.herdrCaption(s)
 	}
@@ -428,25 +440,40 @@ func (a *app) panel(p *palette) {
 		a.when(func() bool { return a.selected == nil }, func() {
 			a.emptyState(p)
 		}, func() {
-			a.when(func() bool { return a.selected.activeTab() == nil }, func() {
-				a.dynamic(func() {
-					if isMux(a.selected.kind) {
-						a.muxEmpty(p, a.selected)
-					} else {
-						a.herdrEmpty(p, a.selected)
+			a.when(func() bool { return a.selected.kind == kindSetup }, func() {
+				keyed(a, func() *session { return a.selected }, func(s *session) {
+					if s != nil && s.setup != nil {
+						a.setupView(p, s)
 					}
 				})
 			}, func() {
-				a.when(func() bool { return a.finding.Get() }, a.findBar)
-				ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
-					a.panes(p)
-					a.when(func() bool { return a.filesOpen }, func() { a.filesView(p) }, func() {
-						a.when(func() bool { return a.gitOpen }, func() { a.gitView(p) })
-					})
-				})
-				a.statusBar(p)
+				a.sessionPanel(p)
+				a.sandboxCard(p)
 			})
 		})
+	})
+}
+
+// sessionPanel is the shown session's terminals with the status bar, or what it
+// waits for.
+func (a *app) sessionPanel(p *palette) {
+	a.when(func() bool { return a.selected.activeTab() == nil }, func() {
+		a.dynamic(func() {
+			if isMux(a.selected.kind) {
+				a.muxEmpty(p, a.selected)
+			} else {
+				a.herdrEmpty(p, a.selected)
+			}
+		})
+	}, func() {
+		a.when(func() bool { return a.finding.Get() }, a.findBar)
+		ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+			a.panes(p)
+			a.when(func() bool { return a.filesOpen }, func() { a.filesView(p) }, func() {
+				a.when(func() bool { return a.gitOpen }, func() { a.gitView(p) })
+			})
+		})
+		a.statusBar(p)
 	})
 }
 

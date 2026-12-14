@@ -187,6 +187,12 @@ func (a *app) removeRemote(r remote) {
 		}
 		a.remotes = slices.DeleteFunc(a.remotes, func(o remote) bool { return o.ID == r.ID })
 		delete(a.remoteErr, r.ID)
+		// A sandbox whose remote was removed stays, to be set up again or deleted.
+		for i := range a.sbx.list {
+			if a.sbx.list[i].RemoteID == r.ID {
+				a.sbx.list[i].RemoteID, a.sbx.list[i].Ready = 0, false
+			}
+		}
 	})
 }
 
@@ -206,6 +212,7 @@ func (a *app) dialogs(p *palette) {
 	ui.Column().Key("close-busy").Children(func() { a.confirmCloseBusy() })
 	ui.Column().Key("prod-confirm").Children(func() { a.confirmProd() })
 	ui.Column().Key("paste-image").Children(func() { a.pasteImageSheet(p) })
+	ui.Column().Key("delete-sandbox-sheet").Children(func() { a.deleteSandboxSheet(p) })
 }
 
 // pasteImageSheet asks how a pane of another system gets a pasted image.

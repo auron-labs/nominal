@@ -83,6 +83,8 @@ type session struct {
 	// paneKey.
 	muted      bool
 	mutedPanes map[string]bool
+	// setup is the sandbox a kindSetup session shows being set up.
+	setup *sandboxSetup
 }
 
 // paneKey is the id the pane has in herdr or herdr-core, "" for any other.
@@ -163,6 +165,12 @@ func (s *session) dir() string {
 // multiplexer session stands for all of it at its place, so it is named after
 // it.
 func (s *session) title() string {
+	if s.kind == kindSetup {
+		if s.setup.failed() {
+			return locales.SetupFailed()
+		}
+		return locales.SettingUp()
+	}
 	if mirrored(s.kind) {
 		return s.kind
 	}
@@ -192,6 +200,8 @@ func (a *app) kindName(s *session) string {
 		return locales.KindSSH()
 	case kindHerdr, kindTmux, kindZellij, kindHerdrCore:
 		return s.kind
+	case kindSetup:
+		return locales.SetupTab()
 	}
 	if sh := a.shellFor(s.kind); sh != nil {
 		return sh.Name
@@ -334,6 +344,9 @@ func (a *app) closeSession(s *session) {
 		a.unwatchMux(s)
 	}
 	a.sessions = slices.Delete(a.sessions, i, i+1)
+	if s.setup != nil {
+		a.setupClosed(s.setup)
+	}
 	if s == a.selected {
 		a.endFind()
 		a.selected = nil
@@ -347,6 +360,10 @@ func (a *app) closeSession(s *session) {
 
 // newTab opens a tab in s, in the folder the shown tab is in.
 func (a *app) newTab(s *session) {
+	if s.kind == kindSetup {
+		a.openNewSession()
+		return
+	}
 	if s.kind == kindHerdr {
 		a.newHerdrTab(s, a.defaultAgent())
 		return
@@ -657,6 +674,13 @@ func (a *app) showPane(p *pane) {
 // that of its started panes, else failed after a connection failure, else
 // offline.
 func (a *app) placeStatus(pl place) paneStatus {
+	switch a.sandboxHealthOf(pl) {
+	case sandboxStarting:
+		return statusConnecting
+	case sandboxStopped, sandboxRemoved:
+		return statusFailed
+	case sandboxOK:
+	}
 	status := paneStatus(-1)
 	for _, s := range a.sessions {
 		if !s.started || s.place.key() != pl.key() {
@@ -670,9 +694,14 @@ func (a *app) placeStatus(pl place) paneStatus {
 			}
 		}
 	}
+	setup := a.setupAt(pl)
 	switch {
 	case status == statusConnected || status == statusConnecting:
 		return status
+	case setup != nil && setup.failed():
+		return statusFailed
+	case setup != nil && setup.cancel != nil:
+		return statusConnecting
 	case pl.kind == placeRemote && a.remoteErr[pl.remote.ID] != "":
 		return statusFailed
 	}
@@ -684,6 +713,9 @@ func (a *app) placeStatus(pl place) paneStatus {
 func (a *app) savedSessions() []savedSession {
 	var saved []savedSession
 	for _, s := range a.sessions {
+		if s.kind == kindSetup {
+			continue
+		}
 		ss := savedSession{Place: s.place.key(), Kind: s.kind, Folder: s.folder}
 		if r := s.place.remote; r != nil {
 			if !slices.ContainsFunc(a.remotes, func(o remote) bool { return o.ID == r.ID }) {

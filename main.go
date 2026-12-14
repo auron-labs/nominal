@@ -180,6 +180,7 @@ func run(dataDir string) (err error) {
 		err = errors.Join(err, saver.Close(closeCtx))
 	}()
 	a := newApp(&store{db: db.SQL, secrets: passwords}, cell)
+	a.dataDir = dataDir
 	stopUpdateChecks := make(chan struct{})
 	defer close(stopUpdateChecks)
 	errorreport.SetEnabled(prefs.ErrorReports)
@@ -284,6 +285,7 @@ func (a *app) closeAll() {
 	a.stopForwards()
 	a.closePreview()
 	a.zellij.stop()
+	a.stopSandboxes()
 	for _, s := range a.sessions {
 		for _, t := range s.tabs {
 			for _, p := range t.panes {

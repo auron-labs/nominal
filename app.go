@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"nominal/sandbox"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -236,6 +237,18 @@ type app struct {
 	// retryBase is the first wait before a lost SSH connection is tried again.
 	retryBase time.Duration
 
+	// sbx is the cloud sandboxes and their providers; sandboxClients, when set,
+	// makes the providers' clients, which tests replace.
+	sbx            sandboxState
+	sandboxClients func(provider, key string) sandbox.Client
+	// sandboxPoll and sandboxRecheck are the waits between two looks at a
+	// machine that is coming up, and at one that can't be reached.
+	sandboxPoll, sandboxRecheck time.Duration
+	// dataDir holds the key that signs in to sandboxes, which keyMu guards
+	// while it is made.
+	dataDir string
+	keyMu   sync.Mutex
+
 	nextID int
 	// saveSeq numbers the session saves; saveWritten is the latest stored,
 	// under saveMu.
@@ -245,7 +258,7 @@ type app struct {
 }
 
 func newApp(st *store, prefs *state.Cell[preferences]) *app {
-	a := &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, themes: map[string]*terminal.Theme{}, loads: map[string]*placeLoad{}, forwards: map[forwardKey]*forward{}, openURL: openURL, loadEvery: loadInterval, notifyHold: notifyHold, commandNotice: commandNotice, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile(), launchFile: launchFile, scrolls: map[string]*ui.ScrollState{}, finding: ui.NewSignal(false), query: ui.NewSignal(""), match: ui.NewSignal(0), themeQueryDark: ui.NewSignal(""), themeQueryLight: ui.NewSignal("")}
+	a := &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, themes: map[string]*terminal.Theme{}, loads: map[string]*placeLoad{}, forwards: map[forwardKey]*forward{}, openURL: openURL, loadEvery: loadInterval, notifyHold: notifyHold, commandNotice: commandNotice, readHold: shownHold, retryBase: retryBase, sandboxPoll: sandboxPoll, sandboxRecheck: sandboxRecheck, herdrConfig: herdrConfigFile(), launchFile: launchFile, scrolls: map[string]*ui.ScrollState{}, finding: ui.NewSignal(false), query: ui.NewSignal(""), match: ui.NewSignal(0), themeQueryDark: ui.NewSignal(""), themeQueryLight: ui.NewSignal("")}
 	a.update = func(fn func()) { a.dispatch(func() { fn(); a.changed() }) }
 	a.holdInteraction = func() func() { return func() {} }
 	return a
@@ -312,7 +325,7 @@ func (a *app) scrollFor(key string) *ui.ScrollState {
 func (a *app) modalOpen() bool {
 	return a.settingsOpen || a.paletteOpen || a.keysOpen || a.prodOpen || a.addOpen || a.removeOpen ||
 		a.closeOpen || a.pasteOpen || a.worktreeOpen || a.pitchforkOpen || a.portsOpen || a.questionOpen ||
-		a.newSession.open || a.about.licenseOpen
+		a.newSession.open || a.about.licenseOpen || a.sbx.askOpen
 }
 
 // act wraps a handler so the view follows what it changed.
@@ -373,14 +386,22 @@ func (a *app) load() {
 		hidden, hiddenErr := a.store.hiddenShells(ctx)
 		saved, savedErr := a.store.sessions(ctx)
 		custom, customErr := a.store.customShells(ctx)
+		sandboxes, sandboxErr := a.store.sandboxes(ctx)
+		providers, providersErr := a.store.sandboxSettings(ctx)
 		shells := withCustomShells(<-found, custom)
 		a.update(func() { //nolint:contextcheck // runs on the main thread, apart from this load
-			defer finish(errors.Join(remotesErr, hiddenErr, savedErr, customErr))
+			defer finish(errors.Join(remotesErr, hiddenErr, savedErr, customErr, sandboxErr, providersErr))
 			a.remotes, a.hiddenShells, a.shells, a.shellsLoaded = remotes, hidden, shells, true
 			a.report(remotesErr)
 			a.report(hiddenErr)
 			a.report(savedErr)
 			a.report(customErr)
+			a.report(sandboxErr)
+			a.report(providersErr)
+			a.sbx.list = sandboxes
+			for provider, settings := range providers {
+				a.sandboxAccount(provider).sandboxSettings = settings
+			}
 			switch a.prefs.Get().Launch {
 			case launchRestore:
 				a.restoreSessions(saved)

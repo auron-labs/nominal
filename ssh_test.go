@@ -27,6 +27,8 @@ import (
 type sshServer struct {
 	addr  *net.TCPAddr
 	state *sshState
+	// hostKey is the server's ed25519 key in authorized_keys form.
+	hostKey string
 }
 
 // sshState is what the server saw: its connections, so that a test can drop
@@ -39,6 +41,13 @@ type sshState struct {
 	// execs counts the commands run with exec, which print execOut.
 	execs   int
 	execOut string
+	// authorized is the public key that signs in besides the password, in
+	// authorized_keys form.
+	authorized string
+	// installOut and installStatus are what herdr-core's installer prints and
+	// exits with.
+	installOut    string
+	installStatus uint32
 	// portsOut is what the command that lists listening ports prints.
 	portsOut string
 	// files is the filesystem SFTP serves, in memory, and modes the
@@ -84,7 +93,7 @@ func (s sshServer) stats() (accepted int, received string) {
 	return s.state.accepted, s.state.received.String()
 }
 
-func startSSHServer(t *testing.T, password string) sshServer {
+func startSSHServer(t *testing.T, password string, extraKeys ...ssh.Signer) sshServer {
 	t.Helper()
 	_, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -94,19 +103,29 @@ func startSSHServer(t *testing.T, password string) sshServer {
 	if err != nil {
 		t.Fatal(err)
 	}
+	state := &sshState{execOut: linuxLoad, files: sftp.InMemHandler()}
 	config := &ssh.ServerConfig{PasswordCallback: func(_ ssh.ConnMetadata, pw []byte) (*ssh.Permissions, error) {
 		if string(pw) != password {
 			return nil, io.EOF
 		}
 		return nil, nil //nolint:nilnil // nil permissions grant the session
+	}, PublicKeyCallback: func(_ ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
+		state.mu.Lock()
+		defer state.mu.Unlock()
+		if strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))) != state.authorized {
+			return nil, io.EOF
+		}
+		return nil, nil //nolint:nilnil // as above
 	}}
 	config.AddHostKey(signer)
+	for _, extra := range extraKeys {
+		config.AddHostKey(extra)
+	}
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
-	state := &sshState{execOut: linuxLoad, files: sftp.InMemHandler()}
 	state.files.FileCmd = chmodFiles{state.files.FileCmd, state}
 	go func() {
 		for {
@@ -121,7 +140,7 @@ func startSSHServer(t *testing.T, password string) sshServer {
 			go serveSSH(conn, config, state)
 		}
 	}()
-	return sshServer{addr: ln.Addr().(*net.TCPAddr), state: state}
+	return sshServer{addr: ln.Addr().(*net.TCPAddr), state: state, hostKey: strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey())))}
 }
 
 func serveSSH(conn net.Conn, config *ssh.ServerConfig, state *sshState) {
@@ -163,9 +182,13 @@ func serveSSH(conn net.Conn, config *ssh.ServerConfig, state *sshState) {
 					if strings.Contains(string(req.Payload), "ss -Hltnp") {
 						out = state.portsOut
 					}
+					status := uint32(0)
+					if strings.Contains(string(req.Payload), "herdr.dev") {
+						out, status = state.installOut, state.installStatus
+					}
 					state.mu.Unlock()
 					_, _ = io.WriteString(ch, out)
-					_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{0}))
+					_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{status}))
 					_ = ch.Close()
 				}
 				if req.Type == "shell" {

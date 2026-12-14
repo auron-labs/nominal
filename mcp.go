@@ -56,7 +56,7 @@ func headlessApp() (a *app, view func(), cleanup func(), err error) {
 	cleanup = func() { _ = db.Close(); _ = os.RemoveAll(dir) }
 	q := &updateQueue{}
 	a = newApp(&store{db: db.SQL, secrets: memory.New()}, state.NewCell(defaultPreferences()))
-	a.dispatch, a.herdrConfig = q.add, ""
+	a.dispatch, a.herdrConfig, a.dataDir = q.add, "", dir
 	view = func() {
 		a.view()
 		// Work queued off the main thread waits for the next frame, as

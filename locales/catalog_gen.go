@@ -5347,3 +5347,1179 @@ func ConnectionCount(count int) string {
 func (msgs Messages) ConnectionCount(count int) string {
 	return Catalog.Format(msgs.locale, "connectionCount", map[string]any{"count": count})
 }
+
+// SettingsSandboxes says "Sandboxes"
+// in the language the app shows.
+func SettingsSandboxes() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSandboxes() })
+}
+
+// SettingsSandboxes says "Sandboxes"
+// in the language of msgs.
+func (msgs Messages) SettingsSandboxes() string {
+	return Catalog.Format(msgs.locale, "settingsSandboxes", nil)
+}
+
+// SandboxProviderCaption says "Cloud sandboxes you can create from New session."
+// in the language the app shows.
+func SandboxProviderCaption() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxProviderCaption() })
+}
+
+// SandboxProviderCaption says "Cloud sandboxes you can create from New session."
+// in the language of msgs.
+func (msgs Messages) SandboxProviderCaption() string {
+	return Catalog.Format(msgs.locale, "sandboxProviderCaption", nil)
+}
+
+// SandboxKeyVerified says "API key verified"
+// in the language the app shows.
+func SandboxKeyVerified() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxKeyVerified() })
+}
+
+// SandboxKeyVerified says "API key verified"
+// in the language of msgs.
+func (msgs Messages) SandboxKeyVerified() string {
+	return Catalog.Format(msgs.locale, "sandboxKeyVerified", nil)
+}
+
+// SandboxNotConnected says "Not connected"
+// in the language the app shows.
+func SandboxNotConnected() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxNotConnected() })
+}
+
+// SandboxNotConnected says "Not connected"
+// in the language of msgs.
+func (msgs Messages) SandboxNotConnected() string {
+	return Catalog.Format(msgs.locale, "sandboxNotConnected", nil)
+}
+
+// SandboxCheckingKey says "Checking the API key…"
+// in the language the app shows.
+func SandboxCheckingKey() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxCheckingKey() })
+}
+
+// SandboxCheckingKey says "Checking the API key…"
+// in the language of msgs.
+func (msgs Messages) SandboxCheckingKey() string {
+	return Catalog.Format(msgs.locale, "sandboxCheckingKey", nil)
+}
+
+// SandboxKeyRejected says "{provider} rejected this key. Check that you copied all of it."
+// in the language the app shows.
+func SandboxKeyRejected(provider string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxKeyRejected(provider) })
+}
+
+// SandboxKeyRejected says "{provider} rejected this key. Check that you copied all of it."
+// in the language of msgs.
+func (msgs Messages) SandboxKeyRejected(provider string) string {
+	return Catalog.Format(msgs.locale, "sandboxKeyRejected", map[string]any{"provider": provider})
+}
+
+// ApiKey says "API key"
+// in the language the app shows.
+func ApiKey() string {
+	return i18n.Say(func(l string) string { return In(l).ApiKey() })
+}
+
+// ApiKey says "API key"
+// in the language of msgs.
+func (msgs Messages) ApiKey() string {
+	return Catalog.Format(msgs.locale, "apiKey", nil)
+}
+
+// ApiKeyOf says "{provider} API key"
+// in the language the app shows.
+func ApiKeyOf(provider string) string {
+	return i18n.Say(func(l string) string { return In(l).ApiKeyOf(provider) })
+}
+
+// ApiKeyOf says "{provider} API key"
+// in the language of msgs.
+func (msgs Messages) ApiKeyOf(provider string) string {
+	return Catalog.Format(msgs.locale, "apiKeyOf", map[string]any{"provider": provider})
+}
+
+// ApiKeyCaption says "Kept in your computer’s keychain."
+// in the language the app shows.
+func ApiKeyCaption() string {
+	return i18n.Say(func(l string) string { return In(l).ApiKeyCaption() })
+}
+
+// ApiKeyCaption says "Kept in your computer’s keychain."
+// in the language of msgs.
+func (msgs Messages) ApiKeyCaption() string {
+	return Catalog.Format(msgs.locale, "apiKeyCaption", nil)
+}
+
+// ReplaceKey says "Replace…"
+// in the language the app shows.
+func ReplaceKey() string {
+	return i18n.Say(func(l string) string { return In(l).ReplaceKey() })
+}
+
+// ReplaceKey says "Replace…"
+// in the language of msgs.
+func (msgs Messages) ReplaceKey() string {
+	return Catalog.Format(msgs.locale, "replaceKey", nil)
+}
+
+// SaveKey says "Save key"
+// in the language the app shows.
+func SaveKey() string {
+	return i18n.Say(func(l string) string { return In(l).SaveKey() })
+}
+
+// SaveKey says "Save key"
+// in the language of msgs.
+func (msgs Messages) SaveKey() string {
+	return Catalog.Format(msgs.locale, "saveKey", nil)
+}
+
+// ShowKey says "Show key"
+// in the language the app shows.
+func ShowKey() string {
+	return i18n.Say(func(l string) string { return In(l).ShowKey() })
+}
+
+// ShowKey says "Show key"
+// in the language of msgs.
+func (msgs Messages) ShowKey() string {
+	return Catalog.Format(msgs.locale, "showKey", nil)
+}
+
+// HideKey says "Hide key"
+// in the language the app shows.
+func HideKey() string {
+	return i18n.Say(func(l string) string { return In(l).HideKey() })
+}
+
+// HideKey says "Hide key"
+// in the language of msgs.
+func (msgs Messages) HideKey() string {
+	return Catalog.Format(msgs.locale, "hideKey", nil)
+}
+
+// FieldEnvironment says "Environment"
+// in the language the app shows.
+func FieldEnvironment() string {
+	return i18n.Say(func(l string) string { return In(l).FieldEnvironment() })
+}
+
+// FieldEnvironment says "Environment"
+// in the language of msgs.
+func (msgs Messages) FieldEnvironment() string {
+	return Catalog.Format(msgs.locale, "fieldEnvironment", nil)
+}
+
+// EnvironmentCaption says "Where new sandboxes are created."
+// in the language the app shows.
+func EnvironmentCaption() string {
+	return i18n.Say(func(l string) string { return In(l).EnvironmentCaption() })
+}
+
+// EnvironmentCaption says "Where new sandboxes are created."
+// in the language of msgs.
+func (msgs Messages) EnvironmentCaption() string {
+	return Catalog.Format(msgs.locale, "environmentCaption", nil)
+}
+
+// FieldSnapshot says "Base snapshot"
+// in the language the app shows.
+func FieldSnapshot() string {
+	return i18n.Say(func(l string) string { return In(l).FieldSnapshot() })
+}
+
+// FieldSnapshot says "Base snapshot"
+// in the language of msgs.
+func (msgs Messages) FieldSnapshot() string {
+	return Catalog.Format(msgs.locale, "fieldSnapshot", nil)
+}
+
+// SnapshotCaption says "The snapshot new sandboxes start from."
+// in the language the app shows.
+func SnapshotCaption() string {
+	return i18n.Say(func(l string) string { return In(l).SnapshotCaption() })
+}
+
+// SnapshotCaption says "The snapshot new sandboxes start from."
+// in the language of msgs.
+func (msgs Messages) SnapshotCaption() string {
+	return Catalog.Format(msgs.locale, "snapshotCaption", nil)
+}
+
+// DefaultEnvironment says "default"
+// in the language the app shows.
+func DefaultEnvironment() string {
+	return i18n.Say(func(l string) string { return In(l).DefaultEnvironment() })
+}
+
+// DefaultEnvironment says "default"
+// in the language of msgs.
+func (msgs Messages) DefaultEnvironment() string {
+	return Catalog.Format(msgs.locale, "defaultEnvironment", nil)
+}
+
+// BaseImage says "base"
+// in the language the app shows.
+func BaseImage() string {
+	return i18n.Say(func(l string) string { return In(l).BaseImage() })
+}
+
+// BaseImage says "base"
+// in the language of msgs.
+func (msgs Messages) BaseImage() string {
+	return Catalog.Format(msgs.locale, "baseImage", nil)
+}
+
+// YourSandboxes says "Your sandboxes"
+// in the language the app shows.
+func YourSandboxes() string {
+	return i18n.Say(func(l string) string { return In(l).YourSandboxes() })
+}
+
+// YourSandboxes says "Your sandboxes"
+// in the language of msgs.
+func (msgs Messages) YourSandboxes() string {
+	return Catalog.Format(msgs.locale, "yourSandboxes", nil)
+}
+
+// SandboxesKeepRunning says "They keep running after you close their tabs or quit Nominal."
+// in the language the app shows.
+func SandboxesKeepRunning() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxesKeepRunning() })
+}
+
+// SandboxesKeepRunning says "They keep running after you close their tabs or quit Nominal."
+// in the language of msgs.
+func (msgs Messages) SandboxesKeepRunning() string {
+	return Catalog.Format(msgs.locale, "sandboxesKeepRunning", nil)
+}
+
+// NewSandbox says "New sandbox"
+// in the language the app shows.
+func NewSandbox() string {
+	return i18n.Say(func(l string) string { return In(l).NewSandbox() })
+}
+
+// NewSandbox says "New sandbox"
+// in the language of msgs.
+func (msgs Messages) NewSandbox() string {
+	return Catalog.Format(msgs.locale, "newSandbox", nil)
+}
+
+// NoSandboxes says "No sandboxes yet."
+// in the language the app shows.
+func NoSandboxes() string {
+	return i18n.Say(func(l string) string { return In(l).NoSandboxes() })
+}
+
+// NoSandboxes says "No sandboxes yet."
+// in the language of msgs.
+func (msgs Messages) NoSandboxes() string {
+	return Catalog.Format(msgs.locale, "noSandboxes", nil)
+}
+
+// SandboxesNeedKey says "Add a working API key to create your first sandbox."
+// in the language the app shows.
+func SandboxesNeedKey() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxesNeedKey() })
+}
+
+// SandboxesNeedKey says "Add a working API key to create your first sandbox."
+// in the language of msgs.
+func (msgs Messages) SandboxesNeedKey() string {
+	return Catalog.Format(msgs.locale, "sandboxesNeedKey", nil)
+}
+
+// ColumnSandbox says "Sandbox"
+// in the language the app shows.
+func ColumnSandbox() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnSandbox() })
+}
+
+// ColumnSandbox says "Sandbox"
+// in the language of msgs.
+func (msgs Messages) ColumnSandbox() string {
+	return Catalog.Format(msgs.locale, "columnSandbox", nil)
+}
+
+// ColumnCreated says "Created"
+// in the language the app shows.
+func ColumnCreated() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnCreated() })
+}
+
+// ColumnCreated says "Created"
+// in the language of msgs.
+func (msgs Messages) ColumnCreated() string {
+	return Catalog.Format(msgs.locale, "columnCreated", nil)
+}
+
+// OpenSandbox says "Open {name}"
+// in the language the app shows.
+func OpenSandbox(name string) string {
+	return i18n.Say(func(l string) string { return In(l).OpenSandbox(name) })
+}
+
+// OpenSandbox says "Open {name}"
+// in the language of msgs.
+func (msgs Messages) OpenSandbox(name string) string {
+	return Catalog.Format(msgs.locale, "openSandbox", map[string]any{"name": name})
+}
+
+// DeleteSandboxNamed says "Delete {name}"
+// in the language the app shows.
+func DeleteSandboxNamed(name string) string {
+	return i18n.Say(func(l string) string { return In(l).DeleteSandboxNamed(name) })
+}
+
+// DeleteSandboxNamed says "Delete {name}"
+// in the language of msgs.
+func (msgs Messages) DeleteSandboxNamed(name string) string {
+	return Catalog.Format(msgs.locale, "deleteSandboxNamed", map[string]any{"name": name})
+}
+
+// SandboxDeleting says "Deleting…"
+// in the language the app shows.
+func SandboxDeleting() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxDeleting() })
+}
+
+// SandboxDeleting says "Deleting…"
+// in the language of msgs.
+func (msgs Messages) SandboxDeleting() string {
+	return Catalog.Format(msgs.locale, "sandboxDeleting", nil)
+}
+
+// SandboxRemovedState says "Removed"
+// in the language the app shows.
+func SandboxRemovedState() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxRemovedState() })
+}
+
+// SandboxRemovedState says "Removed"
+// in the language of msgs.
+func (msgs Messages) SandboxRemovedState() string {
+	return Catalog.Format(msgs.locale, "sandboxRemovedState", nil)
+}
+
+// SandboxStoppedState says "Stopped"
+// in the language the app shows.
+func SandboxStoppedState() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxStoppedState() })
+}
+
+// SandboxStoppedState says "Stopped"
+// in the language of msgs.
+func (msgs Messages) SandboxStoppedState() string {
+	return Catalog.Format(msgs.locale, "sandboxStoppedState", nil)
+}
+
+// SandboxStartingState says "Starting"
+// in the language the app shows.
+func SandboxStartingState() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxStartingState() })
+}
+
+// SandboxStartingState says "Starting"
+// in the language of msgs.
+func (msgs Messages) SandboxStartingState() string {
+	return Catalog.Format(msgs.locale, "sandboxStartingState", nil)
+}
+
+// SandboxNotSetUp says "Not set up"
+// in the language the app shows.
+func SandboxNotSetUp() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxNotSetUp() })
+}
+
+// SandboxNotSetUp says "Not set up"
+// in the language of msgs.
+func (msgs Messages) SandboxNotSetUp() string {
+	return Catalog.Format(msgs.locale, "sandboxNotSetUp", nil)
+}
+
+// JustNow says "Just now"
+// in the language the app shows.
+func JustNow() string {
+	return i18n.Say(func(l string) string { return In(l).JustNow() })
+}
+
+// JustNow says "Just now"
+// in the language of msgs.
+func (msgs Messages) JustNow() string {
+	return Catalog.Format(msgs.locale, "justNow", nil)
+}
+
+// MinutesAgo says "{count, plural, one {# minute ago} other {# minutes ago}}"
+// in the language the app shows.
+func MinutesAgo(count int) string {
+	return i18n.Say(func(l string) string { return In(l).MinutesAgo(count) })
+}
+
+// MinutesAgo says "{count, plural, one {# minute ago} other {# minutes ago}}"
+// in the language of msgs.
+func (msgs Messages) MinutesAgo(count int) string {
+	return Catalog.Format(msgs.locale, "minutesAgo", map[string]any{"count": count})
+}
+
+// HoursAgo says "{count, plural, one {# hour ago} other {# hours ago}}"
+// in the language the app shows.
+func HoursAgo(count int) string {
+	return i18n.Say(func(l string) string { return In(l).HoursAgo(count) })
+}
+
+// HoursAgo says "{count, plural, one {# hour ago} other {# hours ago}}"
+// in the language of msgs.
+func (msgs Messages) HoursAgo(count int) string {
+	return Catalog.Format(msgs.locale, "hoursAgo", map[string]any{"count": count})
+}
+
+// Yesterday says "Yesterday"
+// in the language the app shows.
+func Yesterday() string {
+	return i18n.Say(func(l string) string { return In(l).Yesterday() })
+}
+
+// Yesterday says "Yesterday"
+// in the language of msgs.
+func (msgs Messages) Yesterday() string {
+	return Catalog.Format(msgs.locale, "yesterday", nil)
+}
+
+// DaysAgo says "{count, plural, one {# day ago} other {# days ago}}"
+// in the language the app shows.
+func DaysAgo(count int) string {
+	return i18n.Say(func(l string) string { return In(l).DaysAgo(count) })
+}
+
+// DaysAgo says "{count, plural, one {# day ago} other {# days ago}}"
+// in the language of msgs.
+func (msgs Messages) DaysAgo(count int) string {
+	return Catalog.Format(msgs.locale, "daysAgo", map[string]any{"count": count})
+}
+
+// SandboxCreates says "Creates the machine, installs herdr-core, adds it under Remotes and opens a session. It runs until you delete it."
+// in the language the app shows.
+func SandboxCreates() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxCreates() })
+}
+
+// SandboxCreates says "Creates the machine, installs herdr-core, adds it under Remotes and opens a session. It runs until you delete it."
+// in the language of msgs.
+func (msgs Messages) SandboxCreates() string {
+	return Catalog.Format(msgs.locale, "sandboxCreates", nil)
+}
+
+// SandboxNeedsKey says "Add your {provider} API key to create sandboxes"
+// in the language the app shows.
+func SandboxNeedsKey(provider string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxNeedsKey(provider) })
+}
+
+// SandboxNeedsKey says "Add your {provider} API key to create sandboxes"
+// in the language of msgs.
+func (msgs Messages) SandboxNeedsKey(provider string) string {
+	return Catalog.Format(msgs.locale, "sandboxNeedsKey", map[string]any{"provider": provider})
+}
+
+// OpenSandboxSettings says "Open Sandbox settings"
+// in the language the app shows.
+func OpenSandboxSettings() string {
+	return i18n.Say(func(l string) string { return In(l).OpenSandboxSettings() })
+}
+
+// OpenSandboxSettings says "Open Sandbox settings"
+// in the language of msgs.
+func (msgs Messages) OpenSandboxSettings() string {
+	return Catalog.Format(msgs.locale, "openSandboxSettings", nil)
+}
+
+// SandboxNameTaken says "That name is already in use."
+// in the language the app shows.
+func SandboxNameTaken() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxNameTaken() })
+}
+
+// SandboxNameTaken says "That name is already in use."
+// in the language of msgs.
+func (msgs Messages) SandboxNameTaken() string {
+	return Catalog.Format(msgs.locale, "sandboxNameTaken", nil)
+}
+
+// CreateSandbox says "Create sandbox"
+// in the language the app shows.
+func CreateSandbox() string {
+	return i18n.Say(func(l string) string { return In(l).CreateSandbox() })
+}
+
+// CreateSandbox says "Create sandbox"
+// in the language of msgs.
+func (msgs Messages) CreateSandbox() string {
+	return Catalog.Format(msgs.locale, "createSandbox", nil)
+}
+
+// SandboxActions says "Actions for {name}"
+// in the language the app shows.
+func SandboxActions(name string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxActions(name) })
+}
+
+// SandboxActions says "Actions for {name}"
+// in the language of msgs.
+func (msgs Messages) SandboxActions(name string) string {
+	return Catalog.Format(msgs.locale, "sandboxActions", map[string]any{"name": name})
+}
+
+// NewSessionOn says "New session on {name}"
+// in the language the app shows.
+func NewSessionOn(name string) string {
+	return i18n.Say(func(l string) string { return In(l).NewSessionOn(name) })
+}
+
+// NewSessionOn says "New session on {name}"
+// in the language of msgs.
+func (msgs Messages) NewSessionOn(name string) string {
+	return Catalog.Format(msgs.locale, "newSessionOn", map[string]any{"name": name})
+}
+
+// CopySshCommand says "Copy SSH command"
+// in the language the app shows.
+func CopySshCommand() string {
+	return i18n.Say(func(l string) string { return In(l).CopySshCommand() })
+}
+
+// CopySshCommand says "Copy SSH command"
+// in the language of msgs.
+func (msgs Messages) CopySshCommand() string {
+	return Catalog.Format(msgs.locale, "copySshCommand", nil)
+}
+
+// SandboxSettings says "Sandbox settings"
+// in the language the app shows.
+func SandboxSettings() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxSettings() })
+}
+
+// SandboxSettings says "Sandbox settings"
+// in the language of msgs.
+func (msgs Messages) SandboxSettings() string {
+	return Catalog.Format(msgs.locale, "sandboxSettings", nil)
+}
+
+// DeleteSandboxMenu says "Delete sandbox…"
+// in the language the app shows.
+func DeleteSandboxMenu() string {
+	return i18n.Say(func(l string) string { return In(l).DeleteSandboxMenu() })
+}
+
+// DeleteSandboxMenu says "Delete sandbox…"
+// in the language of msgs.
+func (msgs Messages) DeleteSandboxMenu() string {
+	return Catalog.Format(msgs.locale, "deleteSandboxMenu", nil)
+}
+
+// DeleteSandbox says "Delete sandbox"
+// in the language the app shows.
+func DeleteSandbox() string {
+	return i18n.Say(func(l string) string { return In(l).DeleteSandbox() })
+}
+
+// DeleteSandbox says "Delete sandbox"
+// in the language of msgs.
+func (msgs Messages) DeleteSandbox() string {
+	return Catalog.Format(msgs.locale, "deleteSandbox", nil)
+}
+
+// DeleteSandboxTitle says "Delete \"{name}\"?"
+// in the language the app shows.
+func DeleteSandboxTitle(name string) string {
+	return i18n.Say(func(l string) string { return In(l).DeleteSandboxTitle(name) })
+}
+
+// DeleteSandboxTitle says "Delete \"{name}\"?"
+// in the language of msgs.
+func (msgs Messages) DeleteSandboxTitle(name string) string {
+	return Catalog.Format(msgs.locale, "deleteSandboxTitle", map[string]any{"name": name})
+}
+
+// DeleteSandboxMessage says "The machine is destroyed on {provider}, removed from Remotes and its tabs close. Anything saved only on the sandbox i…"
+// in the language the app shows.
+func DeleteSandboxMessage(provider string) string {
+	return i18n.Say(func(l string) string { return In(l).DeleteSandboxMessage(provider) })
+}
+
+// DeleteSandboxMessage says "The machine is destroyed on {provider}, removed from Remotes and its tabs close. Anything saved only on the sandbox i…"
+// in the language of msgs.
+func (msgs Messages) DeleteSandboxMessage(provider string) string {
+	return Catalog.Format(msgs.locale, "deleteSandboxMessage", map[string]any{"provider": provider})
+}
+
+// SandboxDeleteFailed says "Could not delete {name}: {reason}"
+// in the language the app shows.
+func SandboxDeleteFailed(name string, reason string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxDeleteFailed(name, reason) })
+}
+
+// SandboxDeleteFailed says "Could not delete {name}: {reason}"
+// in the language of msgs.
+func (msgs Messages) SandboxDeleteFailed(name string, reason string) string {
+	return Catalog.Format(msgs.locale, "sandboxDeleteFailed", map[string]any{"name": name, "reason": reason})
+}
+
+// SandboxCaption says "{provider} sandbox"
+// in the language the app shows.
+func SandboxCaption(provider string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxCaption(provider) })
+}
+
+// SandboxCaption says "{provider} sandbox"
+// in the language of msgs.
+func (msgs Messages) SandboxCaption(provider string) string {
+	return Catalog.Format(msgs.locale, "sandboxCaption", map[string]any{"provider": provider})
+}
+
+// SandboxRemovedTitle says "{name} was removed from {provider}"
+// in the language the app shows.
+func SandboxRemovedTitle(name string, provider string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxRemovedTitle(name, provider) })
+}
+
+// SandboxRemovedTitle says "{name} was removed from {provider}"
+// in the language of msgs.
+func (msgs Messages) SandboxRemovedTitle(name string, provider string) string {
+	return Catalog.Format(msgs.locale, "sandboxRemovedTitle", map[string]any{"name": name, "provider": provider})
+}
+
+// SandboxRemovedMessage says "The machine no longer exists, so it can’t be reconnected."
+// in the language the app shows.
+func SandboxRemovedMessage() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxRemovedMessage() })
+}
+
+// SandboxRemovedMessage says "The machine no longer exists, so it can’t be reconnected."
+// in the language of msgs.
+func (msgs Messages) SandboxRemovedMessage() string {
+	return Catalog.Format(msgs.locale, "sandboxRemovedMessage", nil)
+}
+
+// RemoveFromNominal says "Remove from Nominal"
+// in the language the app shows.
+func RemoveFromNominal() string {
+	return i18n.Say(func(l string) string { return In(l).RemoveFromNominal() })
+}
+
+// RemoveFromNominal says "Remove from Nominal"
+// in the language of msgs.
+func (msgs Messages) RemoveFromNominal() string {
+	return Catalog.Format(msgs.locale, "removeFromNominal", nil)
+}
+
+// SandboxStoppedTitle says "{name} is stopped on {provider}"
+// in the language the app shows.
+func SandboxStoppedTitle(name string, provider string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxStoppedTitle(name, provider) })
+}
+
+// SandboxStoppedTitle says "{name} is stopped on {provider}"
+// in the language of msgs.
+func (msgs Messages) SandboxStoppedTitle(name string, provider string) string {
+	return Catalog.Format(msgs.locale, "sandboxStoppedTitle", map[string]any{"name": name, "provider": provider})
+}
+
+// SandboxStoppedMessage says "Start it on {provider}. It reconnects once it is running."
+// in the language the app shows.
+func SandboxStoppedMessage(provider string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxStoppedMessage(provider) })
+}
+
+// SandboxStoppedMessage says "Start it on {provider}. It reconnects once it is running."
+// in the language of msgs.
+func (msgs Messages) SandboxStoppedMessage(provider string) string {
+	return Catalog.Format(msgs.locale, "sandboxStoppedMessage", map[string]any{"provider": provider})
+}
+
+// SandboxStartingTitle says "{name} is starting on {provider}"
+// in the language the app shows.
+func SandboxStartingTitle(name string, provider string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxStartingTitle(name, provider) })
+}
+
+// SandboxStartingTitle says "{name} is starting on {provider}"
+// in the language of msgs.
+func (msgs Messages) SandboxStartingTitle(name string, provider string) string {
+	return Catalog.Format(msgs.locale, "sandboxStartingTitle", map[string]any{"name": name, "provider": provider})
+}
+
+// SandboxReconnects says "It reconnects once it is running."
+// in the language the app shows.
+func SandboxReconnects() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxReconnects() })
+}
+
+// SandboxReconnects says "It reconnects once it is running."
+// in the language of msgs.
+func (msgs Messages) SandboxReconnects() string {
+	return Catalog.Format(msgs.locale, "sandboxReconnects", nil)
+}
+
+// CheckAgain says "Check again"
+// in the language the app shows.
+func CheckAgain() string {
+	return i18n.Say(func(l string) string { return In(l).CheckAgain() })
+}
+
+// CheckAgain says "Check again"
+// in the language of msgs.
+func (msgs Messages) CheckAgain() string {
+	return Catalog.Format(msgs.locale, "checkAgain", nil)
+}
+
+// SetupTab says "Setup"
+// in the language the app shows.
+func SetupTab() string {
+	return i18n.Say(func(l string) string { return In(l).SetupTab() })
+}
+
+// SetupTab says "Setup"
+// in the language of msgs.
+func (msgs Messages) SetupTab() string {
+	return Catalog.Format(msgs.locale, "setupTab", nil)
+}
+
+// SettingUp says "Setting up"
+// in the language the app shows.
+func SettingUp() string {
+	return i18n.Say(func(l string) string { return In(l).SettingUp() })
+}
+
+// SettingUp says "Setting up"
+// in the language of msgs.
+func (msgs Messages) SettingUp() string {
+	return Catalog.Format(msgs.locale, "settingUp", nil)
+}
+
+// SetupFailed says "Setup failed"
+// in the language the app shows.
+func SetupFailed() string {
+	return i18n.Say(func(l string) string { return In(l).SetupFailed() })
+}
+
+// SetupFailed says "Setup failed"
+// in the language of msgs.
+func (msgs Messages) SetupFailed() string {
+	return Catalog.Format(msgs.locale, "setupFailed", nil)
+}
+
+// SettingUpName says "Setting up {name}"
+// in the language the app shows.
+func SettingUpName(name string) string {
+	return i18n.Say(func(l string) string { return In(l).SettingUpName(name) })
+}
+
+// SettingUpName says "Setting up {name}"
+// in the language of msgs.
+func (msgs Messages) SettingUpName(name string) string {
+	return Catalog.Format(msgs.locale, "settingUpName", map[string]any{"name": name})
+}
+
+// SandboxNotReady says "{name} isn’t ready"
+// in the language the app shows.
+func SandboxNotReady(name string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxNotReady(name) })
+}
+
+// SandboxNotReady says "{name} isn’t ready"
+// in the language of msgs.
+func (msgs Messages) SandboxNotReady(name string) string {
+	return Catalog.Format(msgs.locale, "sandboxNotReady", map[string]any{"name": name})
+}
+
+// SandboxMeta says "{provider}  ·  environment {environment}  ·  base snapshot {snapshot}"
+// in the language the app shows.
+func SandboxMeta(provider string, environment string, snapshot string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxMeta(provider, environment, snapshot) })
+}
+
+// SandboxMeta says "{provider}  ·  environment {environment}  ·  base snapshot {snapshot}"
+// in the language of msgs.
+func (msgs Messages) SandboxMeta(provider string, environment string, snapshot string) string {
+	return Catalog.Format(msgs.locale, "sandboxMeta", map[string]any{"provider": provider, "environment": environment, "snapshot": snapshot})
+}
+
+// StepCreate says "Create machine"
+// in the language the app shows.
+func StepCreate() string {
+	return i18n.Say(func(l string) string { return In(l).StepCreate() })
+}
+
+// StepCreate says "Create machine"
+// in the language of msgs.
+func (msgs Messages) StepCreate() string {
+	return Catalog.Format(msgs.locale, "stepCreate", nil)
+}
+
+// StepConnect says "Connect over SSH"
+// in the language the app shows.
+func StepConnect() string {
+	return i18n.Say(func(l string) string { return In(l).StepConnect() })
+}
+
+// StepConnect says "Connect over SSH"
+// in the language of msgs.
+func (msgs Messages) StepConnect() string {
+	return Catalog.Format(msgs.locale, "stepConnect", nil)
+}
+
+// StepInstall says "Install herdr-core"
+// in the language the app shows.
+func StepInstall() string {
+	return i18n.Say(func(l string) string { return In(l).StepInstall() })
+}
+
+// StepInstall says "Install herdr-core"
+// in the language of msgs.
+func (msgs Messages) StepInstall() string {
+	return Catalog.Format(msgs.locale, "stepInstall", nil)
+}
+
+// StepAddRemote says "Add to Remotes"
+// in the language the app shows.
+func StepAddRemote() string {
+	return i18n.Say(func(l string) string { return In(l).StepAddRemote() })
+}
+
+// StepAddRemote says "Add to Remotes"
+// in the language of msgs.
+func (msgs Messages) StepAddRemote() string {
+	return Catalog.Format(msgs.locale, "stepAddRemote", nil)
+}
+
+// StepOpen says "Open session"
+// in the language the app shows.
+func StepOpen() string {
+	return i18n.Say(func(l string) string { return In(l).StepOpen() })
+}
+
+// StepOpen says "Open session"
+// in the language of msgs.
+func (msgs Messages) StepOpen() string {
+	return Catalog.Format(msgs.locale, "stepOpen", nil)
+}
+
+// StepCreating says "Creating machine"
+// in the language the app shows.
+func StepCreating() string {
+	return i18n.Say(func(l string) string { return In(l).StepCreating() })
+}
+
+// StepCreating says "Creating machine"
+// in the language of msgs.
+func (msgs Messages) StepCreating() string {
+	return Catalog.Format(msgs.locale, "stepCreating", nil)
+}
+
+// StepConnecting says "Connecting over SSH"
+// in the language the app shows.
+func StepConnecting() string {
+	return i18n.Say(func(l string) string { return In(l).StepConnecting() })
+}
+
+// StepConnecting says "Connecting over SSH"
+// in the language of msgs.
+func (msgs Messages) StepConnecting() string {
+	return Catalog.Format(msgs.locale, "stepConnecting", nil)
+}
+
+// StepInstalling says "Installing herdr-core"
+// in the language the app shows.
+func StepInstalling() string {
+	return i18n.Say(func(l string) string { return In(l).StepInstalling() })
+}
+
+// StepInstalling says "Installing herdr-core"
+// in the language of msgs.
+func (msgs Messages) StepInstalling() string {
+	return Catalog.Format(msgs.locale, "stepInstalling", nil)
+}
+
+// StepAdding says "Adding to Remotes"
+// in the language the app shows.
+func StepAdding() string {
+	return i18n.Say(func(l string) string { return In(l).StepAdding() })
+}
+
+// StepAdding says "Adding to Remotes"
+// in the language of msgs.
+func (msgs Messages) StepAdding() string {
+	return Catalog.Format(msgs.locale, "stepAdding", nil)
+}
+
+// StepOpening says "Opening session"
+// in the language the app shows.
+func StepOpening() string {
+	return i18n.Say(func(l string) string { return In(l).StepOpening() })
+}
+
+// StepOpening says "Opening session"
+// in the language of msgs.
+func (msgs Messages) StepOpening() string {
+	return Catalog.Format(msgs.locale, "stepOpening", nil)
+}
+
+// StepCreateFailed says "Machine not created"
+// in the language the app shows.
+func StepCreateFailed() string {
+	return i18n.Say(func(l string) string { return In(l).StepCreateFailed() })
+}
+
+// StepCreateFailed says "Machine not created"
+// in the language of msgs.
+func (msgs Messages) StepCreateFailed() string {
+	return Catalog.Format(msgs.locale, "stepCreateFailed", nil)
+}
+
+// StepConnectFailed says "Could not connect"
+// in the language the app shows.
+func StepConnectFailed() string {
+	return i18n.Say(func(l string) string { return In(l).StepConnectFailed() })
+}
+
+// StepConnectFailed says "Could not connect"
+// in the language of msgs.
+func (msgs Messages) StepConnectFailed() string {
+	return Catalog.Format(msgs.locale, "stepConnectFailed", nil)
+}
+
+// StepInstallFailed says "herdr-core not installed"
+// in the language the app shows.
+func StepInstallFailed() string {
+	return i18n.Say(func(l string) string { return In(l).StepInstallFailed() })
+}
+
+// StepInstallFailed says "herdr-core not installed"
+// in the language of msgs.
+func (msgs Messages) StepInstallFailed() string {
+	return Catalog.Format(msgs.locale, "stepInstallFailed", nil)
+}
+
+// StepAddRemoteFailed says "Not added to Remotes"
+// in the language the app shows.
+func StepAddRemoteFailed() string {
+	return i18n.Say(func(l string) string { return In(l).StepAddRemoteFailed() })
+}
+
+// StepAddRemoteFailed says "Not added to Remotes"
+// in the language of msgs.
+func (msgs Messages) StepAddRemoteFailed() string {
+	return Catalog.Format(msgs.locale, "stepAddRemoteFailed", nil)
+}
+
+// StepOpenFailed says "Session not opened"
+// in the language the app shows.
+func StepOpenFailed() string {
+	return i18n.Say(func(l string) string { return In(l).StepOpenFailed() })
+}
+
+// StepOpenFailed says "Session not opened"
+// in the language of msgs.
+func (msgs Messages) StepOpenFailed() string {
+	return Catalog.Format(msgs.locale, "stepOpenFailed", nil)
+}
+
+// Waiting says "Waiting"
+// in the language the app shows.
+func Waiting() string {
+	return i18n.Say(func(l string) string { return In(l).Waiting() })
+}
+
+// Waiting says "Waiting"
+// in the language of msgs.
+func (msgs Messages) Waiting() string {
+	return Catalog.Format(msgs.locale, "waiting", nil)
+}
+
+// Seconds says "{count} s"
+// in the language the app shows.
+func Seconds(count int) string {
+	return i18n.Say(func(l string) string { return In(l).Seconds(count) })
+}
+
+// Seconds says "{count} s"
+// in the language of msgs.
+func (msgs Messages) Seconds(count int) string {
+	return Catalog.Format(msgs.locale, "seconds", map[string]any{"count": count})
+}
+
+// FailedAfter says "Failed after {duration}"
+// in the language the app shows.
+func FailedAfter(duration string) string {
+	return i18n.Say(func(l string) string { return In(l).FailedAfter(duration) })
+}
+
+// FailedAfter says "Failed after {duration}"
+// in the language of msgs.
+func (msgs Messages) FailedAfter(duration string) string {
+	return Catalog.Format(msgs.locale, "failedAfter", map[string]any{"duration": duration})
+}
+
+// SetupCarriesOn says "Setup carries on if you switch to another session."
+// in the language the app shows.
+func SetupCarriesOn() string {
+	return i18n.Say(func(l string) string { return In(l).SetupCarriesOn() })
+}
+
+// SetupCarriesOn says "Setup carries on if you switch to another session."
+// in the language of msgs.
+func (msgs Messages) SetupCarriesOn() string {
+	return Catalog.Format(msgs.locale, "setupCarriesOn", nil)
+}
+
+// CancelAndDelete says "Cancel and delete"
+// in the language the app shows.
+func CancelAndDelete() string {
+	return i18n.Say(func(l string) string { return In(l).CancelAndDelete() })
+}
+
+// CancelAndDelete says "Cancel and delete"
+// in the language of msgs.
+func (msgs Messages) CancelAndDelete() string {
+	return Catalog.Format(msgs.locale, "cancelAndDelete", nil)
+}
+
+// SandboxStillRunning says "The machine is still running on {provider}. Delete it if you don’t plan to fix it."
+// in the language the app shows.
+func SandboxStillRunning(provider string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxStillRunning(provider) })
+}
+
+// SandboxStillRunning says "The machine is still running on {provider}. Delete it if you don’t plan to fix it."
+// in the language of msgs.
+func (msgs Messages) SandboxStillRunning(provider string) string {
+	return Catalog.Format(msgs.locale, "sandboxStillRunning", map[string]any{"provider": provider})
+}
+
+// RetryInstall says "Retry install"
+// in the language the app shows.
+func RetryInstall() string {
+	return i18n.Say(func(l string) string { return In(l).RetryInstall() })
+}
+
+// RetryInstall says "Retry install"
+// in the language of msgs.
+func (msgs Messages) RetryInstall() string {
+	return Catalog.Format(msgs.locale, "retryInstall", nil)
+}
+
+// OpenSshShellButton says "Open SSH shell"
+// in the language the app shows.
+func OpenSshShellButton() string {
+	return i18n.Say(func(l string) string { return In(l).OpenSshShellButton() })
+}
+
+// OpenSshShellButton says "Open SSH shell"
+// in the language of msgs.
+func (msgs Messages) OpenSshShellButton() string {
+	return Catalog.Format(msgs.locale, "openSshShellButton", nil)
+}
+
+// Discard says "Discard"
+// in the language the app shows.
+func Discard() string {
+	return i18n.Say(func(l string) string { return In(l).Discard() })
+}
+
+// Discard says "Discard"
+// in the language of msgs.
+func (msgs Messages) Discard() string {
+	return Catalog.Format(msgs.locale, "discard", nil)
+}
+
+// SandboxSetupFailed says "{name} could not be set up"
+// in the language the app shows.
+func SandboxSetupFailed(name string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxSetupFailed(name) })
+}
+
+// SandboxSetupFailed says "{name} could not be set up"
+// in the language of msgs.
+func (msgs Messages) SandboxSetupFailed(name string) string {
+	return Catalog.Format(msgs.locale, "sandboxSetupFailed", map[string]any{"name": name})
+}
+
+// SandboxCreateFailed says "{provider} couldn’t create the machine: {reason}"
+// in the language the app shows.
+func SandboxCreateFailed(provider string, reason string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxCreateFailed(provider, reason) })
+}
+
+// SandboxCreateFailed says "{provider} couldn’t create the machine: {reason}"
+// in the language of msgs.
+func (msgs Messages) SandboxCreateFailed(provider string, reason string) string {
+	return Catalog.Format(msgs.locale, "sandboxCreateFailed", map[string]any{"provider": provider, "reason": reason})
+}
+
+// SandboxStartFailed says "{name} didn’t start: {reason}"
+// in the language the app shows.
+func SandboxStartFailed(name string, reason string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxStartFailed(name, reason) })
+}
+
+// SandboxStartFailed says "{name} didn’t start: {reason}"
+// in the language of msgs.
+func (msgs Messages) SandboxStartFailed(name string, reason string) string {
+	return Catalog.Format(msgs.locale, "sandboxStartFailed", map[string]any{"name": name, "reason": reason})
+}
+
+// SandboxConnectFailed says "Could not connect to the sandbox: {detail}"
+// in the language the app shows.
+func SandboxConnectFailed(detail string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxConnectFailed(detail) })
+}
+
+// SandboxConnectFailed says "Could not connect to the sandbox: {detail}"
+// in the language of msgs.
+func (msgs Messages) SandboxConnectFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "sandboxConnectFailed", map[string]any{"detail": detail})
+}
+
+// SandboxCurlMissing says "herdr-core couldn’t be installed because curl is missing from the sandbox."
+// in the language the app shows.
+func SandboxCurlMissing() string {
+	return i18n.Say(func(l string) string { return In(l).SandboxCurlMissing() })
+}
+
+// SandboxCurlMissing says "herdr-core couldn’t be installed because curl is missing from the sandbox."
+// in the language of msgs.
+func (msgs Messages) SandboxCurlMissing() string {
+	return Catalog.Format(msgs.locale, "sandboxCurlMissing", nil)
+}
+
+// SandboxInstallFailed says "herdr-core couldn’t be installed: {reason}"
+// in the language the app shows.
+func SandboxInstallFailed(reason string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxInstallFailed(reason) })
+}
+
+// SandboxInstallFailed says "herdr-core couldn’t be installed: {reason}"
+// in the language of msgs.
+func (msgs Messages) SandboxInstallFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "sandboxInstallFailed", map[string]any{"reason": reason})
+}
+
+// SandboxAddFailed says "Could not add the sandbox to Remotes: {reason}"
+// in the language the app shows.
+func SandboxAddFailed(reason string) string {
+	return i18n.Say(func(l string) string { return In(l).SandboxAddFailed(reason) })
+}
+
+// SandboxAddFailed says "Could not add the sandbox to Remotes: {reason}"
+// in the language of msgs.
+func (msgs Messages) SandboxAddFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "sandboxAddFailed", map[string]any{"reason": reason})
+}
