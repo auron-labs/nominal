@@ -81,11 +81,13 @@ func (a *app) loadPlaceProjects(pl place, load func(ctx context.Context) (folder
 		a.projectsLoading, a.projects = map[string]bool{}, map[string][]string{}
 	}
 	a.projectsLoading[key] = true
+	traced, finish := a.track(context.Background(), "list projects")
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
+		ctx, cancel := context.WithTimeout(traced, dialTimeout)
 		defer cancel()
 		folders, found, err := load(ctx)
 		a.update(func() {
+			defer finish(err)
 			delete(a.projectsLoading, key)
 			if err != nil {
 				// Not shown: the palette opens often and a remote may be offline.

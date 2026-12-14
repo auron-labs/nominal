@@ -36,6 +36,7 @@ const (
 // bar and the panel, as one dark L-shape around a lighter panel.
 func (a *app) view() {
 	c := ui.Current()
+	a.holdInteraction = c.HoldInteraction
 	if a.rev == nil {
 		a.rev = ui.NewSignal(0)
 		// A preference changed shows: the settings read it.

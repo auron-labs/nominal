@@ -137,6 +137,11 @@ func (a *app) start(p *pane) {
 	} else if mp := a.mux[muxKey(p.session)]; p.muxID != "" && mp != nil {
 		shared, _ = mp.host.(*sshHerdr)
 	}
+	name := "start terminal"
+	if p.remote() != nil {
+		name = "connect ssh"
+	}
+	ctx, finish := a.track(ctx, name)
 	go func() {
 		defer errorreport.RecoverAndRepanicWithTags("session.start", "ssh")
 		var (
@@ -156,6 +161,7 @@ func (a *app) start(p *pane) {
 			term, err = terminal.New(a.termOptions(p, local)) //nolint:contextcheck // the notification click runs on the main thread, not under this context
 		}
 		a.update(func() { //nolint:contextcheck // runs on the main thread, not under the dial's context
+			defer finish(err)
 			if p.closed {
 				if term != nil {
 					_ = term.Close()
@@ -210,6 +216,7 @@ func (a *app) startHerdrPane(p *pane) {
 	p.status, p.failure = statusConnecting, ""
 	ctx, cancel := context.WithCancel(context.Background())
 	p.cancel = cancel
+	ctx, finish := a.track(ctx, "attach herdr pane")
 	go func() {
 		defer errorreport.RecoverAndRepanicWithTags("session.start", "herdr")
 		conn, err := openHerdrConn(ctx, hp.host, p.herdrTerminal, 80, 24)
@@ -240,6 +247,7 @@ func (a *app) startHerdrPane(p *pane) {
 			}
 		}
 		a.update(func() {
+			defer finish(err)
 			if p.closed {
 				if term != nil {
 					_ = term.Close()
@@ -350,7 +358,9 @@ func (a *app) watchDrop(p *pane, pty *sshPTY, o *terminal.Options) {
 func (a *app) dialPTY(ctx context.Context, r remote, command string) (*sshPTY, *dialed, error) {
 	var creds sshCredentials
 	if r.Auth == authPassword {
+		done := step(ctx, "read password")
 		pw, err := a.store.password(ctx, r.ID)
+		done(err)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -360,7 +370,9 @@ func (a *app) dialPTY(ctx context.Context, r remote, command string) (*sshPTY, *
 	if err != nil {
 		return nil, nil, err
 	}
+	done := step(ctx, "open shell")
 	pty, err := openPTY(d.client, command)
+	done(err)
 	if err != nil {
 		_ = d.client.Close()
 		return nil, nil, err

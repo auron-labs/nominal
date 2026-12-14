@@ -95,7 +95,7 @@ func (a *app) chooseShell() {
 
 // addCustomShell saves the program at path as a local shell.
 func (a *app) addCustomShell(path string) {
-	a.background(func(ctx context.Context) error {
+	a.background("add shell", func(ctx context.Context) error {
 		if err := checkShellProgram(path); err != nil {
 			return err
 		}
@@ -112,7 +112,7 @@ func (a *app) addCustomShell(path string) {
 // removeCustomShell forgets a shell the user added. Sessions already open keep
 // running.
 func (a *app) removeCustomShell(path string) {
-	a.background(func(ctx context.Context) error { return a.store.removeCustomShell(ctx, path) }, func(err error) {
+	a.background("remove shell", func(ctx context.Context) error { return a.store.removeCustomShell(ctx, path) }, func(err error) {
 		if err != nil {
 			a.report(err)
 			return
@@ -125,7 +125,7 @@ func (a *app) removeCustomShell(path string) {
 // setShellHidden saves whether the shell stays out of new sessions. Sessions
 // already open keep running.
 func (a *app) setShellHidden(key string, hidden bool) {
-	a.background(func(ctx context.Context) error { return a.store.setShellHidden(ctx, key, hidden) }, func(err error) {
+	a.background("hide shell", func(ctx context.Context) error { return a.store.setShellHidden(ctx, key, hidden) }, func(err error) {
 		if err != nil {
 			a.report(err)
 			return
@@ -270,7 +270,7 @@ func (a *app) putRemote(r remote) {
 }
 
 func (a *app) setRemoteHerdr(id int64, on bool) {
-	a.background(func(ctx context.Context) error { return a.store.setRemoteHerdr(ctx, id, on) }, func(err error) {
+	a.background("set remote herdr", func(ctx context.Context) error { return a.store.setRemoteHerdr(ctx, id, on) }, func(err error) {
 		if err != nil {
 			a.report(err)
 			return

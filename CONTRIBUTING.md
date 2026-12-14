@@ -58,11 +58,24 @@ User-visible strings live in `locales/en.json`. After editing it, run
 The schema is managed by Goose migrations in `database/migrations`. Add a
 change as a new migration numbered after the existing ones.
 
-## Error reports
+## Error reports and performance
 
-Errors and panics go to Sentry only when a DSN is set: either baked into the
-build or from `SENTRY_DSN` at startup. Without one, nothing is initialised or
-sent.
+Errors, panics and performance traces go to Sentry only when a DSN is set:
+either baked into the build or from `SENTRY_DSN` at startup. Without one,
+nothing is initialised or sent.
+
+In Sentry's performance view:
+
+- `ui.action.click`, `ui.action.key` and `ui.action.tap`: inputs that took over
+  100 ms to show their result, including the work they wait for.
+- `ui.frame`: frames over 50 ms, at most one every 10 seconds, with a span per
+  phase.
+- `action`: work such as `connect ssh` or `list files`, with a `step` span for
+  each part and command.
+- `app.start`: launch to the first window.
+
+Work that continues off the main thread is traced with `a.track`, and its parts
+with `step` (`perf.go`).
 
 ## MCP harness
 

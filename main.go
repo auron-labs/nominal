@@ -21,6 +21,7 @@ import (
 	"github.com/auron-labs/mygo/framework/database"
 	"github.com/auron-labs/mygo/framework/datadir"
 	"github.com/auron-labs/mygo/framework/errorreport"
+	"github.com/auron-labs/mygo/framework/errorreport/uireport"
 	"github.com/auron-labs/mygo/framework/logging"
 	secretsmygo "github.com/auron-labs/mygo/framework/secrets/mygo"
 	"github.com/auron-labs/mygo/framework/settings"
@@ -88,7 +89,7 @@ func openDatabase(ctx context.Context, dir string) (*database.Database, *setting
 }
 
 func main() {
-	if err := errorreport.Init(mygo.App.Version()); err != nil {
+	if err := errorreport.Init(mygo.App.Version(), errorreport.Tracing(1)); err != nil {
 		log.Print(err)
 	}
 	if err := start(); err != nil {
@@ -183,6 +184,7 @@ func run(dataDir string) (err error) {
 	defer close(stopUpdateChecks)
 	errorreport.SetEnabled(prefs.ErrorReports)
 	defer state.Select(cell, func(p preferences) bool { return p.ErrorReports }).Subscribe(errorreport.SetEnabled)()
+	uireport.Install(uireport.Options{})
 	mygo.App.SetName(appName)
 	mygo.Theme.SetSource(mygo.ThemeSource(prefs.Theme))
 	defer state.Select(cell, func(p preferences) string { return p.Theme }).Subscribe(setTheme)()
@@ -226,7 +228,10 @@ func run(dataDir string) (err error) {
 			a.closeAll()
 			mygo.App.Quit()
 		})
-		win.OnReadyToShow(win.Show)
+		win.OnReadyToShow(func() {
+			win.Show()
+			errorreport.Startup(time.Now())
+		})
 		mygo.App.OnSecondInstance(func([]string, string) {
 			win.Restore()
 			win.Show()

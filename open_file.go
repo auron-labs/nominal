@@ -190,7 +190,7 @@ func (a *app) openLink(p *pane, link string) bool {
 	}
 	pl, dir := p.session.place, p.dirNow()
 	words, system := a.openWith(a.prefs.Get())
-	a.background(func(ctx context.Context) error {
+	a.background("open link", func(ctx context.Context) error {
 		home, err := linkHome(ctx, pl, link, dir)
 		if err != nil {
 			return err

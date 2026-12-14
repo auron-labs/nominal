@@ -1604,13 +1604,13 @@ func (msgs Messages) AutoUpdates() string {
 	return Catalog.Format(msgs.locale, "autoUpdates", nil)
 }
 
-// ErrorReportsCaption says "Crash details only, never terminal output or hostnames."
+// ErrorReportsCaption says "Crash details and timings, never terminal output or hostnames."
 // in the language the app shows.
 func ErrorReportsCaption() string {
 	return i18n.Say(func(l string) string { return In(l).ErrorReportsCaption() })
 }
 
-// ErrorReportsCaption says "Crash details only, never terminal output or hostnames."
+// ErrorReportsCaption says "Crash details and timings, never terminal output or hostnames."
 // in the language of msgs.
 func (msgs Messages) ErrorReportsCaption() string {
 	return Catalog.Format(msgs.locale, "errorReportsCaption", nil)

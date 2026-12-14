@@ -384,7 +384,7 @@ func (a *app) startAgent(pl place, paneID, kind string) {
 		return
 	}
 	hp.starting++
-	a.herdrAsync(pl, func(ctx context.Context, h herdrHost) error {
+	a.herdrAsync("start herdr agent", pl, func(ctx context.Context, h herdrHost) error {
 		return startHerdrAgent(ctx, h, paneID, kind, kind)
 	}, func(err error) {
 		hp.starting--
@@ -524,7 +524,7 @@ func (a *app) createWorktree(s *session, branch string) {
 	root := w.Worktree.RepoRoot
 	target := worktreePath(a.prefs.Get().HerdrWorktreePattern, root, hp.home, branch, s.place.kind == placeLocal)
 	var created herdrCreated
-	a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) (err error) {
+	a.herdrAsync("new herdr worktree", s.place, func(ctx context.Context, h herdrHost) (err error) {
 		created, err = createHerdrWorktree(ctx, h, root, branch, target, branch)
 		return err
 	}, func(err error) {

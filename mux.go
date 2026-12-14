@@ -256,9 +256,11 @@ func (a *app) watchMux(s *session) {
 	}
 	a.mux[key] = mp
 	if s.kind == kindHerdrCore {
-		go a.followCore(ctx, key, mp)
+		first, finish := a.track(ctx, "load herdr-core")
+		go a.followCore(ctx, first, finish, key, mp)
 	} else {
-		go a.pollMux(ctx, key, s.kind, mp)
+		first, finish := a.track(ctx, "load "+s.kind)
+		go a.pollMux(ctx, first, finish, key, s.kind, mp)
 	}
 }
 
@@ -279,13 +281,18 @@ func (a *app) unwatchMux(s *session) {
 
 // pollMux lists a tmux or zellij place's sessions until ctx ends and hands
 // each list to the main thread.
-func (a *app) pollMux(ctx context.Context, key, kind string, mp *muxPlace) {
+// The first listing runs under first, which traces it, and then calls loaded.
+func (a *app) pollMux(ctx, first context.Context, loaded func(error), key, kind string, mp *muxPlace) {
 	defer errorreport.RecoverAndRepanicWithTags("mux.poll", kind)
 	tick := time.NewTicker(herdrPollInterval)
 	defer tick.Stop()
 	var home string
 	for {
-		pollCtx, cancel := context.WithTimeout(ctx, herdrTimeout)
+		parent := ctx
+		if loaded != nil {
+			parent = first
+		}
+		pollCtx, cancel := context.WithTimeout(parent, herdrTimeout)
 		var (
 			items []muxItem
 			err   error
@@ -298,6 +305,10 @@ func (a *app) pollMux(ctx context.Context, key, kind string, mp *muxPlace) {
 		}
 		cancel()
 		a.muxListed(key, kind, mp, home, items, nil, err) //nolint:contextcheck // runs on the main thread, outside the poll
+		if done := loaded; done != nil {
+			loaded = nil
+			a.update(func() { done(err) })
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -310,7 +321,8 @@ func (a *app) pollMux(ctx context.Context, key, kind string, mp *muxPlace) {
 // followCore keeps a subscription to the events of a herdr-core place until
 // ctx ends. When it is lost the error shows and the subscription is made again
 // after a pause, which a poke cuts short.
-func (a *app) followCore(ctx context.Context, key string, mp *muxPlace) {
+// first traces reaching the place, and loaded ends it with the first listing.
+func (a *app) followCore(ctx, first context.Context, loaded func(error), key string, mp *muxPlace) {
 	defer errorreport.RecoverAndRepanicWithTags("mux.follow", kindHerdrCore)
 	var home string
 	// shortcut: git is asked when a workspace's terminals do something, so a
@@ -319,19 +331,31 @@ func (a *app) followCore(ctx context.Context, key string, mp *muxPlace) {
 	for {
 		var err error
 		if home == "" {
-			homeCtx, cancel := context.WithTimeout(ctx, herdrTimeout)
+			parent := ctx
+			if loaded != nil {
+				parent = first
+			}
+			homeCtx, cancel := context.WithTimeout(parent, herdrTimeout)
 			home, err = mp.host.home(homeCtx)
 			cancel()
 		}
 		if err == nil {
 			err = streamHerdrCore(ctx, mp.host, herdrTimeout, home, repos, &mp.doc, func(items []muxItem, workspaces []muxWorkspace) { //nolint:contextcheck // runs on the main thread, outside the stream
 				a.muxListed(key, kindHerdrCore, mp, home, items, workspaces, nil)
+				if done := loaded; done != nil {
+					loaded = nil
+					a.update(func() { done(nil) })
+				}
 			})
 		}
 		if ctx.Err() != nil {
 			return
 		}
 		a.muxListed(key, kindHerdrCore, mp, home, nil, nil, err) //nolint:contextcheck // as above
+		if done := loaded; done != nil {
+			loaded = nil
+			a.update(func() { done(err) })
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -377,18 +401,25 @@ func (a *app) pollMuxNow(s *session) {
 }
 
 // muxAsync runs work against the host of s off the main thread and calls done
-// with its error on it.
-func (a *app) muxAsync(s *session, work func(ctx context.Context, mp *muxPlace) error, done func(error)) {
+// with its error on it. The work is traced as name, unless name is "".
+func (a *app) muxAsync(name string, s *session, work func(ctx context.Context, mp *muxPlace) error, done func(error)) {
 	mp := a.mux[muxKey(s)]
 	if mp == nil {
 		done(errHerdrNotWatched)
 		return
 	}
+	parent, finish := context.Background(), func(error) {}
+	if name != "" {
+		parent, finish = a.track(parent, name)
+	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), herdrTimeout)
+		ctx, cancel := context.WithTimeout(parent, herdrTimeout)
 		defer cancel()
 		err := work(ctx, mp)
-		a.update(func() { done(err) })
+		a.update(func() {
+			done(err)
+			finish(err)
+		})
 	}()
 }
 
@@ -589,7 +620,7 @@ func (a *app) writeCoreSplit(s *session, t *tab) {
 				return
 			}
 			first := t.panes[0].muxID
-			a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
+			a.muxAsync("resize split", s, func(ctx context.Context, mp *muxPlace) error {
 				return writeCoreLayout(ctx, mp.host, &mp.doc, func(l *coreLayout) { l.setSplit(first, percent) })
 			}, func(err error) {
 				if err != nil {
@@ -620,7 +651,7 @@ func (a *app) newMuxTab(s *session, dir, workspace string) {
 	s.workspaceAsked = true
 	s.muxCreating++
 	var it muxItem
-	a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
+	a.muxAsync("new multiplexer tab", s, func(ctx context.Context, mp *muxPlace) error {
 		home, err := mp.host.home(ctx)
 		if err != nil {
 			return err
@@ -674,7 +705,7 @@ func (a *app) splitMuxTab(s *session, t *tab) {
 	first := t.panes[0]
 	it := muxItem{dir: first.dir}
 	workspace, vertical := s.workspace, t.vertical
-	a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
+	a.muxAsync("split multiplexer tab", s, func(ctx context.Context, mp *muxPlace) error {
 		var err error
 		it.id, err = createMux(ctx, mp.host, s.kind, it.dir)
 		if err != nil {
@@ -703,7 +734,7 @@ func (a *app) splitMuxTab(s *session, t *tab) {
 // renameCoreWorkspace names a herdr-core workspace; "" names it automatically
 // again.
 func (a *app) renameCoreWorkspace(s *session, id, name string) {
-	a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
+	a.muxAsync("rename workspace", s, func(ctx context.Context, mp *muxPlace) error {
 		return writeCoreLayout(ctx, mp.host, &mp.doc, func(l *coreLayout) {
 			if w := l.workspace(id); w != nil {
 				w.Name = name
@@ -748,7 +779,7 @@ func (a *app) endMux(s *session, panes ...*pane) {
 	for i, p := range panes {
 		ids[i] = p.muxID
 	}
-	a.muxAsync(s, func(ctx context.Context, mp *muxPlace) error {
+	a.muxAsync("end multiplexer session", s, func(ctx context.Context, mp *muxPlace) error {
 		errs := make([]error, 0, len(ids))
 		for _, id := range ids {
 			_, err := mp.host.run(ctx, muxKillArgs(s.kind, id)...)

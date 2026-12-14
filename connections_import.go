@@ -166,6 +166,7 @@ func discoverTailnets() []tailnetHosts {
 // refreshImports looks for hosts to import, off the main thread.
 func (a *app) refreshImports() {
 	a.importing, a.importSSH, a.importTailnets = true, nil, nil
+	_, finish := a.track(context.Background(), "find hosts to import")
 	go func() {
 		var sshHosts []importHost
 		if home, err := os.UserHomeDir(); err == nil {
@@ -174,6 +175,7 @@ func (a *app) refreshImports() {
 		tailnets := discoverTailnets()
 		a.update(func() {
 			a.importing = false
+			finish(nil)
 			a.importSSH, a.importTailnets = sshHosts, tailnets
 		})
 	}()
@@ -195,7 +197,7 @@ func (a *app) importHosts(hosts []importHost) {
 	}
 	existing := append([]remote(nil), a.remotes...)
 	var added []remote
-	a.background(func(ctx context.Context) error {
+	a.background("import connections", func(ctx context.Context) error {
 		var errs []error
 		for _, h := range hosts {
 			if slices.ContainsFunc(existing, func(r remote) bool {

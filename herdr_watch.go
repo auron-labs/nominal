@@ -82,7 +82,8 @@ func (a *app) watchHerdr(pl place) {
 	}
 	a.herdr[key] = hp
 	a.loadHerdrKeys()
-	go a.pollHerdr(ctx, key, hp)
+	first, finish := a.track(ctx, "load herdr")
+	go a.pollHerdr(ctx, first, finish, key, hp)
 }
 
 // unwatchHerdr ends one watch of pl; the last stops the polling and releases
@@ -104,14 +105,19 @@ func (a *app) unwatchHerdr(pl place) {
 // pollHerdr fetches the snapshot until ctx ends and hands each to the main
 // thread.
 // shortcut: polling; upgrade to events.subscribe on the socket API if 2 s lags
-func (a *app) pollHerdr(ctx context.Context, key string, hp *herdrPlace) {
+// The first fetch runs under first, which traces it, and then calls loaded.
+func (a *app) pollHerdr(ctx, first context.Context, loaded func(error), key string, hp *herdrPlace) {
 	defer errorreport.RecoverAndRepanicWithTags("herdr.poll", "herdr")
 	known := &branchCache{}
 	tick := time.NewTicker(herdrPollInterval)
 	defer tick.Stop()
 	var home string
 	for {
-		pollCtx, cancel := context.WithTimeout(ctx, herdrTimeout)
+		parent := ctx
+		if loaded != nil {
+			parent = first
+		}
+		pollCtx, cancel := context.WithTimeout(parent, herdrTimeout)
 		var (
 			snap *herdrSnapshot
 			err  error
@@ -127,7 +133,12 @@ func (a *app) pollHerdr(ctx context.Context, key string, hp *herdrPlace) {
 		}
 		cancel()
 		at := time.Now()
+		done := loaded
+		loaded = nil
 		a.update(func() { //nolint:contextcheck // runs on the main thread, outside the poll
+			if done != nil {
+				defer done(err)
+			}
 			if a.herdr[key] != hp {
 				return
 			}
@@ -193,17 +204,25 @@ func (a *app) pollHerdrNow(pl place) {
 }
 
 // herdrAsync runs work against the host of pl off the main thread and calls
-// done with its error on it. The place must be watched.
-func (a *app) herdrAsync(pl place, work func(ctx context.Context, h herdrHost) error, done func(error)) {
+// done with its error on it. The place must be watched. The work is traced as
+// name, unless name is "".
+func (a *app) herdrAsync(name string, pl place, work func(ctx context.Context, h herdrHost) error, done func(error)) {
 	hp := a.herdr[pl.key()]
 	if hp == nil {
 		done(errHerdrNotWatched)
 		return
 	}
+	parent, finish := context.Background(), func(error) {}
+	if name != "" {
+		parent, finish = a.track(parent, name)
+	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), herdrTimeout)
+		ctx, cancel := context.WithTimeout(parent, herdrTimeout)
 		defer cancel()
 		err := work(ctx, hp.host)
-		a.update(func() { done(err) })
+		a.update(func() {
+			done(err)
+			finish(err)
+		})
 	}()
 }

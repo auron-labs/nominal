@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"sync"
 	"sync/atomic"
@@ -33,6 +34,9 @@ type app struct {
 	// rev wakes the view's bindings when the state they read changed. The
 	// view makes it; changed before then does nothing.
 	rev *ui.Signal[int]
+	// holdInteraction has the click or key being handled wait, in uireport's
+	// timing, until release is called.
+	holdInteraction func() (release func())
 	// scrolls keeps the scroll position of each scroll view by key, so it
 	// survives the view remaking it.
 	scrolls map[string]*ui.ScrollState
@@ -243,6 +247,7 @@ type app struct {
 func newApp(st *store, prefs *state.Cell[preferences]) *app {
 	a := &app{store: st, prefs: prefs, updater: mygo.Updater, remoteErr: map[int64]string{}, themes: map[string]*terminal.Theme{}, loads: map[string]*placeLoad{}, forwards: map[forwardKey]*forward{}, openURL: openURL, loadEvery: loadInterval, notifyHold: notifyHold, commandNotice: commandNotice, readHold: shownHold, retryBase: retryBase, herdrConfig: herdrConfigFile(), launchFile: launchFile, scrolls: map[string]*ui.ScrollState{}, finding: ui.NewSignal(false), query: ui.NewSignal(""), match: ui.NewSignal(0), themeQueryDark: ui.NewSignal(""), themeQueryLight: ui.NewSignal("")}
 	a.update = func(fn func()) { a.dispatch(func() { fn(); a.changed() }) }
+	a.holdInteraction = func() func() { return func() {} }
 	return a
 }
 
@@ -354,21 +359,23 @@ func (a *app) quietPref[T comparable](value T, set func(*preferences, T)) *ui.Si
 // load reads the saved remotes, hidden shells and sessions and finds the local
 // shells, then starts the session the launch preference asks for.
 func (a *app) load() {
+	traced, finish := a.track(context.Background(), "startup load")
 	go func() {
 		found := make(chan []localShell, 1)
-		go func() { found <- detectShells() }()
+		go func() { found <- detectShells() }() //nolint:contextcheck // shell detection is not traced
 		go func() {
 			editors := detectEditors()
 			a.update(func() { a.editors = editors })
 		}()
-		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+		ctx, cancel := context.WithTimeout(traced, storeTimeout)
 		defer cancel()
 		remotes, remotesErr := a.store.remotes(ctx)
 		hidden, hiddenErr := a.store.hiddenShells(ctx)
 		saved, savedErr := a.store.sessions(ctx)
 		custom, customErr := a.store.customShells(ctx)
 		shells := withCustomShells(<-found, custom)
-		a.update(func() {
+		a.update(func() { //nolint:contextcheck // runs on the main thread, apart from this load
+			defer finish(errors.Join(remotesErr, hiddenErr, savedErr, customErr))
 			a.remotes, a.hiddenShells, a.shells, a.shellsLoaded = remotes, hidden, shells, true
 			a.report(remotesErr)
 			a.report(hiddenErr)
@@ -394,13 +401,21 @@ func (a *app) report(err error) {
 	a.failure = err.Error()
 }
 
-// background runs work off the main thread and done with its error on it.
-func (a *app) background(work func(ctx context.Context) error, done func(err error)) {
+// background runs work off the main thread and done with its error on it. The
+// work is traced as name, unless name is "".
+func (a *app) background(name string, work func(ctx context.Context) error, done func(err error)) {
+	parent, finish := context.Background(), func(error) {}
+	if name != "" {
+		parent, finish = a.track(parent, name)
+	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+		ctx, cancel := context.WithTimeout(parent, storeTimeout)
 		defer cancel()
 		err := work(ctx)
-		a.update(func() { done(err) })
+		a.update(func() {
+			done(err)
+			finish(err)
+		})
 	}()
 }
 

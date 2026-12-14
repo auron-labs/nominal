@@ -173,7 +173,8 @@ in this file; they stay in the OS keychain.
 
 ## Error reports
 
-Release builds send unexpected errors and crashes to Sentry. Turn this off in
+Release builds send unexpected errors, crashes and performance timings to
+Sentry. Turn this off in
 **Settings → General**. A build from source sends nothing unless you set
 `SENTRY_DSN` when you start it.
 

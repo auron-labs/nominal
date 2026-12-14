@@ -710,7 +710,7 @@ func (a *app) savedSessions() []savedSession {
 func (a *app) saveSessions() {
 	saved := a.savedSessions()
 	seq := a.nextSave()
-	a.background(func(ctx context.Context) error { return a.writeSessions(ctx, seq, saved) }, a.report)
+	a.background("", func(ctx context.Context) error { return a.writeSessions(ctx, seq, saved) }, a.report)
 }
 
 // saveSessionsNow stores the sessions and waits, for when the window closes.

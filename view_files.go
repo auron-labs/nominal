@@ -69,26 +69,34 @@ func (a *app) listFiles(s *pane, dir string) {
 	if hp := a.herdr[s.session.place.key()]; hp != nil && s.herdrPane != "" {
 		herdrSSH, _ = hp.host.(*sshHerdr)
 	}
+	traced, finish := a.track(context.Background(), "list files")
 	go func() {
 		var (
 			entries []fileEntry
 			err     error
 		)
 		if opened == nil && herdrSSH != nil {
-			ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
+			ctx, cancel := context.WithTimeout(traced, dialTimeout)
 			client, err = herdrSSH.sshClient(ctx)
 			cancel()
 		}
 		if opened == nil && err == nil {
+			done := step(traced, "open sftp")
 			opened, sftpCon, err = openFiles(client)
+			done(err)
 		}
 		if err == nil && dir == "" {
+			done := step(traced, "find home folder")
 			dir, err = opened.home()
+			done(err)
 		}
 		if err == nil {
+			done := step(traced, "list folder")
 			entries, err = opened.list(dir)
+			done(err)
 		}
 		a.update(func() {
+			defer finish(err)
 			if s.files == nil && opened != nil {
 				if s.closed {
 					if sftpCon != nil {

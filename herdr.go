@@ -204,7 +204,10 @@ func (h localHerdr) run(ctx context.Context, args ...string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return runCmd(cmd)
+	done := step(ctx, commandName(programName(h.program), args))
+	out, err := runCmd(cmd)
+	done(err)
+	return out, err
 }
 
 func (h localHerdr) stream(ctx context.Context, args ...string) (io.ReadWriteCloser, error) {
@@ -300,7 +303,10 @@ func (h wslHerdr) command(ctx context.Context, args []string) *exec.Cmd {
 }
 
 func (h wslHerdr) run(ctx context.Context, args ...string) ([]byte, error) {
-	return runCmd(h.command(ctx, args))
+	done := step(ctx, commandName(programName(h.program), args))
+	out, err := runCmd(h.command(ctx, args))
+	done(err)
+	return out, err
 }
 
 func (h wslHerdr) stream(ctx context.Context, args ...string) (io.ReadWriteCloser, error) {
@@ -422,7 +428,9 @@ func (h *sshHerdr) pty(ctx context.Context, command string) (*sshPTY, *dialed, e
 	h.mu.Lock()
 	d := &dialed{client: h.client, authLabel: h.authLabel}
 	h.mu.Unlock()
+	done := step(ctx, "open shell")
 	pty, err := startPTY(s, command)
+	done(err)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -441,7 +449,10 @@ func (h *sshHerdr) sshClient(ctx context.Context) (*ssh.Client, error) {
 }
 
 func (h *sshHerdr) run(ctx context.Context, args ...string) ([]byte, error) {
-	return h.exec(ctx, commandLine(programName(h.program), args))
+	done := step(ctx, commandName(programName(h.program), args))
+	out, err := h.exec(ctx, commandLine(programName(h.program), args))
+	done(err)
+	return out, err
 }
 
 func (h *sshHerdr) exec(ctx context.Context, command string) ([]byte, error) {

@@ -25,6 +25,8 @@ type folderWatch[T any] struct {
 	busy  bool
 	at    time.Time
 	again bool
+	// fresh is set until the first read of a folder starts.
+	fresh bool
 }
 
 // follow reads the watch again when the shown pane, its folder or the time
@@ -42,7 +44,7 @@ func follow[T any](a *app, w *folderWatch[T], name string, read func(ctx context
 	key := pl.key() + "\x00" + dir
 	if key != w.key {
 		var zero T
-		w.key, w.pl, w.dir, w.data, w.ok, w.again = key, pl, dir, zero, false, true
+		w.key, w.pl, w.dir, w.data, w.ok, w.again, w.fresh = key, pl, dir, zero, false, true, true
 	}
 	if w.busy || !w.again && time.Since(w.at) < folderEvery {
 		return
@@ -53,8 +55,13 @@ func follow[T any](a *app, w *folderWatch[T], name string, read func(ctx context
 		return
 	}
 	w.busy, w.again = true, false
+	parent, finish := context.Background(), func(error) {}
+	if w.fresh {
+		w.fresh = false
+		parent, finish = a.track(parent, "load "+name)
+	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), loadTimeout)
+		ctx, cancel := context.WithTimeout(parent, loadTimeout)
 		defer cancel()
 		data, found, err := read(ctx, run, dir)
 		if err != nil {
@@ -63,6 +70,7 @@ func follow[T any](a *app, w *folderWatch[T], name string, read func(ctx context
 			log.Printf("read %s of %s: %v", name, dir, err)
 		}
 		a.update(func() {
+			defer finish(err)
 			w.busy, w.at = false, time.Now()
 			if w.key != key {
 				w.again = true

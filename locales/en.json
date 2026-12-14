@@ -259,7 +259,7 @@
   "copyOnSelectCaption": "Selecting terminal text copies it to the clipboard.",
   "updatesAndPrivacy": "Updates and privacy",
   "autoUpdates": "Check for updates automatically",
-  "errorReportsCaption": "Crash details only, never terminal output or hostnames.",
+  "errorReportsCaption": "Crash details and timings, never terminal output or hostnames.",
   "theme": "Theme",
   "themeSystemCaption": "System follows {platform} light and dark mode.",
   "platformWindows": "Windows",

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"io"
 	"log"
 	"nominal/locales"
@@ -45,6 +46,7 @@ func (a *app) loadFonts() {
 		return
 	}
 	a.fontsLoading = true
+	_, finish := a.track(context.Background(), "list fonts")
 	go func() {
 		var names fontNames
 		for _, f := range ui.FontFamilies() {
@@ -53,7 +55,10 @@ func (a *app) loadFonts() {
 				names.mono = append(names.mono, f.Name)
 			}
 		}
-		a.update(func() { a.fonts, a.fontsLoading = names, false })
+		a.update(func() {
+			a.fonts, a.fontsLoading = names, false
+			finish(nil)
+		})
 	}()
 }
 

@@ -73,7 +73,9 @@ func dialRemote(ctx context.Context, r remote, creds sshCredentials) (*dialed, e
 		Timeout:         dialTimeout,
 	}
 	addr := hostPort(r.Host, r.Port)
+	done := step(ctx, "tcp connect")
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
+	done(err)
 	if err != nil {
 		return nil, fmt.Errorf("connect to %s: %w", addr, err)
 	}
@@ -81,7 +83,9 @@ func dialRemote(ctx context.Context, r remote, creds sshCredentials) (*dialed, e
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(deadline)
 	}
+	done = step(ctx, "ssh handshake and sign in")
 	c, chans, reqs, err := ssh.NewClientConn(conn, addr, config)
+	done(err)
 	if err != nil {
 		_ = conn.Close()
 		return nil, fmt.Errorf("sign in to %s: %w", addr, err)

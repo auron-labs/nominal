@@ -24,6 +24,19 @@ exec "$@"`
 // which it never opens, and false while there is none. It runs on the main
 // thread.
 func (a *app) toolsAt(pl place) (toolRunner, bool) {
+	run, ok := a.runnerAt(pl)
+	if !ok {
+		return nil, false
+	}
+	return func(ctx context.Context, dir string, argv ...string) ([]byte, error) {
+		done := step(ctx, commandName(argv[0], argv[1:]))
+		out, err := run(ctx, dir, argv...)
+		done(err)
+		return out, err
+	}, true
+}
+
+func (a *app) runnerAt(pl place) (toolRunner, bool) {
 	if a.tools != nil {
 		return a.tools(pl)
 	}

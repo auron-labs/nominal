@@ -58,7 +58,7 @@ func (a *app) fetchHerdrPrograms(key string) {
 	}
 	programs := map[string]string{}
 	hp.programsBusy = true
-	a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) error {
+	a.herdrAsync("", s.place, func(ctx context.Context, h herdrHost) error {
 		for _, id := range ids {
 			if name, err := herdrForeground(ctx, h, id); err == nil && name != "" {
 				programs[id] = name
@@ -94,7 +94,7 @@ func (a *app) syncHerdrSession(s *session) {
 	}
 	if len(snap.Workspaces) == 0 && !s.workspaceAsked {
 		s.workspaceAsked = true
-		a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) error {
+		a.herdrAsync("new herdr workspace", s.place, func(ctx context.Context, h herdrHost) error {
 			_, err := createHerdrWorkspace(ctx, h, s.folder)
 			return err
 		}, func(err error) {
@@ -172,7 +172,7 @@ func (a *app) newHerdrTab(s *session, kind string) {
 		return
 	}
 	var created herdrCreated
-	a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) (err error) {
+	a.herdrAsync("new herdr tab", s.place, func(ctx context.Context, h herdrHost) (err error) {
 		created, err = createHerdrTab(ctx, h, w.ID)
 		return err
 	}, func(err error) {
@@ -206,7 +206,7 @@ func (a *app) showCreatedPane(s *session, hpane herdrPane) {
 
 // closeHerdrTab closes the herdr pane of a tab.
 func (a *app) closeHerdrTab(s *session, t *tab) {
-	a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) error {
+	a.herdrAsync("close herdr pane", s.place, func(ctx context.Context, h herdrHost) error {
 		return closeHerdrPane(ctx, h, t.panes[0].herdrPane)
 	}, a.report)
 }

@@ -239,12 +239,14 @@ func (a *app) installLocalHerdr() {
 		return
 	}
 	l.installing = true
+	traced, finish := a.track(context.Background(), "install herdr")
 	go func() {
 		defer errorreport.RecoverAndRepanicWithTags("herdr.install", "herdr")
-		ctx, cancel := context.WithTimeout(context.Background(), herdrInstallTimeout)
+		ctx, cancel := context.WithTimeout(traced, herdrInstallTimeout)
 		defer cancel()
 		err := runLocalInstaller(ctx)
-		a.update(func() {
+		a.update(func() { //nolint:contextcheck // runs on the main thread, apart from the install
+			defer finish(err)
 			a.herdrSetup.local.installing = false
 			a.report(err)
 			a.detectLocalHerdr()
@@ -325,6 +327,7 @@ func (a *app) workRemoteHerdr(r remote, work herdrWork, command func(ctx context
 		return
 	}
 	st.work = work
+	traced, finish := a.track(context.Background(), "check remote herdr")
 	go func() {
 		defer errorreport.RecoverAndRepanicWithTags("herdr.remote", "herdr")
 		remoteChecks <- struct{}{}
@@ -336,7 +339,7 @@ func (a *app) workRemoteHerdr(r remote, work herdrWork, command func(ctx context
 		if command != nil {
 			timeout = herdrInstallTimeout
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		ctx, cancel := context.WithTimeout(traced, timeout)
 		defer cancel()
 		var cmdErr error
 		if command != nil {
@@ -356,6 +359,7 @@ func (a *app) workRemoteHerdr(r remote, work herdrWork, command func(ctx context
 			err = cmdErr
 		}
 		a.update(func() {
+			defer finish(err)
 			st.version, st.core, st.err, st.at, st.work = version, core, err, time.Now(), workNone
 			if err == nil || errors.Is(err, errHerdrMissing) {
 				a.setHerdrMissing(pl.key(), core || err != nil)

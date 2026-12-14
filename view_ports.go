@@ -670,7 +670,7 @@ func (a *app) stopPortProcess(pl place, pid int) {
 	if !ok {
 		return
 	}
-	a.background(func(ctx context.Context) error {
+	a.background("stop process", func(ctx context.Context) error {
 		if _, err := run(ctx, "", "kill", strconv.Itoa(pid)); err != nil {
 			return fmt.Errorf("stop process %d: %w", pid, err)
 		}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"slices"
 	"strings"
@@ -38,9 +39,13 @@ func (a *app) loadThemeNames() {
 		return
 	}
 	a.themeNamesLoading = true
+	_, finish := a.track(context.Background(), "list themes")
 	go func() {
 		names := terminal.GhosttyThemes()
-		a.update(func() { a.themeNames, a.themeNamesLoading = names, false })
+		a.update(func() {
+			a.themeNames, a.themeNamesLoading = names, false
+			finish(nil)
+		})
 	}()
 }
 

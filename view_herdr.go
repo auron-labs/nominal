@@ -208,7 +208,7 @@ func (a *app) herdrEmpty(p *palette, s *session) {
 
 // startHerdrServer starts herdr's server at pl, which the poller then finds.
 func (a *app) startHerdrServer(pl place) {
-	a.herdrAsync(pl, func(ctx context.Context, h herdrHost) error { return h.startServer(ctx) }, func(err error) {
+	a.herdrAsync("start herdr server", pl, func(ctx context.Context, h herdrHost) error { return h.startServer(ctx) }, func(err error) {
 		a.report(err)
 		a.pollHerdrNow(pl)
 	})

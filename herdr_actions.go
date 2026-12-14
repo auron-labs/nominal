@@ -173,7 +173,7 @@ func (a *app) placeAgents(s *session) []projectPane {
 
 // herdrDo runs a herdr command at the session's place and fetches the result.
 func (a *app) herdrDo(s *session, args ...string) {
-	a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) error {
+	a.herdrAsync("herdr command", s.place, func(ctx context.Context, h herdrHost) error {
 		_, err := h.run(ctx, args...)
 		return err
 	}, func(err error) {
@@ -214,7 +214,7 @@ func (a *app) newWorkspace(s *session) {
 
 func (a *app) newHerdrWorkspace(s *session, cwd string) {
 	var id string
-	a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) (err error) {
+	a.herdrAsync("new herdr workspace", s.place, func(ctx context.Context, h herdrHost) (err error) {
 		id, err = createHerdrWorkspace(ctx, h, cwd)
 		return err
 	}, func(err error) {
@@ -228,7 +228,7 @@ func (a *app) newHerdrWorkspace(s *session, cwd string) {
 // splitHerdrPane adds a pane beside or below one, and shows it.
 func (a *app) splitHerdrPane(s *session, paneID, direction string) {
 	var created herdrCreated
-	a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) (err error) {
+	a.herdrAsync("split herdr pane", s.place, func(ctx context.Context, h herdrHost) (err error) {
 		created, err = herdrCreate(ctx, h, "pane", "split", "--pane", paneID, "--direction", direction, "--no-focus")
 		return err
 	}, func(err error) {
@@ -250,7 +250,7 @@ func (a *app) focusHerdrNeighbor(s *session, paneID, direction string) {
 			ID string `json:"neighbor_pane_id"`
 		} `json:"neighbor"`
 	}
-	a.herdrAsync(s.place, func(ctx context.Context, h herdrHost) error {
+	a.herdrAsync("focus herdr pane", s.place, func(ctx context.Context, h herdrHost) error {
 		out, err := h.run(ctx, "pane", "neighbor", "--pane", paneID, "--direction", direction)
 		if err != nil {
 			return err

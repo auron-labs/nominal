@@ -173,11 +173,16 @@ func (a *app) readGitDiff(pn *pane, f gitFile) {
 	u := &a.gitUI
 	u.reading, u.readAt = true, a.git.at
 	top := a.git.data.top
+	parent, finish := context.Background(), func(error) {}
+	if u.diffOf != f.path {
+		parent, finish = a.track(parent, "load diff")
+	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), loadTimeout)
+		ctx, cancel := context.WithTimeout(parent, loadTimeout)
 		defer cancel()
 		lines, err := readDiff(ctx, run, top, f)
 		a.update(func() {
+			defer finish(err)
 			u.reading = false
 			u.diffOf, u.diff, u.diffErr = f.path, lines, ""
 			if err != nil {

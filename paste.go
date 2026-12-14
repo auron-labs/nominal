@@ -107,6 +107,7 @@ func (a *app) sendFiles(p *pane, files []string, image []byte) {
 		herdrSSH, _ = hp.host.(*sshHerdr)
 	}
 	p.sending++
+	traced, finish := a.track(context.Background(), "paste files")
 	go func() {
 		defer errorreport.RecoverAndRepanicWithTags("terminal.paste", "files")
 		var (
@@ -122,15 +123,18 @@ func (a *app) sendFiles(p *pane, files []string, image []byte) {
 			paths, err = wslFiles(pl.distro, files, image)
 		case placeRemote:
 			if herdrSSH != nil {
-				ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
+				ctx, cancel := context.WithTimeout(traced, dialTimeout)
 				client, err = herdrSSH.sshClient(ctx)
 				cancel()
 			}
 			if err == nil {
+				done := step(traced, "upload")
 				paths, err = uploadFiles(client, files, image)
+				done(err)
 			}
 		}
 		a.update(func() {
+			defer finish(err)
 			p.sending--
 			switch {
 			case errors.Is(err, errUploadFolder):

@@ -234,11 +234,13 @@ func (a *app) pitchforkAction(id string, args ...string) {
 	}
 	dir := w.data.dir()
 	a.pitchforkUI.acting[id] = true
+	traced, finish := a.track(context.Background(), "pitchfork action")
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), pitchforkActionTimeout)
+		ctx, cancel := context.WithTimeout(traced, pitchforkActionTimeout)
 		defer cancel()
 		_, err := run(ctx, dir, append([]string{"pitchfork"}, args...)...)
 		a.update(func() {
+			defer finish(err)
 			delete(a.pitchforkUI.acting, id)
 			w.refresh()
 			a.pitchforkUI.logsAt = time.Time{}
@@ -273,11 +275,16 @@ func (a *app) followPitchforkLogs() {
 		ui.logs = nil
 	}
 	ui.logsBusy = true
+	parent, finish := context.Background(), func(error) {}
+	if ui.logsOf != id {
+		parent, finish = a.track(parent, "load pitchfork logs")
+	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), loadTimeout)
+		ctx, cancel := context.WithTimeout(parent, loadTimeout)
 		defer cancel()
 		logs, err := readPitchforkLogs(ctx, run, dir, id)
 		a.update(func() {
+			defer finish(err)
 			ui.logsBusy, ui.logsAt, ui.logsOf = false, time.Now(), id
 			if err != nil {
 				ui.logs = []pitchforkLog{{Message: err.Error()}}

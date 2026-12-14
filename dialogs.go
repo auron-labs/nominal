@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"nominal/locales"
 	"os"
 	"path/filepath"
@@ -103,8 +104,9 @@ func (a *app) testRemote(save bool) {
 	}
 	f.busy, f.result = true, ""
 	run, secret, keep := f.run, f.secret, f.keepsPassword()
+	traced, finish := a.track(context.Background(), "test ssh connection")
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), dialTimeout+storeTimeout)
+		ctx, cancel := context.WithTimeout(traced, dialTimeout+storeTimeout)
 		defer cancel()
 		var d *dialed
 		var dialErr, saveErr error
@@ -122,6 +124,7 @@ func (a *app) testRemote(save bool) {
 			}
 		}
 		a.update(func() {
+			defer finish(errors.Join(dialErr, saveErr))
 			if !a.addOpen || a.addRemote.run != run {
 				return
 			}
@@ -177,7 +180,7 @@ func (a *app) browseIdentity() {
 }
 
 func (a *app) removeRemote(r remote) {
-	a.background(func(ctx context.Context) error { return a.store.removeRemote(ctx, r) }, func(err error) {
+	a.background("remove remote", func(ctx context.Context) error { return a.store.removeRemote(ctx, r) }, func(err error) {
 		if err != nil {
 			a.report(err)
 			return
