@@ -186,29 +186,24 @@ func (a *app) sessionCaption(s *session) string {
 func (a *app) tabBar(p *palette, s *session) {
 	ui.Row().Style(style.Height(tabBarHeight), style.NoShrink(true), style.Padding(8, 0, 0, 8), style.Gap(2), style.Align(style.Start)).DragWindow().Children(func() {
 		ui.For(live(a, func() []*tab { return slices.Clone(s.tabs) }), func(t *tab) int { return t.id }, func(t *tab) {
-			a.dynamic(func() { a.tabView(p, t) })
+			a.tabView(p, s, t)
 		})
 		a.newTabButton(s)
 	})
 }
 
-func (a *app) tabView(p *palette, t *tab) {
-	s := a.selected
-	if s == nil {
-		return
-	}
-	i := slices.Index(s.tabs, t)
-	if i < 0 {
-		return
-	}
-	active := i == s.active
-	pn := t.active()
-	title, isPath := a.tabLabel(pn)
-	tb := ui.ButtonBase().Key(t.id).Style(style.Width(tabWidth), style.MinWidth(96), style.Height(tabHeight), style.Padding(0, 10, 0, 14), style.Gap(8), style.Align(style.Center), style.Justify(style.Center), style.Radius(radiusMd, radiusMd, 0, 0), style.Hover(style.Background(p.hover))).
+// tabView shows one tab. Its buttons stay as the app changes, and bindings
+// update what they show: a button made anew between a press and its release
+// loses the click.
+func (a *app) tabView(p *palette, s *session, t *tab) {
+	active := live(a, func() bool { return slices.Index(s.tabs, t) == s.active })
+	inactive := func() bool { return !active() }
+	title := live(a, func() string {
+		title, _ := a.tabLabel(t.active())
+		return title
+	})
+	tb := ui.ButtonBase().Key(t.id).Style(style.Width(tabWidth), style.MinWidth(96), style.Height(tabHeight), style.Padding(0, 10, 0, 14), style.Gap(8), style.Align(style.Center), style.Justify(style.Center), style.Radius(radiusMd, radiusMd, 0, 0), style.Hover(style.Background(p.hover)), style.When(active, style.Background(p.panel))).
 		Label(title).AccessSelected(active).Role(ui.RoleTab)
-	if active {
-		tb.Style(style.Background(p.panel))
-	}
 	tb.OnClick(a.act(func() {
 		if i := slices.Index(s.tabs, t); i >= 0 {
 			a.selectTab(s, i)
@@ -220,6 +215,7 @@ func (a *app) tabView(p *palette, t *tab) {
 		}
 	})
 	tb.PopoverMenu(func(m *ui.Menu) {
+		pn := t.active()
 		m.Item(locales.Reconnect()).Disabled(pn.status == statusConnecting || pn.status == statusConnected).OnClick(func() {
 			a.reconnect(pn)
 		})
@@ -231,26 +227,17 @@ func (a *app) tabView(p *palette, t *tab) {
 		}))
 	})
 	tb.Children(func() {
-		iconColor := p.textMuted
-		if active {
-			iconColor = p.text
+		ui.Icon(live(a, func() *ui.SVG { return a.tabIcon(s, t.active()) })).Style(style.Width(12), style.Height(12), style.When(active, style.TextColor(p.text)), style.When(inactive, style.TextColor(p.textMuted)), style.NoShrink(true))
+		label := func() ui.Element {
+			return ui.Text(title).Style(style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"), style.FontSize(textSize(12)),
+				style.When(active, style.FontWeight(600), style.TextColor(p.text)), style.When(inactive, style.FontWeight(500), style.TextColor(p.textMuted)))
 		}
-		ui.Icon(a.tabIcon(s, pn)).Style(style.Width(12), style.Height(12), style.TextColor(iconColor), style.NoShrink(true))
-		label := ui.Text(title).Style(style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"), style.FontSize(textSize(12)))
-		if isPath {
-			label.TruncateStart()
-		}
-		if active {
-			label.Style(style.FontWeight(600), style.TextColor(p.text))
-		} else {
-			label.Style(style.FontWeight(500), style.TextColor(p.textMuted))
-		}
-		if s.tabMuted(t) {
-			mutedMark(p)
-		}
-		if slices.ContainsFunc(t.panes, a.paneRunning) {
-			stateDot(p.connected)
-		}
+		a.when(func() bool {
+			_, isPath := a.tabLabel(t.active())
+			return isPath
+		}, func() { label().TruncateStart() }, func() { label() })
+		a.when(func() bool { return s.tabMuted(t) }, func() { mutedMark(p) })
+		a.when(func() bool { return slices.ContainsFunc(t.panes, a.paneRunning) }, func() { stateDot(p.connected) })
 		closeBtn := ui.ButtonBase().Key("close").Style(style.Width(18), style.Height(18), style.Radius(4), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Hover(style.Background(p.hover.Mix(p.text, 0.08)))).Label(locales.CloseTab())
 		closeBtn.Children(func() {
 			ui.Icon(lucide.X()).Style(style.Width(14), style.Height(14), style.TextColor(p.iconFaint))

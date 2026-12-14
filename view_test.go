@@ -622,6 +622,39 @@ func TestMiddleClickClosesATab(t *testing.T) {
 	}
 }
 
+func TestTabClicksSurviveChangesWhilePressed(t *testing.T) {
+	a, tt := newTestApp(t)
+	s := a.openSession(place{kind: placeLocal}, "", "~")
+	a.newTab(s)
+	tt.Frame()
+	closeBtn, ok := tt.Find("Close tab")
+	if !ok {
+		t.Fatal("no tab shown")
+	}
+	// clickThroughChange clicks at, with the app changing while the button is
+	// held, as terminal output makes it.
+	clickThroughChange := func(at ui.Point) {
+		tt.Press(at, 0)
+		a.changed()
+		tt.Frame()
+		tt.Release(at)
+		tt.Frame()
+	}
+
+	clickThroughChange(ui.Point{X: closeBtn.X - 30, Y: closeBtn.Y + closeBtn.H/2})
+	if s.active != 0 {
+		t.Fatalf("active = %d after clicking the first tab", s.active)
+	}
+	a.selectTab(s, 1)
+	tt.Frame()
+
+	s.tabs[0].active().command.step(true, "sleep", time.Now())
+	clickThroughChange(ui.Point{X: closeBtn.X + closeBtn.W/2, Y: closeBtn.Y + closeBtn.H/2})
+	if _, ok := tt.Find("Cancel"); !ok {
+		t.Fatal("closing a busy background tab did not ask")
+	}
+}
+
 func TestDoubleClickingTheDividerEvensTheSplit(t *testing.T) {
 	a, tt := newTestApp(t)
 	s := a.openSession(place{kind: placeLocal}, "", "~")
