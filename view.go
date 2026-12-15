@@ -522,7 +522,7 @@ func (a *app) panes(p *palette) {
 
 // paneBox shows one pane of a tab, with the inset around a lone terminal.
 func (a *app) paneBox(p *palette, t *tab, pn *pane, inset bool) {
-	el := ui.Column().Key(pn.id).Style(style.Width(style.Fill), style.Height(style.Fill))
+	el := ui.Column().Key(pn.id).Style(style.Width(style.Fill), style.Height(style.Fill)).OnPressInside(a.terminalPressed)
 	if inset {
 		el.Style(style.Padding(terminalInsetY, terminalInsetX), style.Background(a.shownTheme(p).Background))
 		el.Children(func() { a.pane(p, t, pn) })
@@ -575,6 +575,9 @@ func (a *app) pane(p *palette, t *tab, pn *pane) {
 		}, func(on, _ bool) {
 			if on {
 				view.Focus()
+				if view.Focused() {
+					a.focusTerminal = false
+				}
 			}
 		})
 		a.when(func() bool { return pn.recon != nil }, func() { a.reconnectCard(p, pn) })

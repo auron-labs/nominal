@@ -50,6 +50,9 @@ type app struct {
 	// it keeps asking for until it has it: a dialog closing over it takes the
 	// focus first.
 	focusTerminal bool
+	// terminalPress is when a press last landed in a terminal: the click that
+	// activates the window lands before the window has the keyboard.
+	terminalPress time.Time
 	// filter is the sidebar's segment: filterAll, filterHerdr, filterSSH or
 	// filterLocal.
 	filter        int

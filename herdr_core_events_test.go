@@ -83,6 +83,38 @@ func TestCoreFeedSkipsEventsTheSnapshotHas(t *testing.T) {
 	}
 }
 
+func TestCoreTerminalStaysWhereItsShellIs(t *testing.T) {
+	f := coreFeed{terms: []coreTerminal{{Address: "t1", Foreground: &coreForeground{Name: "zsh", Cwd: "/home/dev/app"}}}}
+	f.rememberShells()
+	note := func(raw string) coreNote {
+		var n coreNote
+		if err := json.Unmarshal([]byte(raw), &n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	dir := func() string {
+		items, _ := buildHerdrCore(context.Background(), &fakeCore{}, "/home/dev", newCoreRepos(), coreLayout{}, f.terms)
+		return items[0].dir
+	}
+
+	// A program that works in a temporary folder does not move the terminal.
+	f.apply(note(`{"method":"event","params":{"type":"foreground","terminal":"t1","seq":1,"data":{"name":"topgrade","cwd":"/tmp/.tmpAbC"}}}`))
+	if got := dir(); got != "/home/dev/app" {
+		t.Fatalf("dir = %q while a program is in front", got)
+	}
+	f.apply(note(`{"method":"missed","params":{"seq":5,"terminals":[{"address":"t1","foreground":{"name":"topgrade","cwd":"/tmp/.tmpAbC"}}]}}`))
+	if got := dir(); got != "/home/dev/app" {
+		t.Fatalf("dir = %q after a snapshot", got)
+	}
+
+	// The shell going elsewhere does.
+	f.apply(note(`{"method":"event","params":{"type":"foreground","terminal":"t1","seq":6,"data":{"name":"zsh","cwd":"/home/dev/api"}}}`))
+	if got := dir(); got != "/home/dev/api" {
+		t.Fatalf("dir = %q after cd", got)
+	}
+}
+
 func TestHerdrCoreTabReconnectsAfterLoss(t *testing.T) {
 	// No herdr-core to attach with: the terminals fail to start, so a tab
 	// that is attached again shows failed rather than connecting.

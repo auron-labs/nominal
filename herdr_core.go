@@ -57,6 +57,8 @@ type coreTerminal struct {
 	Status   *coreStatus `json:"status"`
 	// Lost is set between the lost and restarted events of a kept terminal.
 	Lost bool `json:"-"`
+	// ShellCwd is where the terminal's shell was when it was last in front.
+	ShellCwd string `json:"-"`
 }
 
 // coreForeground is the program in front of a terminal, and where it is.
@@ -161,6 +163,7 @@ func streamHerdrCore(ctx context.Context, h herdrHost, silence time.Duration, ho
 		workspaces []muxWorkspace
 		sent       bool
 	)
+	feed.rememberShells()
 	refresh := func() {
 		mu.Lock()
 		defer mu.Unlock()
@@ -266,6 +269,10 @@ func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos *coreRe
 				if t.Foreground != nil {
 					it.dir = t.Foreground.Cwd
 					if _, shell := shellNames[t.Foreground.Name]; !shell {
+						// A program may move anywhere, as one that works in a
+						// temporary folder does; the terminal stays where its
+						// shell is.
+						it.dir = cmp.Or(t.ShellCwd, it.dir)
 						it.program = cmp.Or(commandLabel(t.Foreground.Argv), t.Foreground.Name)
 					}
 				}
@@ -364,6 +371,18 @@ type coreFeed struct {
 	seq uint64
 }
 
+// rememberShells notes where the terminals whose shell is in front are.
+func (f *coreFeed) rememberShells() {
+	for i, t := range f.terms {
+		if t.Foreground == nil {
+			continue
+		}
+		if _, shell := shellNames[t.Foreground.Name]; shell {
+			f.terms[i].ShellCwd = t.Foreground.Cwd
+		}
+	}
+}
+
 // coreNote is a notification of herdr-core's event stream.
 type coreNote struct {
 	Method string `json:"method"`
@@ -385,8 +404,15 @@ func liveTerminals(terms []coreTerminal) []coreTerminal {
 // holds are skipped.
 func (f *coreFeed) apply(n coreNote) bool {
 	p := n.Params
+	defer f.rememberShells()
 	if n.Method == "missed" {
+		old := f.terms
 		f.terms, f.seq = liveTerminals(p.Terminals), p.Seq
+		for i, t := range f.terms {
+			if j := slices.IndexFunc(old, func(o coreTerminal) bool { return o.Address == t.Address }); j >= 0 {
+				f.terms[i].ShellCwd = old[j].ShellCwd
+			}
+		}
 		return true
 	}
 	if n.Method != "event" || p.Seq <= f.seq {

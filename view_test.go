@@ -557,6 +557,40 @@ func waitForTerminalFocus(t *testing.T, tt *ui.Tester) {
 	waitFor(t, tt, func() bool { return tt.Focused("Terminal") })
 }
 
+func TestClickingTheTerminalActivatesIntoIt(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.openSession(place{kind: placeLocal}, a.shells[0].key(), "~")
+	tt.Frame()
+	waitForTerminalFocus(t, tt)
+	if err := tt.Focus("New tab"); err != nil {
+		t.Fatal(err)
+	}
+	r, _ := tt.Find("Terminal")
+	inTerminal := ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+	inSidebar := ui.Point{X: 20, Y: r.Y + r.H/2}
+
+	for _, tc := range []struct {
+		name string
+		at   ui.Point
+		want bool
+	}{
+		{"sidebar", inSidebar, false},
+		{"terminal", inTerminal, true},
+	} {
+		tt.SetFocused(false)
+		tt.ClickAt(tc.at)
+		tt.SetFocused(true)
+		a.windowGainedFocus()
+		tt.Frame()
+		if got := tt.Focused("Terminal"); got != tc.want {
+			t.Errorf("activated by a click in the %s: terminal focused = %v, want %v", tc.name, got, tc.want)
+		}
+		if err := tt.Focus("New tab"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestTabBarFollowsSelectedSession(t *testing.T) {
 	a, tt := newTestApp(t)
 	first := a.openSession(place{kind: placeLocal}, a.shells[0].key(), "~")

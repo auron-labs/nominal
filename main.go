@@ -202,6 +202,7 @@ func run(dataDir string) (err error) {
 		go a.autoCheckLoop(stopUpdateChecks)
 		mygo.App.SetMenu(a.menu())
 		win.OnFocus(func() {
+			a.windowGainedFocus()
 			if a.unseen > 0 {
 				a.unseen = 0
 				mygo.App.SetBadgeCount(0)

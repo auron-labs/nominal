@@ -646,6 +646,22 @@ func (a *app) terminalNotify(p *pane, title, body string) {
 	a.notify(title, body, func() { a.showPane(p) })
 }
 
+// activationClick is how long a press in a terminal counts as the click that
+// activates the window, when the window gains the keyboard after it.
+const activationClick = 300 * time.Millisecond
+
+// terminalPressed notes a press in a terminal.
+func (a *app) terminalPressed() { a.terminalPress = time.Now() }
+
+// windowGainedFocus puts the keyboard in the terminal when the click that
+// activated the window landed in one; elsewhere it leaves the focus alone.
+func (a *app) windowGainedFocus() {
+	if time.Since(a.terminalPress) < activationClick {
+		a.focusTerminal = true
+		a.changed()
+	}
+}
+
 // windowFocused is whether the window has the keyboard focus; without a
 // window, as in tests, it is taken to have it.
 func (a *app) windowFocused() bool {
