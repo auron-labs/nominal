@@ -81,9 +81,9 @@ func (a *app) runHerdrKey(p *pane, cmd herdrCommand) {
 			a.openWorktree(s)
 		}
 	case "rename_workspace":
-		a.askHerdrName(s, locales.RenameWorkspace(), w.Label, "workspace", "rename", w.ID)
+		a.askHerdrName(s, locales.RenameWorkspace(), snap.workspaceName(w), "workspace", "rename", w.ID)
 	case "close_workspace":
-		a.askHerdr(s, locales.CloseWorkspaceTitle(w.Label), locales.CloseWorkspaceMessage(), "workspace", "close", w.ID)
+		a.askHerdr(s, locales.CloseWorkspaceTitle(snap.workspaceName(w)), locales.CloseWorkspaceMessage(), "workspace", "close", w.ID)
 	case "previous_workspace", "next_workspace", "switch_workspace":
 		i := slices.IndexFunc(snap.Workspaces, func(x herdrWorkspace) bool { return x.ID == w.ID })
 		if i = herdrStep(cmd, i, len(snap.Workspaces)); i >= 0 {
@@ -272,14 +272,17 @@ type herdrQuestion struct {
 	// message asks to confirm; without one the command takes name.
 	message string
 	name    string
-	args    []string
+	// was is the name offered; leaving it as it is changes nothing, so a name
+	// shown automatically isn't kept as the user's.
+	was  string
+	args []string
 	// apply runs in place of a herdr command, with the name if one was asked
 	// for; "" is allowed.
 	apply func(name string)
 }
 
 func (a *app) askHerdrName(s *session, title, name string, args ...string) {
-	a.question, a.questionOpen = herdrQuestion{session: s, title: title, name: name, args: args}, true
+	a.question, a.questionOpen = herdrQuestion{session: s, title: title, name: name, was: name, args: args}, true
 }
 
 func (a *app) askHerdr(s *session, title, message string, args ...string) {
@@ -289,6 +292,10 @@ func (a *app) askHerdr(s *session, title, message string, args ...string) {
 // answerHerdr runs the command asked about.
 func (a *app) answerHerdr() {
 	q := a.question
+	if q.message == "" && strings.TrimSpace(q.name) == q.was {
+		a.questionOpen, a.focusTerminal = false, true
+		return
+	}
 	if q.apply != nil {
 		a.questionOpen, a.focusTerminal = false, true
 		q.apply(strings.TrimSpace(q.name))

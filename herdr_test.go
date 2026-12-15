@@ -34,6 +34,40 @@ func loadSnapshot(t *testing.T) *herdrSnapshot {
 	return snap
 }
 
+func TestWorkspaceName(t *testing.T) {
+	// w94 is a worktree with one tab, labelled after its folder.
+	snap := loadSnapshot(t)
+	w := snap.workspace("w94")
+	name := func(want string) {
+		t.Helper()
+		if got := snap.workspaceName(w); got != want {
+			t.Errorf("name = %q, want %q", got, want)
+		}
+	}
+	name("fix-login") // no agent
+
+	pane := &snap.Panes[2]
+	snap.Agents = []herdrAgent{{PaneID: pane.ID, Agent: "claude"}}
+	name("fix-login") // the terminal is titled with a path
+
+	pane.Title = "Fix session expiry"
+	name("Fix session expiry")
+	snap.Agents[0].Title = "Fix login"
+	name("Fix login")
+
+	w.Label = "fix/login"
+	name("fix/login") // not a branch herdr listed
+	snap.branches = map[string]string{w.Worktree.CheckoutPath: "fix/login"}
+	name("Fix login")
+
+	w.Label = "release blockers"
+	name("release blockers")
+
+	w.Label = "fix-login"
+	snap.Tabs = append(snap.Tabs, herdrTab{ID: "w94:t4", WorkspaceID: "w94", Number: 4})
+	name("fix-login")
+}
+
 func TestSnapshot(t *testing.T) {
 	snap := loadSnapshot(t)
 	snap.branches = map[string]string{"/home/dev/src/app.worktrees/fix-login": "fix/login"}

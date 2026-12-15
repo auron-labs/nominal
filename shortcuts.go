@@ -79,8 +79,8 @@ var shortcutActions = []struct {
 		case kindHerdrCore:
 			a.askCloseCoreWorkspace(s, s.workspace)
 		case kindHerdr:
-			if w := a.shownWorkspace(s); w != nil {
-				a.askHerdr(s, locales.CloseWorkspaceTitle(w.Label), locales.CloseWorkspaceMessage(), "workspace", "close", w.ID)
+			if hp, w := a.herdrView(s); w != nil {
+				a.askHerdr(s, locales.CloseWorkspaceTitle(hp.snap.workspaceName(w)), locales.CloseWorkspaceMessage(), "workspace", "close", w.ID)
 			}
 		}
 	}},

@@ -82,7 +82,7 @@ func (a *app) herdrCaption(s *session) string {
 	if w == nil {
 		return locales.SessionCaption(caption, kindHerdr)
 	}
-	caption = locales.SessionCaption(caption, w.Label)
+	caption = locales.SessionCaption(caption, hp.snap.workspaceName(w))
 	if branch := hp.snap.branch(w); branch != "" {
 		return locales.SessionCaption(caption, branch)
 	}
@@ -101,7 +101,7 @@ func (a *app) herdrChildren(p *palette, s *session) {
 		// The row outlasts this snapshot: it reads the workspace anew.
 		workspaceRow(a, p, s, id, func() (string, string) {
 			if hp, w := a.herdrWorkspace(s, id); w != nil {
-				return w.Label, hp.snap.branch(w)
+				return hp.snap.workspaceName(w), hp.snap.branch(w)
 			}
 			return "", ""
 		}, func() {
@@ -110,13 +110,13 @@ func (a *app) herdrChildren(p *palette, s *session) {
 			}
 		}, func(m *ui.Menu) {
 			m.Item(locales.RenameWorkspace()).OnClick(a.act(func() {
-				if _, w := a.herdrWorkspace(s, id); w != nil {
-					a.askHerdrName(s, locales.RenameWorkspace(), w.Label, "workspace", "rename", w.ID)
+				if hp, w := a.herdrWorkspace(s, id); w != nil {
+					a.askHerdrName(s, locales.RenameWorkspace(), hp.snap.workspaceName(w), "workspace", "rename", w.ID)
 				}
 			}))
 			m.Item(locales.CloseWorkspace()).OnClick(a.act(func() {
-				if _, w := a.herdrWorkspace(s, id); w != nil {
-					a.askHerdr(s, locales.CloseWorkspaceTitle(w.Label), locales.CloseWorkspaceMessage(), "workspace", "close", w.ID)
+				if hp, w := a.herdrWorkspace(s, id); w != nil {
+					a.askHerdr(s, locales.CloseWorkspaceTitle(hp.snap.workspaceName(w)), locales.CloseWorkspaceMessage(), "workspace", "close", w.ID)
 				}
 			}))
 		}, func() { a.showHerdrWorkspace(s, id) })

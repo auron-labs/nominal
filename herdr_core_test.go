@@ -49,6 +49,42 @@ func TestListHerdrCoreGroupsWorkspaces(t *testing.T) {
 	}
 }
 
+func TestHerdrCoreWorkspaceTitle(t *testing.T) {
+	f := &fakeCore{}
+	f.add("/home/dev/src/app", "")
+	layout := coreLayout{Format: coreLayoutFormat}
+	shown := func() string {
+		t.Helper()
+		_, workspaces := buildHerdrCore(context.Background(), f, "/home/dev", newCoreRepos(), layout, f.list())
+		return workspaces[0].shown()
+	}
+	f.exec("t1", "claude")
+	f.report("t1", "working")
+	f.term("t1").Status.Title = "Fix login"
+	if got := shown(); got != "Fix login" {
+		t.Errorf("one tab: %q", got)
+	}
+
+	layout.addTab("t1", "t1")
+	layout.Workspaces[0].Name = "api"
+	if got := shown(); got != "api" {
+		t.Errorf("named by the user: %q", got)
+	}
+
+	layout.Workspaces[0].Name = ""
+	f.add("/home/dev/src/app", "t1")
+	if got := shown(); got != "app" {
+		t.Errorf("two tabs: %q", got)
+	}
+
+	// The status outlasts the agent, so a shell in front drops the title.
+	layout = coreLayout{}
+	f.exec("t1", "zsh")
+	if got := shown(); got != "app" {
+		t.Errorf("agent gone: %q", got)
+	}
+}
+
 func TestRepoName(t *testing.T) {
 	for in, want := range map[string]string{"/src/app/.git\n": "app", "/srv/app.git": "app", "": "", "/src/app/.git/": "app"} {
 		if got := repoName(in); got != want {
@@ -154,6 +190,19 @@ func TestHerdrCoreRenameWorkspace(t *testing.T) {
 
 	rename("api", "")
 	waitFor(t, tt, func() bool { return name() == "baz" })
+
+	// Saving the offered name keeps the workspace naming itself.
+	if err := tt.RightClick("baz"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("Rename workspace"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(300 * time.Millisecond)
+	click(t, tt, "Save")
+	if a.questionOpen || f.layout().workspace("t1").Name != "" {
+		t.Fatalf("dialog open %t, layout %+v", a.questionOpen, f.layout())
+	}
 }
 
 func TestHerdrCoreWorkspaceMenu(t *testing.T) {

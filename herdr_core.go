@@ -23,7 +23,10 @@ import (
 // muxWorkspace is a group of herdr-core terminals, with the name the user gave
 // it, else that of the repository or folder its first terminal is in now, and
 // the branch checked out there, "" outside a repository.
-type muxWorkspace struct{ id, name, branch string }
+type muxWorkspace struct{ id, name, branch, title string }
+
+// shown is what the sidebar calls the workspace.
+func (w muxWorkspace) shown() string { return cmp.Or(w.title, w.name) }
 
 // coreRepos is what git said of the folders of herdr-core's workspaces.
 type coreRepos struct {
@@ -244,7 +247,8 @@ func followCoreDoc(ctx context.Context, h herdrHost, rpc *coreRPC, doc *coreDoc,
 
 // buildHerdrCore groups terminals into items and workspaces by the layout, in
 // its order. A workspace the user didn't name is named after the repository,
-// or else the folder, its first terminal is in.
+// or else the folder, its first terminal is in. While it has one tab running a
+// titled agent, the sidebar shows that title instead.
 func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos *coreRepos, layout coreLayout, terms []coreTerminal) ([]muxItem, []muxWorkspace) {
 	byAddress := make(map[string]coreTerminal, len(terms))
 	for _, t := range terms {
@@ -280,6 +284,14 @@ func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos *coreRe
 				if _, ok := folders[w.ID]; !ok {
 					folders[w.ID] = it.dir
 					workspaces = append(workspaces, muxWorkspace{id: w.ID, name: w.Name})
+				}
+			}
+		}
+		if w.Name == "" && len(w.Tabs) == 1 {
+			for _, addr := range w.Tabs[0].Panes {
+				if title := coreAgentTitle(byAddress[addr]); title != "" {
+					workspaces[len(workspaces)-1].title = title
+					break
 				}
 			}
 		}
@@ -450,13 +462,7 @@ func repoName(gitDir string) string {
 // such as herdr's own UI names the terminals it starts after itself.
 func coreTitle(t coreTerminal, home string) string {
 	fg := t.Foreground
-	var agent string
-	if fg != nil {
-		if _, shell := shellNames[fg.Name]; !shell {
-			agent = coreAgentTitle(t)
-		}
-	}
-	if title := cmp.Or(agent, t.Name); title != "" {
+	if title := cmp.Or(coreAgentTitle(t), t.Name); title != "" {
 		return title
 	}
 	if fg == nil {
@@ -472,6 +478,12 @@ func coreTitle(t coreTerminal, home string) string {
 // agent is a program that reports a status, or one known by name; other
 // programs' titles are left out.
 func coreAgentTitle(t coreTerminal) string {
+	if t.Foreground == nil {
+		return ""
+	}
+	if _, shell := shellNames[t.Foreground.Name]; shell {
+		return ""
+	}
 	if t.Status != nil {
 		return cmp.Or(t.Status.Title, t.Title)
 	}

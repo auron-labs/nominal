@@ -761,7 +761,7 @@ func (a *app) askCloseCoreWorkspace(s *session, id string) {
 	}
 	w := mp.workspaces[i]
 	a.question, a.questionOpen = herdrQuestion{
-		title: locales.CloseWorkspaceTitle(w.name), message: locales.CloseWorkspaceMessage(),
+		title: locales.CloseWorkspaceTitle(w.shown()), message: locales.CloseWorkspaceMessage(),
 		apply: func(string) {
 			var panes []*pane
 			for _, it := range mp.items {

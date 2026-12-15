@@ -170,6 +170,43 @@ func (s *herdrSnapshot) branch(w *herdrWorkspace) string {
 	return s.branches[w.Worktree.CheckoutPath]
 }
 
+// workspaceName is what the sidebar calls w: its label, or the title of the
+// agent in its only tab while the label is one nobody chose.
+func (s *herdrSnapshot) workspaceName(w *herdrWorkspace) string {
+	if len(s.tabsOf(w.ID)) != 1 {
+		return w.Label
+	}
+	var title string
+	// herdr doesn't say whether a label was typed, so one naming the folder,
+	// repository or worktree branch counts as automatic.
+	var automatic []string
+	if wt := w.Worktree; wt != nil {
+		automatic = append(automatic, folderName(wt.RepoRoot), folderName(wt.CheckoutPath))
+		if wt.IsLinkedWorktree {
+			automatic = append(automatic, s.branch(w))
+		}
+	}
+	for _, p := range s.panesOf(w.ID) {
+		automatic = append(automatic, folderName(p.Cwd))
+		ag := s.agentOf(p.ID)
+		if ag == nil || title != "" {
+			continue
+		}
+		title = ag.Title
+		// A path is what the shell titled the terminal, not the agent.
+		if title == "" && !strings.HasPrefix(p.Title, "~") && !strings.HasPrefix(p.Title, "/") {
+			title = p.Title
+		}
+	}
+	if title == "" || !slices.Contains(automatic, w.Label) {
+		return w.Label
+	}
+	return title
+}
+
+// folderName is the last part of a path of the host's, Windows or not.
+func folderName(dir string) string { return path.Base(strings.ReplaceAll(dir, `\`, "/")) }
+
 // resolveHerdrFolder makes a session's folder an absolute path on a host whose
 // home is home.
 func resolveHerdrFolder(folder, home string) string {
@@ -225,7 +262,7 @@ func createHerdrWorkspace(ctx context.Context, h herdrHost, folder string) (stri
 		return "", err
 	}
 	abs := resolveHerdrFolder(folder, home)
-	label := path.Base(strings.ReplaceAll(abs, `\`, "/"))
+	label := folderName(abs)
 	c, err := herdrCreate(ctx, h, "workspace", "create", "--cwd", abs, "--label", label, "--no-focus")
 	if err != nil {
 		return "", err
