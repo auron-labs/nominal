@@ -58,6 +58,19 @@ type dialed struct {
 // accepts only that key; a new remote (HostKey empty) accepts the server's key
 // unless ~/.ssh/known_hosts names another for the host.
 func dialRemote(ctx context.Context, r remote, creds sshCredentials) (*dialed, error) {
+	d, err := dialRemoteAs(ctx, r, creds, "")
+	var other *hostKeyTypeError
+	if errors.As(err, &other) {
+		// known_hosts holds the host's key under another algorithm than the
+		// server offered first. OpenSSH asks for that algorithm; so do the same.
+		return dialRemoteAs(ctx, r, creds, other.keyType)
+	}
+	return d, err
+}
+
+// dialRemoteAs is dialRemote asking the server for a host key of knownType
+// first, when it is set and the remote has no pinned key.
+func dialRemoteAs(ctx context.Context, r remote, creds sshCredentials, knownType string) (*dialed, error) {
 	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
 	start := time.Now()
@@ -70,12 +83,15 @@ func dialRemote(ctx context.Context, r remote, creds sshCredentials) (*dialed, e
 	config := &ssh.ClientConfig{
 		User:            r.User,
 		Auth:            auth,
-		HostKeyCallback: hostKeyCallback(r.HostKey, d),
+		HostKeyCallback: hostKeyCallback(r.HostKey, knownType != "", d),
 		Timeout:         dialTimeout,
 	}
 	// A server holds keys of several types: ask for the pinned one's first.
 	if key, _, _, _, err := ssh.ParseAuthorizedKey([]byte(r.HostKey)); err == nil {
-		config.HostKeyAlgorithms = hostKeyAlgorithms(key.Type())
+		knownType = key.Type()
+	}
+	if knownType != "" {
+		config.HostKeyAlgorithms = hostKeyAlgorithms(knownType)
 	}
 	addr := hostPort(r.Host, r.Port)
 	done := step(ctx, "tcp connect")
@@ -101,7 +117,15 @@ func dialRemote(ctx context.Context, r remote, creds sshCredentials) (*dialed, e
 	return d, nil
 }
 
-func hostKeyCallback(pinned string, d *dialed) ssh.HostKeyCallback {
+// hostKeyTypeError reports that known_hosts holds no key of the type the
+// server presented, only one of keyType.
+type hostKeyTypeError struct{ keyType string }
+
+func (e *hostKeyTypeError) Error() string {
+	return "known_hosts holds a " + e.keyType + " host key, not the one presented"
+}
+
+func hostKeyCallback(pinned string, retried bool, d *dialed) ssh.HostKeyCallback {
 	return func(hostname string, remoteAddr net.Addr, key ssh.PublicKey) error {
 		d.hostKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
 		d.fingerprint = ssh.FingerprintSHA256(key)
@@ -123,7 +147,10 @@ func hostKeyCallback(pinned string, d *dialed) ssh.HostKeyCallback {
 		}
 		var keyErr *knownhosts.KeyError
 		if err := check(hostname, remoteAddr, key); errors.As(err, &keyErr) && len(keyErr.Want) > 0 {
-			return errHostKeyMismatch
+			if retried || slices.ContainsFunc(keyErr.Want, func(k knownhosts.KnownKey) bool { return k.Key.Type() == key.Type() }) {
+				return errHostKeyMismatch
+			}
+			return &hostKeyTypeError{keyType: keyErr.Want[0].Key.Type()}
 		}
 		return nil
 	}

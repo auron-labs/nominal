@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
 	"io"
 	"net"
@@ -20,6 +22,7 @@ import (
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
 )
 
 // sshServer is an SSH server on loopback that signs users in with a
@@ -402,6 +405,61 @@ func TestDialRemotePinsTheHostKey(t *testing.T) {
 	r.Port = other.addr.Port
 	if _, err := dialRemote(context.Background(), r, sshCredentials{password: "secret"}); connectError(err) != locales.HostKeyChanged() {
 		t.Fatalf("dial a changed host key: %v", err)
+	}
+}
+
+func TestDialRemoteUsesTheKeyTypeInKnownHosts(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	ecKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ecSigner, err := ssh.NewSignerFromKey(ecKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := startSSHServer(t, "secret", ecSigner)
+	r := server.remote()
+
+	known, _, _, _, err := ssh.ParseAuthorizedKey([]byte(server.hostKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeKnownHosts := func(key ssh.PublicKey) {
+		t.Helper()
+		line := knownhosts.Line([]string{knownhosts.Normalize(hostPort(r.Host, r.Port))}, key)
+		if err := os.MkdirAll(filepath.Join(home, ".ssh"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, ".ssh", "known_hosts"), []byte(line+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// known_hosts holds the server's ed25519 key although it offers ecdsa too.
+	writeKnownHosts(known)
+	d, err := dialRemote(context.Background(), r, sshCredentials{password: "secret"})
+	if err != nil {
+		t.Fatalf("dial a host known by its ed25519 key: %v", err)
+	}
+	_ = d.client.Close()
+	if d.hostKey != server.hostKey {
+		t.Fatalf("host key = %q, want %q", d.hostKey, server.hostKey)
+	}
+
+	// A different key of the same type is still refused.
+	otherPub, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := ssh.NewPublicKey(otherPub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeKnownHosts(other)
+	if _, err := dialRemote(context.Background(), r, sshCredentials{password: "secret"}); connectError(err) != locales.HostKeyChanged() {
+		t.Fatalf("dial a host with another key: %v", err)
 	}
 }
 
