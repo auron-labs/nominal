@@ -772,9 +772,15 @@ func TestToolbarMenuStaysOpenThroughChanges(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Advance(time.Second)
-	// "More" also names the sidebar rows' buttons, so the toolbar's is
-	// clicked where it is.
-	tt.ClickAt(ui.Point{X: 1256, Y: 22})
+	// "More" also names the sidebar rows' buttons, so the toolbar's is found by
+	// its place in the title bar.
+	all := tt.AccessAll()
+	i := slices.IndexFunc(all, func(in ui.AccessInfo) bool { return in.Name == "More" && in.Bounds.Y < 40 })
+	if i < 0 {
+		t.Fatal("no More button in the title bar")
+	}
+	more := all[i].Bounds
+	tt.ClickAt(ui.Point{X: more.X + more.W/2, Y: more.Y + more.H/2})
 	a.changed()
 	tt.Frame()
 	if _, ok := tt.AccessNamed("Find"); !ok {
