@@ -71,8 +71,8 @@ func TestNotifiesWhenAgentStartsWaiting(t *testing.T) {
 	if len(got) != 1 || got[0].title != "Fix login" || !strings.HasPrefix(got[0].body, "app · ") || !strings.HasSuffix(got[0].body, " · waiting for you") {
 		t.Fatalf("notifications = %v", got)
 	}
-	if s.tabs[0].alerts != 1 {
-		t.Fatalf("the hidden tab has %d alerts", s.tabs[0].alerts)
+	if n := a.herdr["local"].attention.alerts[paneKey(s.tabs[0].panes[0])]; n != 1 {
+		t.Fatalf("the hidden tab has %d alerts", n)
 	}
 
 	s.active = 1

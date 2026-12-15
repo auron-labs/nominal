@@ -106,6 +106,11 @@ func (a *app) herdrChildren(p *palette, s *session) {
 			return "", ""
 		}, func() {
 			if hp, w := a.herdrWorkspace(s, id); w != nil {
+				n := 0
+				for _, pn := range hp.snap.panesOf(id) {
+					n += hp.attention.alerts[pn.ID]
+				}
+				alertBadge(p, n)
 				herdrStateMark(p, w.AgentStatus, hp.err != nil)
 			}
 		}, func(m *ui.Menu) {

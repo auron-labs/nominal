@@ -50,8 +50,8 @@ func TestUnreadClearsAfterBeingShownFocused(t *testing.T) {
 	s.active = 1
 	finish()
 	key := paneKey(s.tabs[0].panes[0])
-	if !a.unread(s, key) || s.tabs[0].alerts != 1 {
-		t.Fatalf("unread = %v, alerts = %d after finishing out of view", a.unread(s, key), s.tabs[0].alerts)
+	if !a.unread(s, key) || a.herdr["local"].attention.alerts[key] != 1 {
+		t.Fatalf("unread = %v, alerts = %d after finishing out of view", a.unread(s, key), a.herdr["local"].attention.alerts[key])
 	}
 
 	// Passing over the tab doesn't count.
@@ -61,7 +61,7 @@ func TestUnreadClearsAfterBeingShownFocused(t *testing.T) {
 	tt.Frame()
 	time.Sleep(2 * a.readHold)
 	tt.Frame()
-	if !a.unread(s, key) || s.tabs[0].alerts != 1 {
+	if !a.unread(s, key) || a.herdr["local"].attention.alerts[key] != 1 {
 		t.Fatal("a brief visit cleared the unread mark")
 	}
 
@@ -84,8 +84,8 @@ func TestUnreadClearsAfterBeingShownFocused(t *testing.T) {
 	}
 	time.Sleep(2 * a.readHold)
 	tt.Frame()
-	if a.unread(s, key) || s.tabs[0].alerts != 0 {
-		t.Fatalf("unread = %v, alerts = %d after a second in view", a.unread(s, key), s.tabs[0].alerts)
+	if a.unread(s, key) || a.herdr["local"].attention.alerts[key] != 0 {
+		t.Fatalf("unread = %v, alerts = %d after a second in view", a.unread(s, key), a.herdr["local"].attention.alerts[key])
 	}
 }
 
@@ -129,5 +129,46 @@ func TestEmptyPaletteListsAgentsNeedingYouFirst(t *testing.T) {
 	rows := flatRows(a.paletteSections())
 	if len(rows) < 2 || rows[0].item.id != blocked || rows[1].item.id != working {
 		t.Fatalf("rows = %+v", rows)
+	}
+}
+
+// badgeRow is the sidebar row whose alert badge reads count: the name of the
+// session or workspace before it, or "" when no badge does.
+func badgeRow(tt *ui.Tester, count string) string {
+	row := ""
+	for _, text := range tt.Texts() {
+		switch text {
+		case kindHerdr, "app", "fix-login", "boat":
+			row = text
+		case "Agents": // the list under the sessions ends here
+			return ""
+		case count:
+			return row
+		}
+	}
+	return ""
+}
+
+func TestAlertBadgeIsOnTheAgentsWorkspace(t *testing.T) {
+	a, tt, s, _, _ := finishApp(t)
+	a.readHold = 150 * time.Millisecond
+	snap := a.herdr["local"].snap
+	// An agent in a workspace the session has no tabs for.
+	snap.Agents = append(snap.Agents, herdrAgent{PaneID: "w94:p3", Agent: "codex", AgentStatus: agentWorking})
+	a.syncHerdr("local")
+	snap.Agents[1].AgentStatus = agentBlocked
+	a.syncHerdr("local")
+	settle(a, tt)
+	if got := badgeRow(tt, "1"); got != "fix-login" {
+		t.Fatalf("badge on %q, want fix-login", got)
+	}
+
+	a.showHerdrWorkspace(s, "w94")
+	a.changed()
+	tt.Frame()
+	time.Sleep(2 * a.readHold)
+	tt.Frame()
+	if got := badgeRow(tt, "1"); got != "" {
+		t.Fatalf("badge on %q after being shown", got)
 	}
 }

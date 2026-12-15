@@ -174,11 +174,21 @@ func (a *app) showHerdrPane(s *session, paneID string) {
 // status at the last sync, whether a sync recorded them yet, the
 // notifications held back, by pane, and the panes whose agent waited or
 // finished out of the user's sight and that they have not looked at since.
+// alerts counts, by pane, the bells and notifications of panes out of view. It
+// outlasts the tabs, which a session has only for the workspace it shows.
 type attentionState struct {
 	status  map[string]agentStatus
 	synced  bool
 	pending map[string]*time.Timer
 	unread  map[string]bool
+	alerts  map[string]int
+}
+
+func (st *attentionState) alert(id string) {
+	if st.alerts == nil {
+		st.alerts = map[string]int{}
+	}
+	st.alerts[id]++
 }
 
 // attentionOf is the attention state of the place of a herdr or herdr-core
@@ -348,6 +358,8 @@ func (a *app) postNotice(pp projectPane, kind noticeKind) {
 	}
 	if p != nil {
 		a.alert(p)
+	} else if st := a.attentionOf(s); st != nil {
+		st.alert(pp.pane.ID)
 	}
 }
 

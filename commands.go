@@ -99,7 +99,7 @@ func (r *commandRun) step(running bool, name string, now time.Time) (ended comma
 func (a *app) setCommand(p *pane, running bool, name string) {
 	now := time.Now()
 	if ended, ok := p.command.step(running, name, now); ok {
-		a.commandEnded(p.session, p, "", p.session.title(), cmp.Or(ended.name, a.paneTitle(p)), now.Sub(ended.since), func() { a.showPane(p) })
+		a.commandEnded(p.session, p, "", "", p.session.title(), cmp.Or(ended.name, a.paneTitle(p)), now.Sub(ended.since), func() { a.showPane(p) })
 	}
 }
 
@@ -161,7 +161,7 @@ func (a *app) trackCoreCommands(s *session, mp *muxPlace) {
 				where = mp.workspaces[i].name
 			}
 			pp := projectPane{session: s, workspace: &herdrWorkspace{ID: it.workspace}, pane: herdrPane{ID: it.id}}
-			a.commandEnded(s, p, cmp.Or(it.split, it.id), where, ended.name, now.Sub(ended.since), func() { a.showProjectPane(pp) })
+			a.commandEnded(s, p, it.id, cmp.Or(it.split, it.id), where, ended.name, now.Sub(ended.since), func() { a.showProjectPane(pp) })
 		}
 		if run.running() {
 			runs[it.id] = run
@@ -172,9 +172,9 @@ func (a *app) trackCoreCommands(s *session, mp *muxPlace) {
 
 // commandEnded tells the user that a command, name, ran for took in s and
 // ended, unless it was short, they were looking at it, or they muted its
-// session or its tab, which tabKey names. p is its pane while s shows it, and
-// where names its workspace or session.
-func (a *app) commandEnded(s *session, p *pane, tabKey, where, name string, took time.Duration, show func()) {
+// session or its tab, which tabKey names. p is its pane while s shows it, id
+// the herdr-core pane it ran in, and where names its workspace or session.
+func (a *app) commandEnded(s *session, p *pane, id, tabKey, where, name string, took time.Duration, show func()) {
 	if took < a.commandNotice || !a.prefs.Get().NotifyCommands || s.muted || tabKey != "" && s.mutedPanes[tabKey] {
 		return
 	}
@@ -183,6 +183,8 @@ func (a *app) commandEnded(s *session, p *pane, tabKey, where, name string, took
 			return
 		}
 		a.alert(p)
+	} else if st := a.attentionOf(s); st != nil {
+		st.alert(id)
 	}
 	if a.notify != nil {
 		a.notify(name, locales.CommandFinished(where, s.place.label()), show)

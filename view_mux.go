@@ -24,6 +24,13 @@ func (a *app) muxWorkspaces(p *palette, s *session) {
 			return w.shown(), w.branch
 		}, func() {
 			if mp := a.mux[muxKey(s)]; mp != nil {
+				n := 0
+				for _, it := range mp.items {
+					if it.workspace == id {
+						n += mp.attention.alerts[it.id]
+					}
+				}
+				alertBadge(p, n)
 				herdrStateMark(p, coreAgentsStatus(mp, id), mp.err != nil)
 			}
 		}, func(m *ui.Menu) {

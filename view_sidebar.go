@@ -293,15 +293,7 @@ func (a *app) sessionMarks(p *palette, s *session) {
 	if s.muted {
 		mutedMark(p)
 	}
-	if n := s.alerts(); n > 0 {
-		label := strconv.Itoa(n)
-		if n > 9 {
-			label = "9+"
-		}
-		ui.Row().Style(style.Height(16), style.MinWidth(16), style.Padding(0, 4), style.Radius(999), style.Background(p.badge), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
-			ui.Text(label).Style(style.FontSize(textSize(9)), style.FontWeight(700), style.TextColor(p.onBadge))
-		})
-	}
+	alertBadge(p, s.alerts())
 	if s.kind == kindHerdr {
 		status, failed := a.herdrState(s)
 		herdrStateMark(p, status, failed)
@@ -314,6 +306,20 @@ func (a *app) sessionMarks(p *palette, s *session) {
 		}
 	}
 	stateDot(statusColor(p, s.status()))
+}
+
+// alertBadge counts the alerts of a session or workspace row, if it has any.
+func alertBadge(p *palette, n int) {
+	if n == 0 {
+		return
+	}
+	label := strconv.Itoa(n)
+	if n > 9 {
+		label = "9+"
+	}
+	ui.Row().Style(style.Height(16), style.MinWidth(16), style.Padding(0, 4), style.Radius(999), style.Background(p.badge), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+		ui.Text(label).Style(style.FontSize(textSize(9)), style.FontWeight(700), style.TextColor(p.onBadge))
+	})
 }
 
 // mutedMark shows that the notifications of a session's or tab's agents are off.

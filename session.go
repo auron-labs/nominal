@@ -33,7 +33,8 @@ type tab struct {
 	docSplit   int
 	splitTimer *time.Timer
 	splitWait  int
-	// alerts counts bells and notifications while the tab was out of view.
+	// alerts counts bells and notifications while the tab was out of view. A
+	// herdr or herdr-core session counts them by pane, in its attentionState.
 	alerts int
 }
 
@@ -573,10 +574,14 @@ func (a *app) paneOnScreen(p *pane) bool {
 	return s == a.selected && t != nil && slices.Contains(t.panes, p)
 }
 
-// alert counts a bell or notification of p for its session's badge when its
-// tab is not in view.
+// alert counts a bell or notification of p, when its tab is not in view, for
+// the badge of its workspace, or of its session when it has none.
 func (a *app) alert(p *pane) {
 	if a.paneOnScreen(p) {
+		return
+	}
+	if st := a.attentionOf(p.session); st != nil {
+		st.alert(paneKey(p))
 		return
 	}
 	for _, t := range p.session.tabs {
@@ -612,7 +617,10 @@ func (a *app) watchShown() {
 		a.shown.timer.Stop()
 	}
 	a.shown = shownTab{tab: t}
-	if t == nil || t.alerts == 0 && !slices.ContainsFunc(t.panes, func(p *pane) bool { return a.unread(s, paneKey(p)) }) {
+	if t == nil || t.alerts == 0 && !slices.ContainsFunc(t.panes, func(p *pane) bool {
+		st := a.attentionOf(s)
+		return st != nil && (st.unread[paneKey(p)] || st.alerts[paneKey(p)] > 0)
+	}) {
 		return
 	}
 	var timer *time.Timer
@@ -625,6 +633,7 @@ func (a *app) watchShown() {
 			if st := a.attentionOf(s); st != nil {
 				for _, p := range t.panes {
 					delete(st.unread, paneKey(p))
+					delete(st.alerts, paneKey(p))
 				}
 			}
 		})
