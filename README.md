@@ -56,7 +56,7 @@ To build Nominal yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 3. To add an SSH server, choose **Add remote**. Nominal tests the connection
    before saving it. To bring in hosts you already have, open
    **Settings → Connections → Import connections**, which reads
-   `~/.ssh/config` and, if `tailmux` is installed, your online Tailscale
+   `~/.ssh/config` and, if `tailmux` is running, your online Tailscale
    devices.
 4. Press **Shift twice** to open the command palette and jump to any session,
    tab or herdr pane.

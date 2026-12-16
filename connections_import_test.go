@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"testing"
 )
@@ -46,22 +49,32 @@ func TestDiscoverSSHHosts(t *testing.T) {
 }
 
 func TestDiscoverTailnets(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the fake tailmux is a shell script")
-	}
-	bin := t.TempDir()
-	script := "#!/bin/sh\ncat <<'EOF'\nNAME ADDRESS STATUS ROUTES\nalpha.one 1.2.3.4 online\nbeta.one 1.2.3.5 offline\ngamma.two 1.2.3.6 online\nEOF\n"
-	if err := os.WriteFile(filepath.Join(bin, "tailmux"), []byte(script), 0o700); err != nil { //nolint:gosec // the fake must be executable
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	daemon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/peers" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, `[
+			{"tailnet":"one","alias":"alpha.one","ips":["1.2.3.4"],"online":true},
+			{"tailnet":"one","alias":"beta.one","online":false},
+			{"tailnet":"two","alias":"gamma.two","online":true}
+		]`)
+	}))
+	defer daemon.Close()
+	old := tailmuxAPI
+	tailmuxAPI = daemon.URL
+	t.Cleanup(func() { tailmuxAPI = old })
 	t.Setenv("USER", "ada")
 
-	got := discoverTailnets()
+	got, err := discoverTailnets(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(got) != 2 || got[0].Name != "one" || got[1].Name != "two" {
 		t.Fatalf("tailnets = %+v", got)
 	}
-	if len(got[0].Hosts) != 1 || got[0].Hosts[0].Host != "alpha.one" || got[1].Hosts[0].Host != "gamma.two" {
+	want := importHost{Name: "alpha.one", Host: "alpha.one", Port: 22, User: "ada"}
+	if len(got[0].Hosts) != 1 || got[0].Hosts[0] != want || got[1].Hosts[0].Host != "gamma.two" {
 		t.Fatalf("hosts = %+v and %+v", got[0].Hosts, got[1].Hosts)
 	}
 }

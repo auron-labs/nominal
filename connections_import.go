@@ -2,14 +2,18 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"log"
+	"net/http"
 	"nominal/locales"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
@@ -127,40 +131,52 @@ func discoverSSHHosts(path string) []importHost {
 	return hosts
 }
 
-// discoverTailnets lists the online devices of every tailnet tailmux knows,
-// or none when tailmux is not installed.
-func discoverTailnets() []tailnetHosts {
-	path, err := exec.LookPath("tailmux")
+// tailmuxAPI is where the tailmux daemon serves HTTP by default. The daemon is
+// asked rather than the tailmux command, which the app's PATH may not hold.
+var tailmuxAPI = "http://127.0.0.1:1056"
+
+// discoverTailnets lists the online devices of every tailnet the running
+// tailmux daemon is on.
+func discoverTailnets(ctx context.Context) ([]tailnetHosts, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, tailmuxAPI+"/peers", nil)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("tailmux peers: %w", err)
 	}
-	out, err := exec.CommandContext(context.Background(), path, "peers").Output() //nolint:gosec // the user's own tailmux, with no arguments
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("tailmux peers: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tailmux peers: %s", resp.Status)
+	}
+	var peers []struct {
+		Tailnet string `json:"tailnet"`
+		// Alias is the name the device is reached by, as name.tailnet.
+		Alias  string `json:"alias"`
+		Online bool   `json:"online"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&peers); err != nil {
+		return nil, fmt.Errorf("tailmux peers: %w", err)
 	}
 	user := accountUser()
 	byName := map[string]int{}
 	var tailnets []tailnetHosts
-	for line := range strings.Lines(string(out)) {
-		f := strings.Fields(line)
-		if len(f) < 3 || f[2] != "online" {
+	for _, p := range peers {
+		if !p.Online {
 			continue
 		}
-		name := f[0]
-		i := strings.LastIndex(name, ".")
-		if i <= 0 {
-			continue
-		}
-		tailnet := name[i+1:]
-		j, ok := byName[tailnet]
+		i, ok := byName[p.Tailnet]
 		if !ok {
-			j = len(tailnets)
-			byName[tailnet] = j
-			tailnets = append(tailnets, tailnetHosts{Name: tailnet})
+			i = len(tailnets)
+			byName[p.Tailnet] = i
+			tailnets = append(tailnets, tailnetHosts{Name: p.Tailnet})
 		}
-		tailnets[j].Hosts = append(tailnets[j].Hosts, importHost{Name: name, Host: name, Port: defaultSSHPort, User: user})
+		tailnets[i].Hosts = append(tailnets[i].Hosts, importHost{Name: p.Alias, Host: p.Alias, Port: defaultSSHPort, User: user})
 	}
-	return tailnets
+	return tailnets, nil
 }
 
 // refreshImports looks for hosts to import, off the main thread.
@@ -172,7 +188,11 @@ func (a *app) refreshImports() {
 		if home, err := os.UserHomeDir(); err == nil {
 			sshHosts = discoverSSHHosts(filepath.Join(home, ".ssh", "config"))
 		}
-		tailnets := discoverTailnets()
+		tailnets, err := discoverTailnets(context.Background())
+		if err != nil {
+			// Most machines have no tailmux, so this is not the user's error.
+			log.Printf("find tailmux devices: %v", err)
+		}
 		a.update(func() {
 			a.importing = false
 			finish(nil)
