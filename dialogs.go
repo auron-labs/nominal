@@ -213,6 +213,12 @@ func (a *app) dialogs(p *palette) {
 	ui.Column().Key("prod-confirm").Children(func() { a.confirmProd() })
 	ui.Column().Key("paste-image").Children(func() { a.pasteImageSheet(p) })
 	ui.Column().Key("delete-sandbox-sheet").Children(func() { a.deleteSandboxSheet(p) })
+	ui.Column().Key("sudo-sheet").Children(func() { a.sudoSheet(p) })
+	ui.Column().Key("conflict-sheet").Children(func() { a.conflictSheet(p) })
+	ui.Column().Key("compare-sheet").Children(func() { a.compareSheet(p) })
+	ui.Column().Key("new-file-sheet").Children(func() { a.newFileSheet(p) })
+	ui.Column().Key("discard-file").Children(func() { a.confirmDiscard() })
+	ui.Column().Key("quit-unsaved").Children(func() { a.confirmQuit() })
 }
 
 // pasteImageSheet asks how a pane of another system gets a pasted image.
@@ -245,6 +251,8 @@ func (a *app) confirmCloseBusy() {
 			title = locales.CloseBusyTitle(a.paneTitle(ask.t.panes[0]))
 			message = locales.CloseBusyCommand()
 			switch agents := a.agentsAtStake(ask.t); {
+			case tabUnsaved(ask.t) > 0:
+				message = locales.UnsavedFiles(tabUnsaved(ask.t))
 			case len(agents) > 0:
 				message = closeAgentsMessage(agents)
 			case ask.t.panes[0].muxID != "":
@@ -254,6 +262,9 @@ func (a *app) confirmCloseBusy() {
 			title, message = locales.CloseBusyTitle(ask.s.title()), locales.CloseBusySession(a.busyTabs(ask.s))
 			if agents := a.agentsAtStake(ask.s.tabs...); len(agents) > 0 {
 				message = closeAgentsMessage(agents)
+			}
+			if n := sessionUnsaved(ask.s); n > 0 {
+				message = locales.UnsavedFiles(n)
 			}
 		}
 		components.AlertDialog(a.signalWhile(&a.closeOpen), components.AlertDialogOptions{

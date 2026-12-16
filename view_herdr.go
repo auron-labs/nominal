@@ -221,6 +221,12 @@ func (a *app) startHerdrServer(pl place) {
 
 // tabIcon is the icon of a tab: the agent's logo for a pane running one.
 func (a *app) tabIcon(s *session, pn *pane) *ui.SVG {
+	if ed := pn.edit; ed != nil {
+		if ed.folder {
+			return lucide.Folder()
+		}
+		return fileIcon(ed.title())
+	}
 	if ag := a.paneAgent(pn); ag != nil {
 		return agentLogo(agentProgram(ag))
 	}

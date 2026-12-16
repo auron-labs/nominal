@@ -346,7 +346,13 @@ func (a *app) sessionSubtitle(s *session) string {
 	if mp := a.mux[muxKey(s)]; s.kind == kindHerdrCore && mp != nil && mp.loaded {
 		return locales.WorkspaceCount(len(mp.workspaces))
 	}
-	if n := len(s.tabs); n > 1 || isMux(s.kind) {
+	n := 0
+	for _, t := range s.tabs {
+		if t.panes[0].edit == nil {
+			n++
+		}
+	}
+	if n > 1 || isMux(s.kind) {
 		return locales.SessionTerminals(a.kindName(s), n)
 	}
 	folder := s.dir()

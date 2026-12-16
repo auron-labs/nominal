@@ -6523,3 +6523,819 @@ func SandboxAddFailed(reason string) string {
 func (msgs Messages) SandboxAddFailed(reason string) string {
 	return Catalog.Format(msgs.locale, "sandboxAddFailed", map[string]any{"reason": reason})
 }
+
+// EditUsage says "Usage: {command} [--new] [--line N] <folder|file>[:line]\n\nOpens a folder or file in a new editor tab.\n  --new       c…"
+// in the language the app shows.
+func EditUsage(command string) string {
+	return Catalog.Say("editUsage", map[string]any{"command": command})
+}
+
+// EditUsage says "Usage: {command} [--new] [--line N] <folder|file>[:line]\n\nOpens a folder or file in a new editor tab.\n  --new       c…"
+// in the language of msgs.
+func (msgs Messages) EditUsage(command string) string {
+	return Catalog.Format(msgs.locale, "editUsage", map[string]any{"command": command})
+}
+
+// EditBadLine says "--line takes a line number from 1 up, not \"{value}\""
+// in the language the app shows.
+func EditBadLine(value string) string {
+	return Catalog.Say("editBadLine", map[string]any{"value": value})
+}
+
+// EditBadLine says "--line takes a line number from 1 up, not \"{value}\""
+// in the language of msgs.
+func (msgs Messages) EditBadLine(value string) string {
+	return Catalog.Format(msgs.locale, "editBadLine", map[string]any{"value": value})
+}
+
+// EditUnknownOption says "Unknown option {option}"
+// in the language the app shows.
+func EditUnknownOption(option string) string {
+	return Catalog.Say("editUnknownOption", map[string]any{"option": option})
+}
+
+// EditUnknownOption says "Unknown option {option}"
+// in the language of msgs.
+func (msgs Messages) EditUnknownOption(option string) string {
+	return Catalog.Format(msgs.locale, "editUnknownOption", map[string]any{"option": option})
+}
+
+// EditNoSuchFile says "No such file: {path}"
+// in the language the app shows.
+func EditNoSuchFile(path string) string {
+	return Catalog.Say("editNoSuchFile", map[string]any{"path": path})
+}
+
+// EditNoSuchFile says "No such file: {path}"
+// in the language of msgs.
+func (msgs Messages) EditNoSuchFile(path string) string {
+	return Catalog.Format(msgs.locale, "editNoSuchFile", map[string]any{"path": path})
+}
+
+// EditNoSuchFileOn says "No such file on {place}: {path}"
+// in the language the app shows.
+func EditNoSuchFileOn(place string, path string) string {
+	return Catalog.Say("editNoSuchFileOn", map[string]any{"place": place, "path": path})
+}
+
+// EditNoSuchFileOn says "No such file on {place}: {path}"
+// in the language of msgs.
+func (msgs Messages) EditNoSuchFileOn(place string, path string) string {
+	return Catalog.Format(msgs.locale, "editNoSuchFileOn", map[string]any{"place": place, "path": path})
+}
+
+// EditCreateHint says "Run {command} to create it"
+// in the language the app shows.
+func EditCreateHint(command string) string {
+	return Catalog.Say("editCreateHint", map[string]any{"command": command})
+}
+
+// EditCreateHint says "Run {command} to create it"
+// in the language of msgs.
+func (msgs Messages) EditCreateHint(command string) string {
+	return Catalog.Format(msgs.locale, "editCreateHint", map[string]any{"command": command})
+}
+
+// EditCannotOpen says "Cannot open {path}"
+// in the language the app shows.
+func EditCannotOpen(path string) string {
+	return Catalog.Say("editCannotOpen", map[string]any{"path": path})
+}
+
+// EditCannotOpen says "Cannot open {path}"
+// in the language of msgs.
+func (msgs Messages) EditCannotOpen(path string) string {
+	return Catalog.Format(msgs.locale, "editCannotOpen", map[string]any{"path": path})
+}
+
+// EditOpened says "Opened {path} in a new tab"
+// in the language the app shows.
+func EditOpened(path string) string {
+	return Catalog.Say("editOpened", map[string]any{"path": path})
+}
+
+// EditOpened says "Opened {path} in a new tab"
+// in the language of msgs.
+func (msgs Messages) EditOpened(path string) string {
+	return Catalog.Format(msgs.locale, "editOpened", map[string]any{"path": path})
+}
+
+// EditSwitchHint says "{keys} switches to it"
+// in the language the app shows.
+func EditSwitchHint(keys string) string {
+	return Catalog.Say("editSwitchHint", map[string]any{"keys": keys})
+}
+
+// EditSwitchHint says "{keys} switches to it"
+// in the language of msgs.
+func (msgs Messages) EditSwitchHint(keys string) string {
+	return Catalog.Format(msgs.locale, "editSwitchHint", map[string]any{"keys": keys})
+}
+
+// EditSwitchHintRemote says "{keys} switches to it · files save back to {place} over SSH"
+// in the language the app shows.
+func EditSwitchHintRemote(keys string, place string) string {
+	return Catalog.Say("editSwitchHintRemote", map[string]any{"keys": keys, "place": place})
+}
+
+// EditSwitchHintRemote says "{keys} switches to it · files save back to {place} over SSH"
+// in the language of msgs.
+func (msgs Messages) EditSwitchHintRemote(keys string, place string) string {
+	return Catalog.Format(msgs.locale, "editSwitchHintRemote", map[string]any{"keys": keys, "place": place})
+}
+
+// EditNotInWSL says "The editor does not open files in WSL yet."
+// in the language the app shows.
+func EditNotInWSL() string {
+	return Catalog.Say("editNotInWSL", nil)
+}
+
+// EditNotInWSL says "The editor does not open files in WSL yet."
+// in the language of msgs.
+func (msgs Messages) EditNotInWSL() string {
+	return Catalog.Format(msgs.locale, "editNotInWSL", nil)
+}
+
+// NewFile says "New file"
+// in the language the app shows.
+func NewFile() string {
+	return Catalog.Say("newFile", nil)
+}
+
+// NewFile says "New file"
+// in the language of msgs.
+func (msgs Messages) NewFile() string {
+	return Catalog.Format(msgs.locale, "newFile", nil)
+}
+
+// NewFileIn says "In {folder}"
+// in the language the app shows.
+func NewFileIn(folder string) string {
+	return Catalog.Say("newFileIn", map[string]any{"folder": folder})
+}
+
+// NewFileIn says "In {folder}"
+// in the language of msgs.
+func (msgs Messages) NewFileIn(folder string) string {
+	return Catalog.Format(msgs.locale, "newFileIn", map[string]any{"folder": folder})
+}
+
+// FileName says "File name"
+// in the language the app shows.
+func FileName() string {
+	return Catalog.Say("fileName", nil)
+}
+
+// FileName says "File name"
+// in the language of msgs.
+func (msgs Messages) FileName() string {
+	return Catalog.Format(msgs.locale, "fileName", nil)
+}
+
+// FileExists says "{name} already exists."
+// in the language the app shows.
+func FileExists(name string) string {
+	return Catalog.Say("fileExists", map[string]any{"name": name})
+}
+
+// FileExists says "{name} already exists."
+// in the language of msgs.
+func (msgs Messages) FileExists(name string) string {
+	return Catalog.Format(msgs.locale, "fileExists", map[string]any{"name": name})
+}
+
+// CloseFile says "Close {name}"
+// in the language the app shows.
+func CloseFile(name string) string {
+	return Catalog.Say("closeFile", map[string]any{"name": name})
+}
+
+// CloseFile says "Close {name}"
+// in the language of msgs.
+func (msgs Messages) CloseFile(name string) string {
+	return Catalog.Format(msgs.locale, "closeFile", map[string]any{"name": name})
+}
+
+// GoToLine says "Go to line"
+// in the language the app shows.
+func GoToLine() string {
+	return Catalog.Say("goToLine", nil)
+}
+
+// GoToLine says "Go to line"
+// in the language of msgs.
+func (msgs Messages) GoToLine() string {
+	return Catalog.Format(msgs.locale, "goToLine", nil)
+}
+
+// ReloadFile says "Reload file"
+// in the language the app shows.
+func ReloadFile() string {
+	return Catalog.Say("reloadFile", nil)
+}
+
+// ReloadFile says "Reload file"
+// in the language of msgs.
+func (msgs Messages) ReloadFile() string {
+	return Catalog.Format(msgs.locale, "reloadFile", nil)
+}
+
+// CopyPath says "Copy path"
+// in the language the app shows.
+func CopyPath() string {
+	return Catalog.Say("copyPath", nil)
+}
+
+// CopyPath says "Copy path"
+// in the language of msgs.
+func (msgs Messages) CopyPath() string {
+	return Catalog.Format(msgs.locale, "copyPath", nil)
+}
+
+// ChooseFile says "Choose a file to edit."
+// in the language the app shows.
+func ChooseFile() string {
+	return Catalog.Say("chooseFile", nil)
+}
+
+// ChooseFile says "Choose a file to edit."
+// in the language of msgs.
+func (msgs Messages) ChooseFile() string {
+	return Catalog.Format(msgs.locale, "chooseFile", nil)
+}
+
+// BinaryFile says "This file is not text, so it cannot be edited here."
+// in the language the app shows.
+func BinaryFile() string {
+	return Catalog.Say("binaryFile", nil)
+}
+
+// BinaryFile says "This file is not text, so it cannot be edited here."
+// in the language of msgs.
+func (msgs Messages) BinaryFile() string {
+	return Catalog.Format(msgs.locale, "binaryFile", nil)
+}
+
+// EditorLost says "Lost connection to {place}. Keep editing; changes save when it reconnects."
+// in the language the app shows.
+func EditorLost(place string) string {
+	return Catalog.Say("editorLost", map[string]any{"place": place})
+}
+
+// EditorLost says "Lost connection to {place}. Keep editing; changes save when it reconnects."
+// in the language of msgs.
+func (msgs Messages) EditorLost(place string) string {
+	return Catalog.Format(msgs.locale, "editorLost", map[string]any{"place": place})
+}
+
+// EditorOffline says "{place} is not connected. Try again when it reconnects."
+// in the language the app shows.
+func EditorOffline(place string) string {
+	return Catalog.Say("editorOffline", map[string]any{"place": place})
+}
+
+// EditorOffline says "{place} is not connected. Try again when it reconnects."
+// in the language of msgs.
+func (msgs Messages) EditorOffline(place string) string {
+	return Catalog.Format(msgs.locale, "editorOffline", map[string]any{"place": place})
+}
+
+// RetryingIn says "Retrying in {seconds}s"
+// in the language the app shows.
+func RetryingIn(seconds int) string {
+	return Catalog.Say("retryingIn", map[string]any{"seconds": seconds})
+}
+
+// RetryingIn says "Retrying in {seconds}s"
+// in the language of msgs.
+func (msgs Messages) RetryingIn(seconds int) string {
+	return Catalog.Format(msgs.locale, "retryingIn", map[string]any{"seconds": seconds})
+}
+
+// RetryNow says "Retry now"
+// in the language the app shows.
+func RetryNow() string {
+	return Catalog.Say("retryNow", nil)
+}
+
+// RetryNow says "Retry now"
+// in the language of msgs.
+func (msgs Messages) RetryNow() string {
+	return Catalog.Format(msgs.locale, "retryNow", nil)
+}
+
+// RootOwned says "Owned by root. You can edit, but saving needs sudo on {place}."
+// in the language the app shows.
+func RootOwned(place string) string {
+	return Catalog.Say("rootOwned", map[string]any{"place": place})
+}
+
+// RootOwned says "Owned by root. You can edit, but saving needs sudo on {place}."
+// in the language of msgs.
+func (msgs Messages) RootOwned(place string) string {
+	return Catalog.Format(msgs.locale, "rootOwned", map[string]any{"place": place})
+}
+
+// NotWritable says "You can edit, but saving needs sudo on {place}."
+// in the language the app shows.
+func NotWritable(place string) string {
+	return Catalog.Say("notWritable", map[string]any{"place": place})
+}
+
+// NotWritable says "You can edit, but saving needs sudo on {place}."
+// in the language of msgs.
+func (msgs Messages) NotWritable(place string) string {
+	return Catalog.Format(msgs.locale, "notWritable", map[string]any{"place": place})
+}
+
+// ReadOnlyFile says "You cannot write to this file."
+// in the language the app shows.
+func ReadOnlyFile() string {
+	return Catalog.Say("readOnlyFile", nil)
+}
+
+// ReadOnlyFile says "You cannot write to this file."
+// in the language of msgs.
+func (msgs Messages) ReadOnlyFile() string {
+	return Catalog.Format(msgs.locale, "readOnlyFile", nil)
+}
+
+// SaveWithSudo says "Save with sudo…"
+// in the language the app shows.
+func SaveWithSudo() string {
+	return Catalog.Say("saveWithSudo", nil)
+}
+
+// SaveWithSudo says "Save with sudo…"
+// in the language of msgs.
+func (msgs Messages) SaveWithSudo() string {
+	return Catalog.Format(msgs.locale, "saveWithSudo", nil)
+}
+
+// PreviousMatch says "Previous match"
+// in the language the app shows.
+func PreviousMatch() string {
+	return Catalog.Say("previousMatch", nil)
+}
+
+// PreviousMatch says "Previous match"
+// in the language of msgs.
+func (msgs Messages) PreviousMatch() string {
+	return Catalog.Format(msgs.locale, "previousMatch", nil)
+}
+
+// NextMatch says "Next match"
+// in the language the app shows.
+func NextMatch() string {
+	return Catalog.Say("nextMatch", nil)
+}
+
+// NextMatch says "Next match"
+// in the language of msgs.
+func (msgs Messages) NextMatch() string {
+	return Catalog.Format(msgs.locale, "nextMatch", nil)
+}
+
+// MatchCase says "Match case"
+// in the language the app shows.
+func MatchCase() string {
+	return Catalog.Say("matchCase", nil)
+}
+
+// MatchCase says "Match case"
+// in the language of msgs.
+func (msgs Messages) MatchCase() string {
+	return Catalog.Format(msgs.locale, "matchCase", nil)
+}
+
+// UseRegexp says "Regular expression"
+// in the language the app shows.
+func UseRegexp() string {
+	return Catalog.Say("useRegexp", nil)
+}
+
+// UseRegexp says "Regular expression"
+// in the language of msgs.
+func (msgs Messages) UseRegexp() string {
+	return Catalog.Format(msgs.locale, "useRegexp", nil)
+}
+
+// CloseFind says "Close find"
+// in the language the app shows.
+func CloseFind() string {
+	return Catalog.Say("closeFind", nil)
+}
+
+// CloseFind says "Close find"
+// in the language of msgs.
+func (msgs Messages) CloseFind() string {
+	return Catalog.Format(msgs.locale, "closeFind", nil)
+}
+
+// Saving says "Saving…"
+// in the language the app shows.
+func Saving() string {
+	return Catalog.Say("saving", nil)
+}
+
+// Saving says "Saving…"
+// in the language of msgs.
+func (msgs Messages) Saving() string {
+	return Catalog.Format(msgs.locale, "saving", nil)
+}
+
+// Saved says "Saved"
+// in the language the app shows.
+func Saved() string {
+	return Catalog.Say("saved", nil)
+}
+
+// Saved says "Saved"
+// in the language of msgs.
+func (msgs Messages) Saved() string {
+	return Catalog.Format(msgs.locale, "saved", nil)
+}
+
+// UnsavedSave says "Unsaved · {keys}"
+// in the language the app shows.
+func UnsavedSave(keys string) string {
+	return Catalog.Say("unsavedSave", map[string]any{"keys": keys})
+}
+
+// UnsavedSave says "Unsaved · {keys}"
+// in the language of msgs.
+func (msgs Messages) UnsavedSave(keys string) string {
+	return Catalog.Format(msgs.locale, "unsavedSave", map[string]any{"keys": keys})
+}
+
+// UnsavedKeptHere says "Unsaved · kept on {device}"
+// in the language the app shows.
+func UnsavedKeptHere(device string) string {
+	return Catalog.Say("unsavedKeptHere", map[string]any{"device": device})
+}
+
+// UnsavedKeptHere says "Unsaved · kept on {device}"
+// in the language of msgs.
+func (msgs Messages) UnsavedKeptHere(device string) string {
+	return Catalog.Format(msgs.locale, "unsavedKeptHere", map[string]any{"device": device})
+}
+
+// ThisMac says "this Mac"
+// in the language the app shows.
+func ThisMac() string {
+	return Catalog.Say("thisMac", nil)
+}
+
+// ThisMac says "this Mac"
+// in the language of msgs.
+func (msgs Messages) ThisMac() string {
+	return Catalog.Format(msgs.locale, "thisMac", nil)
+}
+
+// ThisComputer says "this computer"
+// in the language the app shows.
+func ThisComputer() string {
+	return Catalog.Say("thisComputer", nil)
+}
+
+// ThisComputer says "this computer"
+// in the language of msgs.
+func (msgs Messages) ThisComputer() string {
+	return Catalog.Format(msgs.locale, "thisComputer", nil)
+}
+
+// LineColumn says "Ln {line}, Col {column}"
+// in the language the app shows.
+func LineColumn(line int, column int) string {
+	return Catalog.Say("lineColumn", map[string]any{"line": line, "column": column})
+}
+
+// LineColumn says "Ln {line}, Col {column}"
+// in the language of msgs.
+func (msgs Messages) LineColumn(line int, column int) string {
+	return Catalog.Format(msgs.locale, "lineColumn", map[string]any{"line": line, "column": column})
+}
+
+// IndentSpaces says "Spaces {width}"
+// in the language the app shows.
+func IndentSpaces(width int) string {
+	return Catalog.Say("indentSpaces", map[string]any{"width": width})
+}
+
+// IndentSpaces says "Spaces {width}"
+// in the language of msgs.
+func (msgs Messages) IndentSpaces(width int) string {
+	return Catalog.Format(msgs.locale, "indentSpaces", map[string]any{"width": width})
+}
+
+// IndentTabs says "Tab size {width}"
+// in the language the app shows.
+func IndentTabs(width int) string {
+	return Catalog.Say("indentTabs", map[string]any{"width": width})
+}
+
+// IndentTabs says "Tab size {width}"
+// in the language of msgs.
+func (msgs Messages) IndentTabs(width int) string {
+	return Catalog.Format(msgs.locale, "indentTabs", map[string]any{"width": width})
+}
+
+// SudoTitle says "Save {file} with sudo"
+// in the language the app shows.
+func SudoTitle(file string) string {
+	return Catalog.Say("sudoTitle", map[string]any{"file": file})
+}
+
+// SudoTitle says "Save {file} with sudo"
+// in the language of msgs.
+func (msgs Messages) SudoTitle(file string) string {
+	return Catalog.Format(msgs.locale, "sudoTitle", map[string]any{"file": file})
+}
+
+// SudoSubtitle says "Enter the password for {user} on {place}."
+// in the language the app shows.
+func SudoSubtitle(user string, place string) string {
+	return Catalog.Say("sudoSubtitle", map[string]any{"user": user, "place": place})
+}
+
+// SudoSubtitle says "Enter the password for {user} on {place}."
+// in the language of msgs.
+func (msgs Messages) SudoSubtitle(user string, place string) string {
+	return Catalog.Format(msgs.locale, "sudoSubtitle", map[string]any{"user": user, "place": place})
+}
+
+// WrongPassword says "That password is not right. Try again."
+// in the language the app shows.
+func WrongPassword() string {
+	return Catalog.Say("wrongPassword", nil)
+}
+
+// WrongPassword says "That password is not right. Try again."
+// in the language of msgs.
+func (msgs Messages) WrongPassword() string {
+	return Catalog.Format(msgs.locale, "wrongPassword", nil)
+}
+
+// ConflictTitle says "{file} changed on {place}"
+// in the language the app shows.
+func ConflictTitle(file string, place string) string {
+	return Catalog.Say("conflictTitle", map[string]any{"file": file, "place": place})
+}
+
+// ConflictTitle says "{file} changed on {place}"
+// in the language of msgs.
+func (msgs Messages) ConflictTitle(file string, place string) string {
+	return Catalog.Format(msgs.locale, "conflictTitle", map[string]any{"file": file, "place": place})
+}
+
+// ConflictChangedSince says "Someone changed it since you opened it. Saving now replaces their changes."
+// in the language the app shows.
+func ConflictChangedSince() string {
+	return Catalog.Say("conflictChangedSince", nil)
+}
+
+// ConflictChangedSince says "Someone changed it since you opened it. Saving now replaces their changes."
+// in the language of msgs.
+func (msgs Messages) ConflictChangedSince() string {
+	return Catalog.Format(msgs.locale, "conflictChangedSince", nil)
+}
+
+// ConflictChangedAfter says "Someone changed it {duration} after you opened it. Saving now replaces their changes."
+// in the language the app shows.
+func ConflictChangedAfter(duration string) string {
+	return Catalog.Say("conflictChangedAfter", map[string]any{"duration": duration})
+}
+
+// ConflictChangedAfter says "Someone changed it {duration} after you opened it. Saving now replaces their changes."
+// in the language of msgs.
+func (msgs Messages) ConflictChangedAfter(duration string) string {
+	return Catalog.Format(msgs.locale, "conflictChangedAfter", map[string]any{"duration": duration})
+}
+
+// SpanSeconds says "{count, plural, one {# second} other {# seconds}}"
+// in the language the app shows.
+func SpanSeconds(count int) string {
+	return Catalog.Say("spanSeconds", map[string]any{"count": count})
+}
+
+// SpanSeconds says "{count, plural, one {# second} other {# seconds}}"
+// in the language of msgs.
+func (msgs Messages) SpanSeconds(count int) string {
+	return Catalog.Format(msgs.locale, "spanSeconds", map[string]any{"count": count})
+}
+
+// SpanMinutes says "{count, plural, one {# minute} other {# minutes}}"
+// in the language the app shows.
+func SpanMinutes(count int) string {
+	return Catalog.Say("spanMinutes", map[string]any{"count": count})
+}
+
+// SpanMinutes says "{count, plural, one {# minute} other {# minutes}}"
+// in the language of msgs.
+func (msgs Messages) SpanMinutes(count int) string {
+	return Catalog.Format(msgs.locale, "spanMinutes", map[string]any{"count": count})
+}
+
+// SpanHours says "{count, plural, one {# hour} other {# hours}}"
+// in the language the app shows.
+func SpanHours(count int) string {
+	return Catalog.Say("spanHours", map[string]any{"count": count})
+}
+
+// SpanHours says "{count, plural, one {# hour} other {# hours}}"
+// in the language of msgs.
+func (msgs Messages) SpanHours(count int) string {
+	return Catalog.Format(msgs.locale, "spanHours", map[string]any{"count": count})
+}
+
+// SpanDays says "{count, plural, one {# day} other {# days}}"
+// in the language the app shows.
+func SpanDays(count int) string {
+	return Catalog.Say("spanDays", map[string]any{"count": count})
+}
+
+// SpanDays says "{count, plural, one {# day} other {# days}}"
+// in the language of msgs.
+func (msgs Messages) SpanDays(count int) string {
+	return Catalog.Format(msgs.locale, "spanDays", map[string]any{"count": count})
+}
+
+// YourVersion says "Your version"
+// in the language the app shows.
+func YourVersion() string {
+	return Catalog.Say("yourVersion", nil)
+}
+
+// YourVersion says "Your version"
+// in the language of msgs.
+func (msgs Messages) YourVersion() string {
+	return Catalog.Format(msgs.locale, "yourVersion", nil)
+}
+
+// UnsavedEdits says "{count, plural, one {# unsaved edit} other {# unsaved edits}}"
+// in the language the app shows.
+func UnsavedEdits(count int) string {
+	return Catalog.Say("unsavedEdits", map[string]any{"count": count})
+}
+
+// UnsavedEdits says "{count, plural, one {# unsaved edit} other {# unsaved edits}}"
+// in the language of msgs.
+func (msgs Messages) UnsavedEdits(count int) string {
+	return Catalog.Format(msgs.locale, "unsavedEdits", map[string]any{"count": count})
+}
+
+// OnPlace says "On {place}"
+// in the language the app shows.
+func OnPlace(place string) string {
+	return Catalog.Say("onPlace", map[string]any{"place": place})
+}
+
+// OnPlace says "On {place}"
+// in the language of msgs.
+func (msgs Messages) OnPlace(place string) string {
+	return Catalog.Format(msgs.locale, "onPlace", map[string]any{"place": place})
+}
+
+// ServerChanges says "+{added} −{deleted} · {time}"
+// in the language the app shows.
+func ServerChanges(added int, deleted int, time_ string) string {
+	return Catalog.Say("serverChanges", map[string]any{"added": added, "deleted": deleted, "time": time_})
+}
+
+// ServerChanges says "+{added} −{deleted} · {time}"
+// in the language of msgs.
+func (msgs Messages) ServerChanges(added int, deleted int, time_ string) string {
+	return Catalog.Format(msgs.locale, "serverChanges", map[string]any{"added": added, "deleted": deleted, "time": time_})
+}
+
+// Overwrite says "Overwrite"
+// in the language the app shows.
+func Overwrite() string {
+	return Catalog.Say("overwrite", nil)
+}
+
+// Overwrite says "Overwrite"
+// in the language of msgs.
+func (msgs Messages) Overwrite() string {
+	return Catalog.Format(msgs.locale, "overwrite", nil)
+}
+
+// Compare says "Compare…"
+// in the language the app shows.
+func Compare() string {
+	return Catalog.Say("compare", nil)
+}
+
+// Compare says "Compare…"
+// in the language of msgs.
+func (msgs Messages) Compare() string {
+	return Catalog.Format(msgs.locale, "compare", nil)
+}
+
+// CompareTitle says "Compare {file}"
+// in the language the app shows.
+func CompareTitle(file string) string {
+	return Catalog.Say("compareTitle", map[string]any{"file": file})
+}
+
+// CompareTitle says "Compare {file}"
+// in the language of msgs.
+func (msgs Messages) CompareTitle(file string) string {
+	return Catalog.Format(msgs.locale, "compareTitle", map[string]any{"file": file})
+}
+
+// CompareSubtitle says "Left is on {place}; right is yours and editable."
+// in the language the app shows.
+func CompareSubtitle(place string) string {
+	return Catalog.Say("compareSubtitle", map[string]any{"place": place})
+}
+
+// CompareSubtitle says "Left is on {place}; right is yours and editable."
+// in the language of msgs.
+func (msgs Messages) CompareSubtitle(place string) string {
+	return Catalog.Format(msgs.locale, "compareSubtitle", map[string]any{"place": place})
+}
+
+// UseVersionOn says "Use version on {place}"
+// in the language the app shows.
+func UseVersionOn(place string) string {
+	return Catalog.Say("useVersionOn", map[string]any{"place": place})
+}
+
+// UseVersionOn says "Use version on {place}"
+// in the language of msgs.
+func (msgs Messages) UseVersionOn(place string) string {
+	return Catalog.Format(msgs.locale, "useVersionOn", map[string]any{"place": place})
+}
+
+// SaveMine says "Save mine"
+// in the language the app shows.
+func SaveMine() string {
+	return Catalog.Say("saveMine", nil)
+}
+
+// SaveMine says "Save mine"
+// in the language of msgs.
+func (msgs Messages) SaveMine() string {
+	return Catalog.Format(msgs.locale, "saveMine", nil)
+}
+
+// DiscardTitle says "Close {file} without saving?"
+// in the language the app shows.
+func DiscardTitle(file string) string {
+	return Catalog.Say("discardTitle", map[string]any{"file": file})
+}
+
+// DiscardTitle says "Close {file} without saving?"
+// in the language of msgs.
+func (msgs Messages) DiscardTitle(file string) string {
+	return Catalog.Format(msgs.locale, "discardTitle", map[string]any{"file": file})
+}
+
+// DiscardMessage says "Your changes to this file will be lost."
+// in the language the app shows.
+func DiscardMessage() string {
+	return Catalog.Say("discardMessage", nil)
+}
+
+// DiscardMessage says "Your changes to this file will be lost."
+// in the language of msgs.
+func (msgs Messages) DiscardMessage() string {
+	return Catalog.Format(msgs.locale, "discardMessage", nil)
+}
+
+// DiscardAndClose says "Discard and close"
+// in the language the app shows.
+func DiscardAndClose() string {
+	return Catalog.Say("discardAndClose", nil)
+}
+
+// DiscardAndClose says "Discard and close"
+// in the language of msgs.
+func (msgs Messages) DiscardAndClose() string {
+	return Catalog.Format(msgs.locale, "discardAndClose", nil)
+}
+
+// QuitUnsavedTitle says "Quit without saving?"
+// in the language the app shows.
+func QuitUnsavedTitle() string {
+	return Catalog.Say("quitUnsavedTitle", nil)
+}
+
+// QuitUnsavedTitle says "Quit without saving?"
+// in the language of msgs.
+func (msgs Messages) QuitUnsavedTitle() string {
+	return Catalog.Format(msgs.locale, "quitUnsavedTitle", nil)
+}
+
+// UnsavedFiles says "{count, plural, one {# file has unsaved changes.} other {# files have unsaved changes.}}"
+// in the language the app shows.
+func UnsavedFiles(count int) string {
+	return Catalog.Say("unsavedFiles", map[string]any{"count": count})
+}
+
+// UnsavedFiles says "{count, plural, one {# file has unsaved changes.} other {# files have unsaved changes.}}"
+// in the language of msgs.
+func (msgs Messages) UnsavedFiles(count int) string {
+	return Catalog.Format(msgs.locale, "unsavedFiles", map[string]any{"count": count})
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/auron-labs/mygo/framework/state"
 	"github.com/auron-labs/mygo/plugins/terminal"
 	"github.com/auron-labs/mygo/ui"
+	codeedit "github.com/auron-labs/mygo/ui/editor"
 
 	"github.com/auron-labs/mygo"
 )
@@ -165,7 +166,29 @@ type app struct {
 		term  *terminal.Terminal
 		image []byte
 	}
-	pasteOpen    bool
+	pasteOpen bool
+	// editAsk is the editor file whose unsaved changes closing it would
+	// discard, while editAskOpen asks.
+	editAsk     editorAsk
+	editAskOpen bool
+	// conflict is a save that found its file changed on disk, which
+	// conflictOpen asks about and compareOpen compares.
+	conflict     editorConflict
+	conflictOpen bool
+	compareOpen  bool
+	// sudo is a save that needs root, which sudoOpen asks the password for.
+	sudo     sudoSave
+	sudoOpen bool
+	// newFile is the name of a file to make in an editor's folder, which
+	// newFileOpen asks.
+	newFile     newFileForm
+	newFileOpen bool
+	// quitOpen asks before the window closes with unsaved files; quitting is
+	// set once the user agreed.
+	quitOpen, quitting bool
+	// launchEdits are what `nominal edit` asked for when it started the app,
+	// opened once the sessions are restored.
+	launchEdits  []editRequest
 	worktree     worktreeForm
 	worktreeOpen bool
 
@@ -328,7 +351,8 @@ func (a *app) scrollFor(key string) *ui.ScrollState {
 func (a *app) modalOpen() bool {
 	return a.settingsOpen || a.paletteOpen || a.keysOpen || a.prodOpen || a.addOpen || a.removeOpen ||
 		a.closeOpen || a.pasteOpen || a.worktreeOpen || a.pitchforkOpen || a.portsOpen || a.questionOpen ||
-		a.newSession.open || a.about.licenseOpen || a.sbx.askOpen
+		a.newSession.open || a.about.licenseOpen || a.sbx.askOpen ||
+		a.editAskOpen || a.conflictOpen || a.compareOpen || a.sudoOpen || a.newFileOpen || a.quitOpen
 }
 
 // act wraps a handler so the view follows what it changed.
@@ -411,6 +435,10 @@ func (a *app) load() {
 			case launchNew:
 				a.openNewSession()
 			}
+			if len(a.launchEdits) > 0 {
+				a.localEdit(0, a.launchEdits)
+				a.launchEdits = nil
+			}
 		})
 	}()
 }
@@ -443,9 +471,15 @@ func (a *app) background(name string, work func(ctx context.Context) error, done
 	}()
 }
 
-// Find goes through the active terminal's search.
+// Find goes through the active terminal's search, or the editor's.
 
 func (a *app) startFind() {
+	if p := a.activePane(); p != nil && p.edit != nil {
+		if f := p.edit.activeFile(); f != nil && f.st != nil {
+			f.st.Run(codeedit.Find)
+		}
+		return
+	}
 	if p := a.activePane(); p != nil && p.term != nil {
 		a.finding.Set(true)
 	}

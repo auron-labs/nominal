@@ -92,12 +92,39 @@ func main() {
 	if err := errorreport.Init(mygo.App.Version(), errorreport.Tracing(1)); err != nil {
 		log.Print(err)
 	}
-	if err := start(); err != nil {
+	edits, status, handled := commandLineEdit()
+	if handled {
+		errorreport.Flush()
+		os.Exit(status)
+	}
+	if err := start(edits); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func start() error {
+// commandLineEdit runs `nominal edit`: it hands the paths to the running app
+// and reports handled with the exit status, or returns them for this launch
+// to open when no app runs.
+func commandLineEdit() (edits []editRequest, status int, handled bool) {
+	if len(os.Args) < 2 || os.Args[1] != "edit" {
+		return nil, 0, false
+	}
+	wd, _ := os.Getwd()
+	targets, status := localEditTargets(os.Args[2:], wd, os.Stdout)
+	if len(targets) == 0 {
+		return nil, status, true
+	}
+	forwarded := forwardedEdit(os.Getenv(paneEnv), targets)
+	os.Args = append(os.Args[:1], forwarded...)
+	if !mygo.App.RequestSingleInstanceLock() {
+		return nil, status, true
+	}
+	os.Args = os.Args[:1]
+	_, edits, _ = parseForwardedEdit(forwarded)
+	return edits, 0, false
+}
+
+func start(edits []editRequest) error {
 	defer errorreport.Flush()
 	defer errorreport.RecoverAndRepanic()
 	mcpAddress := flag.String("mcp", "", "Serve an isolated headless UI over MCP at a loopback IP:port instead of opening a window")
@@ -115,14 +142,14 @@ func start() error {
 		}
 		return nil
 	}
-	err := run(*dataDir)
+	err := run(*dataDir, edits)
 	if err != nil {
 		errorreport.Capture(err, "run", "runtime")
 	}
 	return err
 }
 
-func run(dataDir string) (err error) {
+func run(dataDir string, edits []editRequest) (err error) {
 	useDefaultDir := dataDir == ""
 	if useDefaultDir {
 		defaultDir, err := datadir.Default(profileName)
@@ -181,6 +208,7 @@ func run(dataDir string) (err error) {
 	}()
 	a := newApp(&store{db: db.SQL, secrets: passwords}, cell)
 	a.dataDir = dataDir
+	a.launchEdits = edits
 	stopUpdateChecks := make(chan struct{})
 	defer close(stopUpdateChecks)
 	errorreport.SetEnabled(prefs.ErrorReports)
@@ -211,6 +239,12 @@ func run(dataDir string) (err error) {
 		win.OnMaximize(a.changed)
 		win.OnUnmaximize(a.changed)
 		win.OnClose(func(event *mygo.CloseEvent) {
+			if !a.quitting && a.allUnsaved() > 0 {
+				event.PreventDefault()
+				a.quitOpen = true
+				a.changed()
+				return
+			}
 			// A failed save keeps the window open; the next change retries.
 			flushCtx, cancel := context.WithTimeout(context.Background(), saveTimeout)
 			defer cancel()
@@ -234,7 +268,14 @@ func run(dataDir string) (err error) {
 			win.Show()
 			errorreport.Startup(time.Now())
 		})
-		mygo.App.OnSecondInstance(func([]string, string) {
+		mygo.App.OnSecondInstance(func(args []string, _ string) {
+			if paneID, edits, ok := parseForwardedEdit(args); ok {
+				a.update(func() { a.localEdit(paneID, edits) })
+				// From a shell of the app's own, the tab opens beside it.
+				if paneID != 0 {
+					return
+				}
+			}
 			win.Restore()
 			win.Show()
 			win.Focus()

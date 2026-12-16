@@ -411,8 +411,8 @@ func (a *app) closeTab(s *session, t *tab) {
 		return
 	}
 	// Closing a multiplexer's tab ends its session there, with whatever runs
-	// in it, which the app can't see.
-	if a.prefs.Get().WarnBusy && (a.tabBusy(t) || isMux(s.kind)) {
+	// in it, which the app can't see. Unsaved files are always asked about.
+	if tabUnsaved(t) > 0 || a.prefs.Get().WarnBusy && (a.tabBusy(t) || isMux(s.kind)) {
 		a.closeAsk.s, a.closeAsk.t, a.closeOpen = s, t, true
 		a.changed()
 		return
@@ -424,7 +424,7 @@ func (a *app) closeTab(s *session, t *tab) {
 // requestCloseSession closes a session the user asked to close, after asking
 // when tabs of it are busy.
 func (a *app) requestCloseSession(s *session) {
-	if a.prefs.Get().WarnBusy && a.busyTabs(s) > 0 {
+	if sessionUnsaved(s) > 0 || a.prefs.Get().WarnBusy && a.busyTabs(s) > 0 {
 		a.closeAsk.s, a.closeAsk.t, a.closeOpen = s, nil, true
 		a.changed()
 		return
@@ -523,7 +523,7 @@ func (a *app) splitTab(vertical bool) {
 	if a.selected == nil {
 		return
 	}
-	if t := a.selected.activeTab(); t != nil && len(t.panes) == 1 {
+	if t := a.selected.activeTab(); t != nil && len(t.panes) == 1 && t.panes[0].edit == nil {
 		t.vertical = vertical
 		a.toggleSplit()
 	}
@@ -540,6 +540,9 @@ func (a *app) toggleSplit() {
 		return
 	}
 	t := s.activeTab()
+	if t.panes[0].edit != nil {
+		return
+	}
 	if len(t.panes) > 1 {
 		a.closePane(s, t, t.panes[t.focus])
 		return
@@ -755,7 +758,9 @@ func (a *app) savedSessions() []savedSession {
 		slices.Sort(ss.MutedPanes)
 		if !mirrored(s.kind) {
 			for _, t := range s.tabs {
-				ss.Tabs = append(ss.Tabs, t.active().startDir())
+				if t.panes[0].edit == nil {
+					ss.Tabs = append(ss.Tabs, t.active().startDir())
+				}
 			}
 		}
 		saved = append(saved, ss)

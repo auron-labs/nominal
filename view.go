@@ -263,6 +263,9 @@ func (a *app) tabView(p *palette, s *session, t *tab) {
 // tabLabel is what a tab shows: the program running in it, else the folder
 // it is in, else its title. SSH panes don't say which program runs in them.
 func (a *app) tabLabel(pn *pane) (label string, isPath bool) {
+	if pn.edit != nil {
+		return pn.edit.title(), false
+	}
 	if pn.muxID != "" && pn.session.kind == kindHerdrCore {
 		title := a.muxTitle(pn) // a name, a program or a folder
 		return title, strings.HasPrefix(title, homeFolder) || strings.HasPrefix(title, "/")
@@ -298,6 +301,9 @@ func (a *app) paneTitle(pn *pane) string {
 
 // programTitle is what the program in the pane titled it, or "".
 func (a *app) programTitle(pn *pane) string {
+	if pn.edit != nil {
+		return pn.edit.title()
+	}
 	if pn.herdrPane != "" {
 		if title := a.herdrTabTitle(pn); title != "" {
 			return title
@@ -345,7 +351,7 @@ func (a *app) toolbar() {
 	// would close their menus.
 	a.when(func() bool {
 		s := a.selected
-		return s != nil && s.started && canSplit(s.kind) && s.activeTab() != nil
+		return s != nil && s.started && canSplit(s.kind) && s.activeTab() != nil && s.activeTab().panes[0].edit == nil
 	}, func() {
 		components.IconButton(lucide.Columns2(), locales.SplitPane(), components.IconButtonPlain).Key("split").PopoverMenuButton(a.splitMenu)
 	})
@@ -496,6 +502,10 @@ func (a *app) panes(p *palette) {
 	}, func(key string) {
 		t := a.selected.activeTab()
 		if t == nil || key == "" {
+			return
+		}
+		if t.panes[0].edit != nil {
+			a.editorPanel(p, t.panes[0])
 			return
 		}
 		if len(t.panes) == 1 {
@@ -680,6 +690,10 @@ func (a *app) statusBar(p *palette) {
 	a.dynamic(func() {
 		pn := a.activePane()
 		if pn == nil {
+			return
+		}
+		if pn.edit != nil {
+			a.editorStatusBar(p, pn)
 			return
 		}
 		caption := func(text string) ui.Element {

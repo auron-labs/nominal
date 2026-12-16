@@ -1617,5 +1617,413 @@
         "example": "database is locked"
       }
     }
+  },
+  "editUsage": "Usage: {command} [--new] [--line N] <folder|file>[:line]\n\nOpens a folder or file in a new editor tab.\n  --new       create the file when it does not exist\n  --line N    put the cursor on line N",
+  "@editUsage": {
+    "placeholders": {
+      "command": {
+        "type": "String",
+        "example": "nominal edit"
+      }
+    }
+  },
+  "editBadLine": "--line takes a line number from 1 up, not \"{value}\"",
+  "@editBadLine": {
+    "placeholders": {
+      "value": {
+        "type": "String",
+        "example": "zero"
+      }
+    }
+  },
+  "editUnknownOption": "Unknown option {option}",
+  "@editUnknownOption": {
+    "placeholders": {
+      "option": {
+        "type": "String",
+        "example": "--force"
+      }
+    }
+  },
+  "editNoSuchFile": "No such file: {path}",
+  "@editNoSuchFile": {
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "src/handler.go"
+      }
+    }
+  },
+  "editNoSuchFileOn": "No such file on {place}: {path}",
+  "@editNoSuchFileOn": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "Covenent"
+      },
+      "path": {
+        "type": "String",
+        "example": "src/handler.go"
+      }
+    }
+  },
+  "editCreateHint": "Run {command} to create it",
+  "@editCreateHint": {
+    "placeholders": {
+      "command": {
+        "type": "String",
+        "example": "nominal edit --new src/handler.go"
+      }
+    }
+  },
+  "editCannotOpen": "Cannot open {path}",
+  "@editCannotOpen": {
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "/srv/app"
+      }
+    }
+  },
+  "editOpened": "Opened {path} in a new tab",
+  "@editOpened": {
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "/srv/app"
+      }
+    }
+  },
+  "editSwitchHint": "{keys} switches to it",
+  "@editSwitchHint": {
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "⌘⇧]"
+      }
+    }
+  },
+  "editSwitchHintRemote": "{keys} switches to it · files save back to {place} over SSH",
+  "@editSwitchHintRemote": {
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "⌘⇧]"
+      },
+      "place": {
+        "type": "String",
+        "example": "Covenent"
+      }
+    }
+  },
+  "editNotInWSL": "The editor does not open files in WSL yet.",
+  "newFile": "New file",
+  "newFileIn": "In {folder}",
+  "@newFileIn": {
+    "placeholders": {
+      "folder": {
+        "type": "String",
+        "example": "Covenent:/srv/app"
+      }
+    }
+  },
+  "fileName": "File name",
+  "fileExists": "{name} already exists.",
+  "@fileExists": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "handler.go"
+      }
+    }
+  },
+  "closeFile": "Close {name}",
+  "@closeFile": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "handler.go"
+      }
+    }
+  },
+  "goToLine": "Go to line",
+  "reloadFile": "Reload file",
+  "copyPath": "Copy path",
+  "chooseFile": "Choose a file to edit.",
+  "binaryFile": "This file is not text, so it cannot be edited here.",
+  "editorLost": "Lost connection to {place}. Keep editing; changes save when it reconnects.",
+  "@editorLost": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "Covenent"
+      }
+    }
+  },
+  "editorOffline": "{place} is not connected. Try again when it reconnects.",
+  "@editorOffline": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "Covenent"
+      }
+    }
+  },
+  "retryingIn": "Retrying in {seconds}s",
+  "@retryingIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "retryNow": "Retry now",
+  "rootOwned": "Owned by root. You can edit, but saving needs sudo on {place}.",
+  "@rootOwned": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "Covenent"
+      }
+    }
+  },
+  "notWritable": "You can edit, but saving needs sudo on {place}.",
+  "@notWritable": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "Covenent"
+      }
+    }
+  },
+  "readOnlyFile": "You cannot write to this file.",
+  "saveWithSudo": "Save with sudo…",
+  "previousMatch": "Previous match",
+  "nextMatch": "Next match",
+  "matchCase": "Match case",
+  "useRegexp": "Regular expression",
+  "closeFind": "Close find",
+  "saving": "Saving…",
+  "saved": "Saved",
+  "unsavedSave": "Unsaved · {keys}",
+  "@unsavedSave": {
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "⌘S"
+      }
+    }
+  },
+  "unsavedKeptHere": "Unsaved · kept on {device}",
+  "@unsavedKeptHere": {
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "this Mac"
+      }
+    }
+  },
+  "thisMac": "this Mac",
+  "thisComputer": "this computer",
+  "lineColumn": "Ln {line}, Col {column}",
+  "@lineColumn": {
+    "placeholders": {
+      "line": {
+        "type": "int",
+        "example": "61"
+      },
+      "column": {
+        "type": "int",
+        "example": "30"
+      }
+    }
+  },
+  "indentSpaces": "Spaces {width}",
+  "@indentSpaces": {
+    "placeholders": {
+      "width": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "indentTabs": "Tab size {width}",
+  "@indentTabs": {
+    "placeholders": {
+      "width": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "sudoTitle": "Save {file} with sudo",
+  "@sudoTitle": {
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "nginx.conf"
+      }
+    }
+  },
+  "sudoSubtitle": "Enter the password for {user} on {place}.",
+  "@sudoSubtitle": {
+    "placeholders": {
+      "user": {
+        "type": "String",
+        "example": "aaron"
+      },
+      "place": {
+        "type": "String",
+        "example": "Covenent"
+      }
+    }
+  },
+  "wrongPassword": "That password is not right. Try again.",
+  "conflictTitle": "{file} changed on {place}",
+  "@conflictTitle": {
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "handler.go"
+      },
+      "place": {
+        "type": "String",
+        "example": "Covenent"
+      }
+    }
+  },
+  "conflictChangedSince": "Someone changed it since you opened it. Saving now replaces their changes.",
+  "conflictChangedAfter": "Someone changed it {duration} after you opened it. Saving now replaces their changes.",
+  "@conflictChangedAfter": {
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "12 minutes"
+      }
+    }
+  },
+  "spanSeconds": "{count, plural, one {# second} other {# seconds}}",
+  "@spanSeconds": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "spanMinutes": "{count, plural, one {# minute} other {# minutes}}",
+  "@spanMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "spanHours": "{count, plural, one {# hour} other {# hours}}",
+  "@spanHours": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "spanDays": "{count, plural, one {# day} other {# days}}",
+  "@spanDays": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "yourVersion": "Your version",
+  "unsavedEdits": "{count, plural, one {# unsaved edit} other {# unsaved edits}}",
+  "@unsavedEdits": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "onPlace": "On {place}",
+  "@onPlace": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "Covenent"
+      }
+    }
+  },
+  "serverChanges": "+{added} −{deleted} · {time}",
+  "@serverChanges": {
+    "placeholders": {
+      "added": {
+        "type": "int",
+        "example": "8"
+      },
+      "deleted": {
+        "type": "int",
+        "example": "6"
+      },
+      "time": {
+        "type": "String",
+        "example": "14:32"
+      }
+    }
+  },
+  "overwrite": "Overwrite",
+  "compare": "Compare…",
+  "compareTitle": "Compare {file}",
+  "@compareTitle": {
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "handler.go"
+      }
+    }
+  },
+  "compareSubtitle": "Left is on {place}; right is yours and editable.",
+  "@compareSubtitle": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "Covenent"
+      }
+    }
+  },
+  "useVersionOn": "Use version on {place}",
+  "@useVersionOn": {
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "Covenent"
+      }
+    }
+  },
+  "saveMine": "Save mine",
+  "discardTitle": "Close {file} without saving?",
+  "@discardTitle": {
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "handler.go"
+      }
+    }
+  },
+  "discardMessage": "Your changes to this file will be lost.",
+  "discardAndClose": "Discard and close",
+  "quitUnsavedTitle": "Quit without saving?",
+  "unsavedFiles": "{count, plural, one {# file has unsaved changes.} other {# files have unsaved changes.}}",
+  "@unsavedFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
   }
 }

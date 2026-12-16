@@ -85,6 +85,9 @@ type pane struct {
 	typeAhead string
 	// sending counts the pastes whose files are on the way to the pane's system.
 	sending int
+	// edit is the editor an editor tab's pane shows in place of a terminal;
+	// client, files and status are then its connection's.
+	edit *editorTab
 }
 
 // started takes the pane's new terminal and types its type-ahead into it.
@@ -121,6 +124,10 @@ func (p *pane) startDir() string {
 
 // start connects the pane in the background.
 func (a *app) start(p *pane) {
+	if p.edit != nil {
+		a.startEditor(p)
+		return
+	}
 	if p.session.kind == kindHerdr {
 		a.startHerdrPane(p)
 		return
@@ -288,7 +295,7 @@ func (a *app) localOptions(p *pane) terminal.Options {
 	if p.muxID != "" {
 		return terminal.Options{Command: a.muxCommand(p), Dir: expandHome(p.dir)}
 	}
-	o := terminal.Options{Dir: expandHome(p.dir), ShellIntegration: true}
+	o := terminal.Options{Dir: expandHome(p.dir), ShellIntegration: true, Env: editEnv(p)}
 	if sh := a.shellFor(s.kind); sh != nil {
 		o.Command = sh.command()
 	}
@@ -298,7 +305,7 @@ func (a *app) localOptions(p *pane) terminal.Options {
 // connectRemote starts the pane's terminal on its remote, over shared's
 // connection when it is not nil, else over one of its own.
 func (a *app) connectRemote(ctx context.Context, p *pane, shared *sshHerdr) (*terminal.Terminal, *dialed, error) {
-	command := remoteStartCommand(p.dir)
+	command := remoteStartCommand(p.dir, editHelperScript(p.session.place.label()))
 	if p.muxID != "" {
 		mux := a.muxCommand(p)
 		command = commandLine(mux[0], mux[1:])
@@ -316,8 +323,10 @@ func (a *app) connectRemote(ctx context.Context, p *pane, shared *sshHerdr) (*te
 	if err != nil {
 		return nil, nil, err
 	}
-	pty.stdout = newBusyTap(pty.stdout, func(busy bool) { a.update(func() { a.setCommand(p, busy, "") }) }) //nolint:contextcheck // runs on the main thread, not under the dial's context
-	o := a.termOptions(p, terminal.Options{Conn: pty})                                                      //nolint:contextcheck // the notification click runs on the main thread, not under this context
+	pty.stdout = newBusyTap(pty.stdout,
+		func(busy bool) { a.update(func() { a.setCommand(p, busy, "") }) },   //nolint:contextcheck // runs on the main thread, not under the dial's context
+		func(target string) { a.update(func() { a.remoteEdit(p, target) }) }) //nolint:contextcheck // as above
+	o := a.termOptions(p, terminal.Options{Conn: pty}) //nolint:contextcheck // the notification click runs on the main thread, not under this context
 	if p.muxID == "" {
 		a.watchDrop(p, pty, &o) //nolint:contextcheck // the drop is handled on the main thread, not under this context
 	}
@@ -357,17 +366,7 @@ func (a *app) watchDrop(p *pane, pty *sshPTY, o *terminal.Options) {
 
 // dialPTY signs in to r on a connection of its own and runs command there.
 func (a *app) dialPTY(ctx context.Context, r remote, command string) (*sshPTY, *dialed, error) {
-	var creds sshCredentials
-	if r.Auth == authPassword {
-		done := step(ctx, "read password")
-		pw, err := a.store.password(ctx, r.ID)
-		done(err)
-		if err != nil {
-			return nil, nil, err
-		}
-		creds.password = pw
-	}
-	d, err := dialRemote(ctx, r, creds)
+	d, err := a.dial(ctx, r)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -379,6 +378,22 @@ func (a *app) dialPTY(ctx context.Context, r remote, command string) (*sshPTY, *
 		return nil, nil, err
 	}
 	return pty, d, nil
+}
+
+// dial signs in to r on a connection of its own, with its saved password
+// when it signs in with one.
+func (a *app) dial(ctx context.Context, r remote) (*dialed, error) {
+	var creds sshCredentials
+	if r.Auth == authPassword {
+		done := step(ctx, "read password")
+		pw, err := a.store.password(ctx, r.ID)
+		done(err)
+		if err != nil {
+			return nil, err
+		}
+		creds.password = pw
+	}
+	return dialRemote(ctx, r, creds)
 }
 
 // termOptions adds what every pane's terminal shares to o.
@@ -456,6 +471,10 @@ func (p *pane) close() {
 		// Close waits for the server's reply, which a silent connection never sends.
 		go func() { _ = c.Close() }()
 	}
+	if c := p.client; c != nil && p.edit != nil {
+		// A terminal's connection ends with it; an editor's has none.
+		go func() { _ = c.Close() }()
+	}
 	if p.term != nil {
 		_ = p.term.Close()
 	}
@@ -481,16 +500,30 @@ func (p *pane) windowsShell() bool {
 }
 
 // remoteStartCommand is what a remote runs to start the user's login shell in
-// dir, or "" for the account's own shell in its home. The remote runs it in
-// the account's shell, which may not be POSIX (fish), so sh runs the script.
-// A leading ~ stays unquoted so that sh expands it.
-func remoteStartCommand(dir string) string {
-	if dir == "" || dir == "~" {
-		return ""
+// dir, or in the account's home for "" and "~", with helper installed as its
+// `nominal` command. The remote runs it in the account's shell, which may not
+// be POSIX (fish), so sh runs the script. A leading ~ stays unquoted so that
+// sh expands it.
+func remoteStartCommand(dir, helper string) string {
+	cd := ""
+	if dir != "" && dir != "~" {
+		target := shellQuote(dir, false)
+		if rest, ok := strings.CutPrefix(dir, "~/"); ok {
+			target = "~/" + shellQuote(rest, false)
+		}
+		cd = "cd -- " + target + " 2>/dev/null; "
 	}
-	target := shellQuote(dir, false)
-	if rest, ok := strings.CutPrefix(dir, "~/"); ok {
-		target = "~/" + shellQuote(rest, false)
-	}
-	return "exec sh -c " + posixQuote("cd -- "+target+` 2>/dev/null; exec "${SHELL:-/bin/sh}" -l`)
+	return "exec sh -c " + posixQuote(installHelper+cd+`exec "${SHELL:-/bin/sh}" -l`) + " sh " + posixQuote(helper)
 }
+
+// installHelper writes $1 to ~/.local/bin/nominal, which login profiles put
+// on the PATH, unless a program of the user's own is there; it replaces only
+// a script an earlier session wrote. The PATH it exports covers the profiles
+// that don't.
+const installHelper = `b=$HOME/.local/bin
+if [ ! -e "$b/nominal" ] || [ "$(sed -n 2p "$b/nominal" 2>/dev/null)" = ` + "'" + helperMarker + "'" + ` ]; then
+	mkdir -p "$b" 2>/dev/null && printf '%s' "$1" >"$b/.nominal.$$" 2>/dev/null &&
+		chmod 755 "$b/.nominal.$$" && mv -f "$b/.nominal.$$" "$b/nominal" || rm -f "$b/.nominal.$$" 2>/dev/null
+fi
+case :$PATH: in *:"$b":*) ;; *) PATH=$b:$PATH; export PATH ;; esac
+`

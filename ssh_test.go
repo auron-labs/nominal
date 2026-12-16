@@ -178,6 +178,10 @@ func serveSSH(conn net.Conn, config *ssh.ServerConfig, state *sshState) {
 						_ = ch.Close()
 					}()
 				}
+				// A terminal starts in a shell, through the start command.
+				if req.Type == "exec" && strings.Contains(string(req.Payload), "exec sh -c") {
+					req.Type = "shell"
+				}
 				if req.Type == "exec" {
 					state.mu.Lock()
 					state.execs++
@@ -496,19 +500,15 @@ func TestShortFingerprint(t *testing.T) {
 }
 
 func TestRemoteStartCommand(t *testing.T) {
-	for _, dir := range []string{"", "~"} {
-		if got := remoteStartCommand(dir); got != "" {
-			t.Errorf("remoteStartCommand(%q) = %q, want the account's own shell", dir, got)
-		}
-	}
 	// pwd prints the resolved path, and macOS's temporary folder is a link.
 	home, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The login shell the command starts prints where it started.
+	// The login shell the command starts prints where it started, and the
+	// nominal command it finds.
 	login := filepath.Join(home, "login")
-	if err := os.WriteFile(login, []byte("#!/bin/sh\npwd\n"), 0o700); err != nil { //nolint:gosec // a script the test runs
+	if err := os.WriteFile(login, []byte("#!/bin/sh\npwd\ncommand -v nominal\n"), 0o700); err != nil { //nolint:gosec // a script the test runs
 		t.Fatal(err)
 	}
 	odd := filepath.Join(home, `it's \ $x`)
@@ -518,15 +518,28 @@ func TestRemoteStartCommand(t *testing.T) {
 	if err := os.MkdirAll(odd, 0o750); err != nil {
 		t.Fatal(err)
 	}
+	helper := filepath.Join(home, ".local", "bin", "nominal")
 	for _, shell := range remoteShells(t) {
-		for dir, want := range map[string]string{"~/my app": filepath.Join(home, "my app"), odd: odd, "/nowhere": home} {
-			cmd := exec.Command(shell, "-c", remoteStartCommand(dir)) //nolint:gosec,noctx // the test's own shell
+		for dir, want := range map[string]string{"": home, "~": home, "~/my app": filepath.Join(home, "my app"), odd: odd, "/nowhere": home} {
+			cmd := exec.Command(shell, "-c", remoteStartCommand(dir, editHelperScript("box"))) //nolint:gosec,noctx // the test's own shell
 			cmd.Dir, cmd.Env = home, append(os.Environ(), "HOME="+home, "SHELL="+login)
 			out, err := cmd.Output()
-			if got := strings.TrimSpace(string(out)); err != nil || got != want {
-				t.Errorf("%s in %q: started in %q, %v; want %q", shell, dir, got, err, want)
+			if got := strings.TrimSpace(string(out)); err != nil || got != want+"\n"+helper {
+				t.Errorf("%s in %q: printed %q, %v; want %q and the helper", shell, dir, got, err, want)
 			}
 		}
+	}
+	// A nominal of the user's own stays.
+	if err := os.WriteFile(helper, []byte("#!/bin/sh\necho mine\n"), 0o700); err != nil { //nolint:gosec // a script the test runs
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", "-c", remoteStartCommand("", editHelperScript("box"))) //nolint:gosec,noctx // the test's own shell
+	cmd.Dir, cmd.Env = home, append(os.Environ(), "HOME="+home, "SHELL="+login)
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(helper); string(b) != "#!/bin/sh\necho mine\n" {
+		t.Errorf("replaced the user's own nominal with %q", b)
 	}
 }
 

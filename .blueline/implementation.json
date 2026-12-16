@@ -813,6 +813,142 @@
         }
       ],
       "stampedAt": "2026-12-14T22:46:56Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-735",
+      "designHash": "b4cd65a3a4f2ec1ba8ace9352b61db57bf244e03aa0422f311269f7251bfab5b",
+      "code": [
+        {
+          "path": "view_editor.go",
+          "hash": "0028d5ce8c3e4de1357a734e6de6bcf3f16839b66b3b9b9c0e9eca9abd81b449"
+        },
+        {
+          "path": "editor.go",
+          "hash": "a987dbf0e461bd8ed609ca69aa8e516ece8240c3355fe3d753431653d30edb99"
+        },
+        {
+          "path": "view.go",
+          "hash": "0a2242e39879e7800cdb5f462526b6a4972ba69fbb31093e4f9b26dda0d0cab9"
+        }
+      ],
+      "stampedAt": "2026-12-16T05:59:39Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-889",
+      "designHash": "8cf41ca297535e7edc367d3da7c14a9f32ffecde04b608c6380211c74b1f74b8",
+      "code": [
+        {
+          "path": "edit_command.go",
+          "hash": "1ea9ea7dd342d00073670665c581cdf3ec96fd06de53283641f790c87359f57d"
+        },
+        {
+          "path": "busytap.go",
+          "hash": "bcf77ef6bdc53dc507cfa336b4cc5e3102251bba15ebeeed1936a49096422581"
+        },
+        {
+          "path": "main.go",
+          "hash": "5db838268e6f1e1e9c3bb7cf03ae9c6fa03943d3416422ceb8cd349612489cde"
+        }
+      ],
+      "stampedAt": "2026-12-16T05:59:39Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-913",
+      "designHash": "a6061763ed09c40ed4e9890e56d163865b773aff47fd67dc8445978cd72621bc",
+      "code": [
+        {
+          "path": "view_editor.go",
+          "hash": "0028d5ce8c3e4de1357a734e6de6bcf3f16839b66b3b9b9c0e9eca9abd81b449"
+        },
+        {
+          "path": "editor_dialogs.go",
+          "hash": "e05afdcf02250b5a447bf5400191d7672f233ad827cfe343e9f6f82738d97ed8"
+        },
+        {
+          "path": "editor_files.go",
+          "hash": "a698081fcb23caef5f040958451853d8f4c4f2fef47b9b53e3c021c10cbe20d0"
+        }
+      ],
+      "stampedAt": "2026-12-16T05:59:39Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-1075",
+      "designHash": "4e6985da9b8b29f74adbfaef3d05a3f83532e5898758e8edfd3e5765ed50b017",
+      "code": [
+        {
+          "path": "editor_dialogs.go",
+          "hash": "e05afdcf02250b5a447bf5400191d7672f233ad827cfe343e9f6f82738d97ed8"
+        }
+      ],
+      "stampedAt": "2026-12-16T05:59:39Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "frame-1275",
+      "designHash": "354ae9c0a8dfbff1a8f751906b7cb52d85648a0a0712abeed391fc178d7d2752",
+      "code": [
+        {
+          "path": "view_editor.go",
+          "hash": "0028d5ce8c3e4de1357a734e6de6bcf3f16839b66b3b9b9c0e9eca9abd81b449"
+        },
+        {
+          "path": "editor.go",
+          "hash": "a987dbf0e461bd8ed609ca69aa8e516ece8240c3355fe3d753431653d30edb99"
+        }
+      ],
+      "stampedAt": "2026-12-16T05:59:39Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "editor-components",
+      "designHash": "3db92a5a09b423be5c47db19965e1101421420ff029bc905feaf7b526b7d1e51",
+      "code": [
+        {
+          "path": "view_editor.go",
+          "hash": "0028d5ce8c3e4de1357a734e6de6bcf3f16839b66b3b9b9c0e9eca9abd81b449"
+        }
+      ],
+      "stampedAt": "2026-12-16T05:59:39Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "editor-tab",
+      "designHash": "2ddc42916283baecd99ea073b4cce3336f7c9ad5febd06206c1dd525695ed5bb",
+      "code": [
+        {
+          "path": "view_editor.go",
+          "hash": "0028d5ce8c3e4de1357a734e6de6bcf3f16839b66b3b9b9c0e9eca9abd81b449"
+        }
+      ],
+      "stampedAt": "2026-12-16T05:59:39Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "editor-tab-active",
+      "designHash": "034a28e19b3813d6369be68bcc1b4b1344d0fc7a7dd5682cc938dddfa4f5856d",
+      "code": [
+        {
+          "path": "view_editor.go",
+          "hash": "0028d5ce8c3e4de1357a734e6de6bcf3f16839b66b3b9b9c0e9eca9abd81b449"
+        }
+      ],
+      "stampedAt": "2026-12-16T05:59:39Z"
+    },
+    {
+      "design": "Main.ble",
+      "node": "editor-status-bar",
+      "designHash": "d2886d24748e921ec52d36c5ed3d68753b5730a7a64c3f6b0e6a694c347c9adb",
+      "code": [
+        {
+          "path": "view_editor.go",
+          "hash": "0028d5ce8c3e4de1357a734e6de6bcf3f16839b66b3b9b9c0e9eca9abd81b449"
+        }
+      ],
+      "stampedAt": "2026-12-16T05:59:39Z"
     }
   ],
   "ignore": {

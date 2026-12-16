@@ -66,7 +66,7 @@ func (a *app) connectionLost(p *pane, cause string, retry bool) {
 		}
 		a.update(func() {
 			if ctx.Err() == nil {
-				a.reconnect(p) //nolint:contextcheck // the retry runs on the main thread, not under this wait
+				a.reconnect(p)
 			}
 		})
 	}()

@@ -18,7 +18,9 @@ func (c *chunks) Read(b []byte) (int, error) {
 		return 0, io.EOF
 	}
 	n := copy(b, (*c)[0])
-	*c = (*c)[1:]
+	if (*c)[0] = (*c)[0][n:]; len((*c)[0]) == 0 {
+		*c = (*c)[1:]
+	}
 	return n, nil
 }
 
@@ -27,22 +29,26 @@ func TestBusyTapFollowsOSC133(t *testing.T) {
 		name   string
 		pieces []string
 		want   []bool
+		edits  []string
 	}{
-		{"BEL", []string{"x\x1b]133;C\x07out\x1b]133;D;0\x07"}, []bool{true, false}},
-		{"ST", []string{"\x1b]133;C\x1b\\ out \x1b]133;D\x1b\\"}, []bool{true, false}},
-		{"split in the introducer", []string{"out\x1b", "]13", "3;", "C\x07"}, []bool{true}},
-		{"split in the terminator", []string{"\x1b]133;C;aid=1\x1b", "\\", "\x1b]133;D;1\x07"}, []bool{true, false}},
-		{"prompt start ends it", []string{"\x1b]133;C\x07", "\x1b]133;A\x07"}, []bool{true, false}},
-		{"other sequences", []string{"\x1b]0;C\x07\x1b]1337;133;C\x07\x1b[31mC\x1b]133;B\x07"}, nil},
-		{"the stream ending is no finish", []string{"\x1b]133;C\x07"}, []bool{true}},
+		{"BEL", []string{"x\x1b]133;C\x07out\x1b]133;D;0\x07"}, []bool{true, false}, nil},
+		{"ST", []string{"\x1b]133;C\x1b\\ out \x1b]133;D\x1b\\"}, []bool{true, false}, nil},
+		{"split in the introducer", []string{"out\x1b", "]13", "3;", "C\x07"}, []bool{true}, nil},
+		{"split in the terminator", []string{"\x1b]133;C;aid=1\x1b", "\\", "\x1b]133;D;1\x07"}, []bool{true, false}, nil},
+		{"prompt start ends it", []string{"\x1b]133;C\x07", "\x1b]133;A\x07"}, []bool{true, false}, nil},
+		{"other sequences", []string{"\x1b]0;C\x07\x1b]1337;133;C\x07\x1b[31mC\x1b]133;B\x07"}, nil, nil},
+		{"the stream ending is no finish", []string{"\x1b]133;C\x07"}, []bool{true}, nil},
+		{"edit", []string{"\x1b]7520;edit;f;12;/srv/a b.go\x07", "\x1b]7520;ed", "it;d;0;/srv\x1b\\"}, nil, []string{"f;12;/srv/a b.go", "d;0;/srv"}},
+		{"edit too long", []string{"\x1b]7520;edit;f;0;/" + strings.Repeat("a", maxEditOSC) + "\x07"}, nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var got []bool
+			var edits []string
 			in := make(chunks, len(tc.pieces))
 			for i, p := range tc.pieces {
 				in[i] = []byte(p)
 			}
-			tap := newBusyTap(&in, func(b bool) { got = append(got, b) })
+			tap := newBusyTap(&in, func(b bool) { got = append(got, b) }, func(e string) { edits = append(edits, e) })
 			out, err := io.ReadAll(tap)
 			if err != nil {
 				t.Fatal(err)
@@ -52,6 +58,9 @@ func TestBusyTapFollowsOSC133(t *testing.T) {
 			}
 			if !slices.Equal(got, tc.want) {
 				t.Errorf("busy changes = %v, want %v", got, tc.want)
+			}
+			if !slices.Equal(edits, tc.edits) {
+				t.Errorf("edits = %q, want %q", edits, tc.edits)
 			}
 		})
 	}
