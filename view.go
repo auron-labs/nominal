@@ -393,14 +393,17 @@ func (a *app) tabMenu(m *ui.Menu) {
 	}))
 }
 
-// splitMenu offers both directions to split the shown tab, or closing the
-// focused pane once it is split.
+// splitMenu offers both directions to split the shown tab, and once it is
+// split, filling out the grid or closing the focused pane.
 func (a *app) splitMenu(m *ui.Menu) {
 	t := a.selected.activeTab()
 	if t == nil {
 		return
 	}
 	if len(t.panes) > 1 {
+		if len(t.panes) < maxPanes {
+			m.Item(locales.SplitGrid()).Subtitle(locales.SplitGridCaption()).Icon(splitGridIcon()).OnClick(a.act(a.splitGrid))
+		}
 		m.Item(locales.ClosePane()).OnClick(a.act(a.toggleSplit))
 		return
 	}
@@ -503,7 +506,7 @@ func (a *app) emptyState(p *palette) {
 	})
 }
 
-// panes shows the shown tab's terminals: one, or two.
+// panes shows the shown tab's terminals: one, or up to four split.
 func (a *app) panes(p *palette) {
 	ui.DynamicOn(func() string {
 		a.rev.Get()
@@ -511,7 +514,11 @@ func (a *app) panes(p *palette) {
 		if t == nil {
 			return ""
 		}
-		return fmt.Sprintf("%d:%d:%t", t.id, len(t.panes), t.vertical)
+		ids := make([]int, len(t.panes))
+		for i, pn := range t.panes {
+			ids[i] = pn.id
+		}
+		return fmt.Sprint(t.id, t.vertical, t.lead, ids)
 	}, func(key string) {
 		t := a.selected.activeTab()
 		if t == nil || key == "" {
@@ -526,20 +533,32 @@ func (a *app) panes(p *palette) {
 			return
 		}
 		if s := t.panes[0].session; s.kind == kindHerdrCore {
-			if splitPercent(t) != t.docSplit {
+			if splitPercent(t) != t.docSplit || crossPercent(t) != t.docCross {
 				a.writeCoreSplit(s, t)
 			}
-			ui.Watch(func() float32 { return t.split.Get() }, func(_, _ float32) { a.writeCoreSplit(s, t) })
+			ui.Watch(func() [2]float32 { return [2]float32{t.split.Get(), t.cross.Get()} }, func(_, _ [2]float32) { a.writeCoreSplit(s, t) })
 		}
-		split := ui.SplitPercent
+		split, cross := ui.SplitPercent, ui.SplitVerticalPercent
 		if t.vertical {
-			split = ui.SplitVerticalPercent
+			split, cross = cross, split
 		}
-		split(t.split,
-			func() { a.paneBox(p, t, t.panes[0], false) },
-			func() { a.paneBox(p, t, t.panes[1], false) },
-		).Reset(50).Key(t.id).
-			Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0)).Dividers(style.Rule{Width: 1, Color: p.border})
+		rule := style.Rule{Width: 1, Color: p.border}
+		// Both halves share cross, so their dividers stay in line.
+		half := func(panes []*pane) func() {
+			return func() {
+				if len(panes) == 1 {
+					a.paneBox(p, t, panes[0], false)
+					return
+				}
+				cross(t.cross,
+					func() { a.paneBox(p, t, panes[0], false) },
+					func() { a.paneBox(p, t, panes[1], false) },
+				).Reset(50).Style(style.Width(style.Fill), style.Height(style.Fill)).Dividers(rule)
+			}
+		}
+		lead := firstHalf(t.lead, len(t.panes))
+		split(t.split, half(t.panes[:lead]), half(t.panes[lead:])).Reset(50).Key(t.id).
+			Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0)).Dividers(rule)
 	})
 }
 

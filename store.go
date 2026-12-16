@@ -240,6 +240,8 @@ type savedTab struct {
 	// first one's share in percent. Both are zero with one terminal.
 	Vertical bool
 	Split    int
+	// Lead and Cross are set for a tab of three or four panes (see grid.go).
+	Lead, Cross int
 }
 
 // savedSession is a session as persisted: where it runs and its tabs.
@@ -260,8 +262,8 @@ type savedSession struct {
 
 // sessions returns the saved sessions in sidebar order.
 func (s *store) sessions(ctx context.Context) ([]savedSession, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT s.id, s.place, COALESCE(s.remote_id, 0), s.kind, s.folder, s.muted, t.dir, t.second_dir,
-			COALESCE(t.vertical, 0), COALESCE(t.split_percent, 0)
+	rows, err := s.db.QueryContext(ctx, `SELECT s.id, s.place, COALESCE(s.remote_id, 0), s.kind, s.folder, s.muted, t.dir, t.second_dir, t.third_dir, t.fourth_dir,
+			COALESCE(t.vertical, 0), COALESCE(t.split_percent, 0), COALESCE(t.lead_panes, 0), COALESCE(t.cross_percent, 0)
 		FROM sessions s LEFT JOIN session_tabs t ON t.session_id = s.id
 		ORDER BY s.position, s.id, t.position, t.id`)
 	if err != nil {
@@ -274,18 +276,19 @@ func (s *store) sessions(ctx context.Context) ([]savedSession, error) {
 		var id int64
 		var ss savedSession
 		var tab savedTab
-		var dir, second sql.NullString
-		if err := rows.Scan(&id, &ss.Place, &ss.RemoteID, &ss.Kind, &ss.Folder, &ss.Muted, &dir, &second, &tab.Vertical, &tab.Split); err != nil {
+		var dirs [maxPanes]sql.NullString
+		if err := rows.Scan(&id, &ss.Place, &ss.RemoteID, &ss.Kind, &ss.Folder, &ss.Muted, &dirs[0], &dirs[1], &dirs[2], &dirs[3], &tab.Vertical, &tab.Split, &tab.Lead, &tab.Cross); err != nil {
 			return nil, fmt.Errorf("read session: %w", err)
 		}
 		if len(list) == 0 || id != lastID {
 			list = append(list, ss)
 			lastID = id
 		}
-		if dir.Valid {
-			tab.Dirs = []string{dir.String}
-			if second.Valid {
-				tab.Dirs = append(tab.Dirs, second.String)
+		if dirs[0].Valid {
+			for _, dir := range dirs {
+				if dir.Valid {
+					tab.Dirs = append(tab.Dirs, dir.String)
+				}
 			}
 			last := &list[len(list)-1]
 			last.Tabs = append(last.Tabs, tab)
@@ -356,12 +359,12 @@ func insertSessions(ctx context.Context, tx *sql.Tx, list []savedSession) error 
 			return fmt.Errorf("insert session: %w", err)
 		}
 		for j, tab := range ss.Tabs {
-			var second any
-			if len(tab.Dirs) > 1 {
-				second = tab.Dirs[1]
+			var dirs [maxPanes]any
+			for k, dir := range tab.Dirs {
+				dirs[k] = dir
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO session_tabs (session_id, position, dir, second_dir, vertical, split_percent) VALUES (?, ?, ?, ?, ?, ?)`,
-				id, j, tab.Dirs[0], second, tab.Vertical, tab.Split); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO session_tabs (session_id, position, dir, second_dir, third_dir, fourth_dir, vertical, split_percent, lead_panes, cross_percent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				id, j, dirs[0], dirs[1], dirs[2], dirs[3], tab.Vertical, tab.Split, tab.Lead, tab.Cross); err != nil {
 				return fmt.Errorf("insert tab: %w", err)
 			}
 		}

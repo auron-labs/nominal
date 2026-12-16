@@ -161,7 +161,7 @@ func (a *app) newHerdrTabFor(s *session, hpane herdrPane) *tab {
 	pn := a.newPane(s, hpane.Cwd)
 	pn.herdrPane, pn.herdrTerminal = hpane.ID, hpane.TerminalID
 	a.start(pn)
-	return &tab{id: a.nextID, panes: []*pane{pn}, split: ui.NewSignal(float32(50))}
+	return &tab{id: a.nextID, panes: []*pane{pn}, split: ui.NewSignal(float32(50)), cross: ui.NewSignal(float32(50))}
 }
 
 // newHerdrTab opens a tab in the workspace the session shows and selects it.

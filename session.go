@@ -18,21 +18,25 @@ const (
 	kindHerdr = "herdr"
 )
 
-// tab is one tab of a session: a terminal, or two side by side.
+// tab is one tab of a session: a terminal, or up to four split.
 type tab struct {
 	id    int
 	panes []*pane
 	focus int
-	// split is the first pane's share of a split tab's width, in percent.
+	// split is the first half's share of a split tab, and cross the share of
+	// the first pane of a half that holds two, in percent.
 	split *ui.Signal[float32]
-	// vertical puts the second pane of a split tab under the first.
+	cross *ui.Signal[float32]
+	// vertical puts the second half of a split tab under the first, and lead
+	// is the number of panes in the first half (see grid.go).
 	vertical bool
-	// docSplit is the split, in percent, the layout document of a herdr-core
-	// tab last had; splitTimer waits to write a split that differs, and
-	// splitWait is the split it has waited on since it last changed.
-	docSplit   int
-	splitTimer *time.Timer
-	splitWait  int
+	lead     int
+	// docSplit and docCross are the shares the layout document of a herdr-core
+	// tab last had; splitTimer waits to write shares that differ, and
+	// splitWait is what it has waited on since they last changed.
+	docSplit, docCross int
+	splitTimer         *time.Timer
+	splitWait          [2]int
 	// alerts counts bells and notifications while the tab was out of view. A
 	// herdr or herdr-core session counts them by pane, in its attentionState.
 	alerts int
@@ -253,7 +257,7 @@ func (a *app) addSession(pl place, kind, folder string) *session {
 // starts with the session's.
 func (a *app) addTab(s *session, dir string) {
 	a.nextID++
-	t := &tab{id: a.nextID, panes: []*pane{a.newPane(s, dir)}, split: ui.NewSignal(float32(50))}
+	t := &tab{id: a.nextID, panes: []*pane{a.newPane(s, dir)}, split: ui.NewSignal(float32(50)), cross: ui.NewSignal(float32(50))}
 	s.tabs = append(s.tabs, t)
 	s.active = len(s.tabs) - 1
 	a.focusTerminal = true
@@ -511,6 +515,7 @@ func (a *app) removePane(s *session, t *tab, p *pane) {
 		a.endMux(s, p)
 	}
 	p.close()
+	t.lead = leaveGrid(t.lead, len(t.panes), i)
 	t.panes, t.focus = slices.Delete(t.panes, i, i+1), 0
 	a.focusTerminal = true
 	if s == a.selected {
@@ -553,7 +558,7 @@ func (a *app) toggleSplit() {
 		return
 	}
 	p := a.newPane(s, t.panes[0].startDir())
-	t.panes, t.focus = append(t.panes, p), 1
+	t.panes, t.focus, t.lead = append(t.panes, p), 1, 0
 	a.start(p)
 	a.saveSessions()
 	a.changed()
@@ -576,7 +581,7 @@ func (a *app) mergeTabs(s *session, into, from *tab) {
 		a.mergeMuxTabs(s, into, p)
 		return
 	}
-	into.panes, into.focus, into.vertical = append(into.panes, p), 1, false
+	into.panes, into.focus, into.vertical, into.lead = append(into.panes, p), 1, false, 0
 	into.split.Set(50)
 	into.alerts += from.alerts
 	s.tabs = slices.DeleteFunc(s.tabs, func(t *tab) bool { return t == from })
@@ -796,6 +801,9 @@ func (a *app) savedSessions() []savedSession {
 				if len(t.panes) > 1 {
 					st.Vertical, st.Split = t.vertical, splitPercent(t)
 				}
+				if len(t.panes) > 2 {
+					st.Lead, st.Cross = firstHalf(t.lead, len(t.panes)), crossPercent(t)
+				}
 				ss.Tabs = append(ss.Tabs, st)
 			}
 		}
@@ -854,9 +862,14 @@ func (a *app) restoreSessions(saved []savedSession) {
 			a.addTab(s, st.Dirs[0])
 			if len(st.Dirs) > 1 {
 				t := s.tabs[len(s.tabs)-1]
-				t.panes = append(t.panes, a.newPane(s, st.Dirs[1]))
-				t.vertical = st.Vertical
+				for _, dir := range st.Dirs[1:] {
+					t.panes = append(t.panes, a.newPane(s, dir))
+				}
+				t.vertical, t.lead = st.Vertical, st.Lead
 				t.split.Set(float32(st.Split))
+				if st.Cross > 0 {
+					t.cross.Set(float32(st.Cross))
+				}
 			}
 		}
 		if len(s.tabs) == 0 && !mirrored(ss.Kind) {

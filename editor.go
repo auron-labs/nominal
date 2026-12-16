@@ -211,7 +211,7 @@ func (a *app) openEditor(s *session, req editRequest, show bool) {
 	p := a.newPane(s, ed.root)
 	p.edit = ed
 	a.nextID++
-	t := &tab{id: a.nextID, panes: []*pane{p}, split: ui.NewSignal(float32(50))}
+	t := &tab{id: a.nextID, panes: []*pane{p}, split: ui.NewSignal(float32(50)), cross: ui.NewSignal(float32(50))}
 	s.tabs = append(s.tabs, t)
 	if file != "" {
 		a.openEditorFile(p, file, req.line)

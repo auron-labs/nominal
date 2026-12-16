@@ -73,7 +73,7 @@ All, herdr, SSH or Local.
 
 - New tabs start in the folder of the tab you opened them from.
 - Split a tab to run a second terminal beside it, or drag one tab onto another
-  to show both side by side.
+  to show both side by side. Split it again for a two by two grid.
 - Search the scrollback.
 - Open the files panel to browse the local disk, or the remote over SFTP.
   Click a file to paste its quoted path.

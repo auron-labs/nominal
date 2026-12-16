@@ -16,6 +16,8 @@
   "splitHorizontalCaption": "Panes side by side",
   "splitVertical": "Split vertical",
   "splitVerticalCaption": "Panes top and bottom",
+  "splitGrid": "Split into grid",
+  "splitGridCaption": "Four panes, two by two",
   "closePane": "Close pane",
   "files": "Files",
   "find": "Find",

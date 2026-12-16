@@ -474,9 +474,9 @@ func TestHerdrCoreNewTerminalLandsBeforeTheLayoutDoes(t *testing.T) {
 
 func TestCoreLayoutReconcile(t *testing.T) {
 	// t1 and t4 are placed; t2 is gone; t3 and t5 carry the labels of earlier
-	// builds, t6 is split from t3, t7 has neither; t8 is a third pane, which starts a workspace of its own.
+	// builds, t6 is split from t3, t7 has neither; t8 is a fifth pane, which starts a workspace of its own.
 	doc := coreLayout{Format: coreLayoutFormat, Workspaces: []layoutWorkspace{
-		{ID: "t1", Tabs: []layoutTab{{Panes: []string{"t2"}}, {Panes: []string{"t4", "t1", "t8"}, Split: 40}}},
+		{ID: "t1", Tabs: []layoutTab{{Panes: []string{"t2"}}, {Panes: []string{"t4", "t1", "t9", "t10", "t8"}, Split: 40}}},
 	}}
 	terms := []coreTerminal{
 		{Address: "t1"},
@@ -486,9 +486,11 @@ func TestCoreLayoutReconcile(t *testing.T) {
 		{Address: "t6", Labels: map[string]string{coreWorkspaceLabel: "t1", coreSplitLabel: "t3"}},
 		{Address: "t7"},
 		{Address: "t8"},
+		{Address: "t9"},
+		{Address: "t10"},
 	}
 	want := coreLayout{Format: coreLayoutFormat, Workspaces: []layoutWorkspace{
-		{ID: "t1", Tabs: []layoutTab{{Panes: []string{"t4", "t1"}, Split: 40}, {Panes: []string{"t3", "t6"}}}},
+		{ID: "t1", Tabs: []layoutTab{{Panes: []string{"t4", "t1", "t9", "t10"}, Split: 40}, {Panes: []string{"t3", "t6"}}}},
 		{ID: "t0", Tabs: []layoutTab{{Panes: []string{"t5"}}}},
 		{ID: "t7", Tabs: []layoutTab{{Panes: []string{"t7"}}}},
 		{ID: "t8", Tabs: []layoutTab{{Panes: []string{"t8"}}}},
@@ -501,7 +503,7 @@ func TestCoreLayoutReconcile(t *testing.T) {
 func TestCoreSplits(t *testing.T) {
 	items := []muxItem{{id: "t1"}, {id: "t2", split: "t1"}, {id: "t3", split: "t1"}, {id: "t4", split: "t9"}}
 	tabs, splits := coreSplits(items)
-	if len(tabs) != 3 || tabs[0].id != "t1" || tabs[1].id != "t3" || tabs[2].id != "t4" || splits["t1"].id != "t2" {
+	if len(tabs) != 2 || tabs[0].id != "t1" || tabs[1].id != "t4" || len(splits["t1"]) != 2 {
 		t.Fatalf("tabs %v, splits %v", tabs, splits)
 	}
 }
@@ -938,5 +940,35 @@ func TestCoreWorkspaceShowsItsBranch(t *testing.T) {
 	terms[0].Title = "git switch fix"
 	if w := build(); w.branch != "fix" {
 		t.Fatalf("branch %q after a switch", w.branch)
+	}
+}
+
+func TestCoreGridIsKeptInTheLayout(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	a, tt := newTestApp(t)
+	f := &fakeCore{}
+	f.add("/home/dev/src/foo", "")
+	a.programHosts = func(place, string) herdrHost { return f }
+	s := a.openSession(place{kind: placeLocal}, kindHerdrCore, "~")
+	waitFor(t, tt, func() bool { return len(s.tabs) == 1 })
+	tab := s.tabs[0]
+	a.toggleSplit()
+	waitFor(t, tt, func() bool { return len(tab.panes) == 2 })
+	a.splitGrid()
+	waitFor(t, tt, func() bool { return len(tab.panes) == 4 })
+	if w := f.layout().workspace("t1"); w == nil || !slices.Equal(w.Tabs[0].Panes, []string{"t1", "t3", "t2", "t4"}) || w.Tabs[0].Lead != 2 {
+		t.Fatalf("layout %+v", f.layout())
+	}
+
+	// Closing a pane ends its terminal alone; its neighbour takes its room.
+	a.removePane(s, tab, tab.panes[0])
+	waitFor(t, tt, func() bool { return len(f.list()) == 3 && len(a.mux[muxKey(s)].items) == 3 })
+	tt.Frame()
+	ids := make([]string, 0, len(tab.panes))
+	for _, p := range tab.panes {
+		ids = append(ids, p.muxID)
+	}
+	if len(s.tabs) != 1 || s.tabs[0] != tab || tab.lead != 1 || !slices.Equal(ids, []string{"t3", "t2", "t4"}) {
+		t.Fatalf("tabs %d, panes %v, lead %d", len(s.tabs), ids, tab.lead)
 	}
 }

@@ -224,6 +224,30 @@ func (msgs Messages) SplitVerticalCaption() string {
 	return Catalog.Format(msgs.locale, "splitVerticalCaption", nil)
 }
 
+// SplitGrid says "Split into grid"
+// in the language the app shows.
+func SplitGrid() string {
+	return Catalog.Say("splitGrid", nil)
+}
+
+// SplitGrid says "Split into grid"
+// in the language of msgs.
+func (msgs Messages) SplitGrid() string {
+	return Catalog.Format(msgs.locale, "splitGrid", nil)
+}
+
+// SplitGridCaption says "Four panes, two by two"
+// in the language the app shows.
+func SplitGridCaption() string {
+	return Catalog.Say("splitGridCaption", nil)
+}
+
+// SplitGridCaption says "Four panes, two by two"
+// in the language of msgs.
+func (msgs Messages) SplitGridCaption() string {
+	return Catalog.Format(msgs.locale, "splitGridCaption", nil)
+}
+
 // ClosePane says "Close pane"
 // in the language the app shows.
 func ClosePane() string {

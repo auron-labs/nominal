@@ -129,6 +129,7 @@ func placeIcon(pl place) *ui.SVG {
 var (
 	splitHorizontalIcon = menuIcon(lucide.Columns2)
 	splitVerticalIcon   = menuIcon(lucide.Rows2)
+	splitGridIcon       = menuIcon(lucide.Grid2x2)
 )
 
 // menuIcon makes svg a menu item's image, once; without one the item shows

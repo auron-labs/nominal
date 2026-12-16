@@ -277,7 +277,7 @@ func buildHerdrCore(ctx context.Context, h herdrHost, home string, repos *coreRe
 					}
 				}
 				if i == 0 {
-					it.splitPercent = tb.Split
+					it.splitPercent, it.crossPercent, it.lead = tb.Split, tb.Cross, tb.Lead
 				} else {
 					it.split, it.vertical = tb.Panes[0], tb.Vertical
 				}

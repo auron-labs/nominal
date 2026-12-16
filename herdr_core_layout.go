@@ -12,7 +12,7 @@ import (
 
 // herdr-core has terminals but no workspaces, so the app keeps how it groups
 // them in a document of the core: workspaces in order, each one's tabs in
-// order, each tab's terminals (the second split from the first) and its split.
+// order, each tab's terminals (split from the first) and its shares.
 const (
 	coreLayoutDoc    = "nominal.layout"
 	coreLayoutFormat = 1
@@ -42,14 +42,29 @@ type layoutWorkspace struct {
 	Tabs []layoutTab `json:"tabs"`
 }
 
-// layoutTab holds one or two terminal addresses. Split is the first one's
-// share of the tab in percent, 0 until it was resized. Vertical puts the
-// second under the first.
+// layoutTab holds one to four terminal addresses, in two halves (see
+// grid.go). Split is the first half's share of the tab in percent, and Cross
+// that of the first terminal of a half that holds two, each 0 until it was
+// resized. Vertical puts the second half under the first. Lead is the number
+// of terminals in the first half, 0 for the fewest.
 type layoutTab struct {
 	Panes []string `json:"panes"`
 	Split int      `json:"split,omitempty"`
-	// Vertical is only meaningful with two panes.
+	Cross int      `json:"cross,omitempty"`
+	Lead  int      `json:"lead,omitempty"`
+	// Vertical is only meaningful with two or more panes.
 	Vertical bool `json:"vertical,omitempty"`
+}
+
+// removeAt takes out the terminal at i.
+func (t *layoutTab) removeAt(i int) {
+	// Only three panes can have either half as the larger one.
+	if len(t.Panes) == maxPanes {
+		t.Lead = leaveGrid(t.Lead, len(t.Panes), i)
+	} else {
+		t.Lead = 0
+	}
+	t.Panes = slices.Delete(t.Panes, i, i+1)
 }
 
 // parseCoreLayout reads a document's value; one that is missing or of another
@@ -78,11 +93,14 @@ func (l coreLayout) reconcile(terms []coreTerminal) coreLayout {
 	for _, w := range l.Workspaces {
 		nw := layoutWorkspace{ID: w.ID, Name: w.Name}
 		for _, tb := range w.Tabs {
-			nt := layoutTab{Split: tb.Split, Vertical: tb.Vertical}
-			for _, addr := range tb.Panes {
-				if live[addr] && !placed[addr] && len(nt.Panes) < 2 {
-					nt.Panes = append(nt.Panes, addr)
+			nt := tb
+			nt.Panes = slices.Clone(tb.Panes)
+			for i := 0; i < len(nt.Panes); {
+				if addr := nt.Panes[i]; live[addr] && !placed[addr] && i < maxPanes {
 					placed[addr] = true
+					i++
+				} else {
+					nt.removeAt(i)
 				}
 			}
 			if len(nt.Panes) > 0 {
@@ -124,7 +142,9 @@ func (l *coreLayout) remove(addr string) {
 	for i := range l.Workspaces {
 		w := &l.Workspaces[i]
 		for j := range w.Tabs {
-			w.Tabs[j].Panes = slices.DeleteFunc(w.Tabs[j].Panes, func(p string) bool { return p == addr })
+			if k := slices.Index(w.Tabs[j].Panes, addr); k >= 0 {
+				w.Tabs[j].removeAt(k)
+			}
 		}
 		w.Tabs = slices.DeleteFunc(w.Tabs, func(tb layoutTab) bool { return len(tb.Panes) == 0 })
 	}
@@ -159,12 +179,31 @@ func (l *coreLayout) addSplit(workspace, first, addr string, vertical bool) {
 	l.addTab(workspace, addr)
 }
 
-// setSplit sets the share of the tab whose first terminal is first.
-func (l *coreLayout) setSplit(first string, percent int) {
+// joinSplit fills out the grid of the split tab whose first terminal is first
+// with addr; else addr gets a tab of its own.
+func (l *coreLayout) joinSplit(workspace, first, addr string) {
+	l.remove(addr)
+	if w := l.workspace(workspace); w != nil {
+		for i, tb := range w.Tabs {
+			if len(tb.Panes) < maxPanes && tb.Panes[0] == first {
+				w.Tabs[i].Panes, w.Tabs[i].Lead = joinGrid(tb.Panes, tb.Lead, addr)
+				return
+			}
+		}
+	}
+	l.addTab(workspace, addr)
+}
+
+// setSplit sets the shares of the tab whose first terminal is first.
+func (l *coreLayout) setSplit(first string, split, cross int) {
 	for _, w := range l.Workspaces {
 		for i, tb := range w.Tabs {
-			if tb.Panes[0] == first {
-				w.Tabs[i].Split = percent
+			if tb.Panes[0] != first {
+				continue
+			}
+			w.Tabs[i].Split = split
+			if len(tb.Panes) > 2 {
+				w.Tabs[i].Cross = cross
 			}
 		}
 	}
