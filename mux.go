@@ -715,23 +715,34 @@ func (a *app) splitMuxTab(s *session, t *tab) {
 			return err
 		}
 		return writeCoreLayout(ctx, mp.host, &mp.doc, func(l *coreLayout) { l.addSplit(workspace, first.muxID, it.id, vertical) })
-	}, func(err error) {
-		a.pollMuxNow(s)
-		if err != nil {
-			a.report(err)
-			return
-		}
-		if !slices.Contains(a.sessions, s) || !slices.Contains(s.tabs, t) {
-			return
-		}
-		// The layout may have placed its pane already; else it is focused
-		// once it does, as a list built before can still take it away.
-		if i := slices.IndexFunc(t.panes, func(p *pane) bool { return p.muxID == it.id }); i >= 0 {
-			t.focus = i
-		} else {
-			s.pendingPane = it.id
-		}
-	})
+	}, func(err error) { a.focusSplit(s, t, it.id, err) })
+}
+
+// mergeMuxTabs moves the terminal of p's herdr-core tab beside that of t.
+func (a *app) mergeMuxTabs(s *session, t *tab, p *pane) {
+	workspace, first, second := s.workspace, t.panes[0].muxID, p.muxID
+	a.muxAsync("merge multiplexer tabs", s, func(ctx context.Context, mp *muxPlace) error {
+		return writeCoreLayout(ctx, mp.host, &mp.doc, func(l *coreLayout) { l.addSplit(workspace, first, second, false) })
+	}, func(err error) { a.focusSplit(s, t, second, err) })
+}
+
+// focusSplit focuses the terminal id that was put beside that of t.
+func (a *app) focusSplit(s *session, t *tab, id string, err error) {
+	a.pollMuxNow(s)
+	if err != nil {
+		a.report(err)
+		return
+	}
+	if !slices.Contains(a.sessions, s) || !slices.Contains(s.tabs, t) {
+		return
+	}
+	// The layout may have placed its pane already; else it is focused
+	// once it does, as a list built before can still take it away.
+	if i := slices.IndexFunc(t.panes, func(p *pane) bool { return p.muxID == id }); i >= 0 {
+		t.focus = i
+	} else {
+		s.pendingPane = id
+	}
 }
 
 // renameCoreWorkspace names a herdr-core workspace; "" names it automatically

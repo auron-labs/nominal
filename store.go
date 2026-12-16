@@ -232,8 +232,17 @@ func (s *store) removeCustomShell(ctx context.Context, path string) error {
 	return s.setShellHidden(ctx, path, false)
 }
 
-// savedSession is a session as persisted: where it runs and the folder each
-// of its tabs was last in.
+// savedTab is a tab as persisted: the folder each of its one or two terminals
+// was last in, and how two share it.
+type savedTab struct {
+	Dirs []string
+	// Vertical puts the second terminal under the first, and Split is the
+	// first one's share in percent. Both are zero with one terminal.
+	Vertical bool
+	Split    int
+}
+
+// savedSession is a session as persisted: where it runs and its tabs.
 type savedSession struct {
 	// Place is "local", "wsl:<distro>" or "remote:<id>".
 	Place string
@@ -242,7 +251,7 @@ type savedSession struct {
 	// Kind is a localShell key, "ssh" or "herdr".
 	Kind   string
 	Folder string
-	Tabs   []string
+	Tabs   []savedTab
 	// Muted is whether its agents send no desktop notifications, and
 	// MutedPanes the panes of a herdr or herdr-core session whose agents don't.
 	Muted      bool
@@ -251,7 +260,8 @@ type savedSession struct {
 
 // sessions returns the saved sessions in sidebar order.
 func (s *store) sessions(ctx context.Context) ([]savedSession, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT s.id, s.place, COALESCE(s.remote_id, 0), s.kind, s.folder, s.muted, t.dir
+	rows, err := s.db.QueryContext(ctx, `SELECT s.id, s.place, COALESCE(s.remote_id, 0), s.kind, s.folder, s.muted, t.dir, t.second_dir,
+			COALESCE(t.vertical, 0), COALESCE(t.split_percent, 0)
 		FROM sessions s LEFT JOIN session_tabs t ON t.session_id = s.id
 		ORDER BY s.position, s.id, t.position, t.id`)
 	if err != nil {
@@ -263,8 +273,9 @@ func (s *store) sessions(ctx context.Context) ([]savedSession, error) {
 	for rows.Next() {
 		var id int64
 		var ss savedSession
-		var dir sql.NullString
-		if err := rows.Scan(&id, &ss.Place, &ss.RemoteID, &ss.Kind, &ss.Folder, &ss.Muted, &dir); err != nil {
+		var tab savedTab
+		var dir, second sql.NullString
+		if err := rows.Scan(&id, &ss.Place, &ss.RemoteID, &ss.Kind, &ss.Folder, &ss.Muted, &dir, &second, &tab.Vertical, &tab.Split); err != nil {
 			return nil, fmt.Errorf("read session: %w", err)
 		}
 		if len(list) == 0 || id != lastID {
@@ -272,8 +283,12 @@ func (s *store) sessions(ctx context.Context) ([]savedSession, error) {
 			lastID = id
 		}
 		if dir.Valid {
+			tab.Dirs = []string{dir.String}
+			if second.Valid {
+				tab.Dirs = append(tab.Dirs, second.String)
+			}
 			last := &list[len(list)-1]
-			last.Tabs = append(last.Tabs, dir.String)
+			last.Tabs = append(last.Tabs, tab)
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -340,8 +355,13 @@ func insertSessions(ctx context.Context, tx *sql.Tx, list []savedSession) error 
 		if err != nil {
 			return fmt.Errorf("insert session: %w", err)
 		}
-		for j, dir := range ss.Tabs {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO session_tabs (session_id, position, dir) VALUES (?, ?, ?)`, id, j, dir); err != nil {
+		for j, tab := range ss.Tabs {
+			var second any
+			if len(tab.Dirs) > 1 {
+				second = tab.Dirs[1]
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO session_tabs (session_id, position, dir, second_dir, vertical, split_percent) VALUES (?, ?, ?, ?, ?, ?)`,
+				id, j, tab.Dirs[0], second, tab.Vertical, tab.Split); err != nil {
 				return fmt.Errorf("insert tab: %w", err)
 			}
 		}

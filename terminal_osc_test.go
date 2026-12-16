@@ -190,7 +190,7 @@ func TestNewTabStartsInTheShellsDirectory(t *testing.T) {
 	if got := a.activePane().dir; got != "/srv/app" {
 		t.Fatalf("new tab starts in %q", got)
 	}
-	if saved := a.savedSessions(); !slices.Equal(saved[0].Tabs, []string{"/srv/app", "/srv/app"}) {
+	if saved := a.savedSessions(); len(saved[0].Tabs) != 2 || !slices.Equal(saved[0].Tabs[1].Dirs, []string{"/srv/app"}) {
 		t.Fatalf("saved tab folders = %v", saved[0].Tabs)
 	}
 }

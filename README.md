@@ -61,7 +61,7 @@ To build Nominal yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 4. Press **Shift twice** to open the command palette and jump to any session,
    tab or herdr pane.
 
-Quit and reopen the app: your sessions and tabs are still there.
+Quit and reopen the app: your sessions, tabs and split panes are still there.
 
 ## What you can do
 
@@ -72,7 +72,8 @@ distribution or a remote. Its terminals appear as tabs. Filter the sidebar by
 All, herdr, SSH or Local.
 
 - New tabs start in the folder of the tab you opened them from.
-- Split a tab to run a second terminal beside it.
+- Split a tab to run a second terminal beside it, or drag one tab onto another
+  to show both side by side.
 - Search the scrollback.
 - Open the files panel to browse the local disk, or the remote over SFTP.
   Click a file to paste its quoted path.

@@ -516,6 +516,7 @@ func (a *app) removePane(s *session, t *tab, p *pane) {
 	if s == a.selected {
 		a.filesFollow(a.activePane())
 	}
+	a.saveSessions()
 }
 
 // splitTab splits the shown tab, side by side or top and bottom.
@@ -554,7 +555,34 @@ func (a *app) toggleSplit() {
 	p := a.newPane(s, t.panes[0].startDir())
 	t.panes, t.focus = append(t.panes, p), 1
 	a.start(p)
+	a.saveSessions()
 	a.changed()
+}
+
+// mergeable reports whether a tab of s can join another as a pane, or take one.
+func mergeable(s *session, t *tab) bool {
+	return s.started && canSplit(s.kind) && len(t.panes) == 1 && t.panes[0].edit == nil
+}
+
+// mergeTabs moves the terminal of from beside that of into, and shows into.
+func (a *app) mergeTabs(s *session, into, from *tab) {
+	if into == from || !slices.Contains(s.tabs, from) || !mergeable(s, into) || !mergeable(s, from) {
+		return
+	}
+	a.endFind()
+	a.selectTab(s, slices.Index(s.tabs, into))
+	p := from.panes[0]
+	if s.kind == kindHerdrCore {
+		a.mergeMuxTabs(s, into, p)
+		return
+	}
+	into.panes, into.focus, into.vertical = append(into.panes, p), 1, false
+	into.split.Set(50)
+	into.alerts += from.alerts
+	s.tabs = slices.DeleteFunc(s.tabs, func(t *tab) bool { return t == from })
+	s.active = slices.Index(s.tabs, into)
+	a.filesFollow(p)
+	a.saveSessions()
 }
 
 // reconnect starts a failed or ended pane again in place.
@@ -758,9 +786,17 @@ func (a *app) savedSessions() []savedSession {
 		slices.Sort(ss.MutedPanes)
 		if !mirrored(s.kind) {
 			for _, t := range s.tabs {
-				if t.panes[0].edit == nil {
-					ss.Tabs = append(ss.Tabs, t.active().startDir())
+				if t.panes[0].edit != nil {
+					continue
 				}
+				var st savedTab
+				for _, p := range t.panes {
+					st.Dirs = append(st.Dirs, p.startDir())
+				}
+				if len(t.panes) > 1 {
+					st.Vertical, st.Split = t.vertical, splitPercent(t)
+				}
+				ss.Tabs = append(ss.Tabs, st)
 			}
 		}
 		saved = append(saved, ss)
@@ -814,8 +850,14 @@ func (a *app) restoreSessions(saved []savedSession) {
 				s.mutedPanes[key] = true
 			}
 		}
-		for _, dir := range ss.Tabs {
-			a.addTab(s, dir)
+		for _, st := range ss.Tabs {
+			a.addTab(s, st.Dirs[0])
+			if len(st.Dirs) > 1 {
+				t := s.tabs[len(s.tabs)-1]
+				t.panes = append(t.panes, a.newPane(s, st.Dirs[1]))
+				t.vertical = st.Vertical
+				t.split.Set(float32(st.Split))
+			}
 		}
 		if len(s.tabs) == 0 && !mirrored(ss.Kind) {
 			a.addTab(s, ss.Folder)

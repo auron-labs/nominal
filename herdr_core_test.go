@@ -333,6 +333,25 @@ func TestHerdrCoreSplits(t *testing.T) {
 	})
 }
 
+func TestHerdrCoreMergesTabs(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	f := &fakeCore{}
+	f.add("/home/dev/src/foo", "")
+	f.add("/home/dev/src/foo", "t1")
+	a, tt, s := layoutOf(t, f, 2)
+	into := s.tabs[0]
+
+	a.mergeTabs(s, into, s.tabs[1])
+	waitFor(t, tt, func() bool { return len(s.tabs) == 1 && len(into.panes) == 2 && into.focus == 1 })
+	if w := f.layout().workspace("t1"); w == nil || !slices.Equal(w.Tabs[0].Panes, []string{"t1", "t2"}) {
+		t.Fatalf("layout %+v", f.layout())
+	}
+	if len(f.list()) != 2 {
+		t.Fatalf("terminals %+v", f.list())
+	}
+}
+
 // layoutOf opens a session of the core in a new app, and waits for tabs.
 func layoutOf(t *testing.T, f *fakeCore, tabs int) (*app, *ui.Tester, *session) {
 	t.Helper()

@@ -130,8 +130,8 @@ func TestSessionsReplaceAndCascade(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []savedSession{
-		{Place: "local", Kind: "/bin/zsh", Folder: "/src", Tabs: []string{"/src", "/tmp", "/"}},
-		{Place: "remote:1", RemoteID: r.ID, Kind: "ssh", Tabs: []string{"/srv"}},
+		{Place: "local", Kind: "/bin/zsh", Folder: "/src", Tabs: []savedTab{{Dirs: []string{"/src"}}, {Dirs: []string{"/tmp", ""}, Vertical: true, Split: 30}, {Dirs: []string{"/"}}}},
+		{Place: "remote:1", RemoteID: r.ID, Kind: "ssh", Tabs: []savedTab{{Dirs: []string{"/srv"}}}},
 		{Place: "wsl:Ubuntu", Kind: "herdr"},
 	}
 	if err := st.replaceSessions(ctx, want); err != nil {

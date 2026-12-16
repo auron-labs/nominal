@@ -226,6 +226,19 @@ func (a *app) tabView(p *palette, s *session, t *tab) {
 			a.update(func() { a.closeTab(s, t) })
 		}
 	})
+	if canSplit(s.kind) {
+		// A tab dropped on another becomes a pane of it.
+		over := ui.NewSignal(false)
+		tb.Style(style.When(over.Get, style.Background(p.hover.Mix(p.text, 0.08)))).
+			DragFrom(func() any {
+				if !mergeable(s, t) {
+					return nil
+				}
+				return t
+			}).
+			OnDragOver(func(from *tab, in bool) { over.Set(in && from != t && mergeable(s, t)) }).
+			OnDrop(func(from *tab, _ ui.Point) { a.act(func() { a.mergeTabs(s, t, from) })() })
+	}
 	tb.PopoverMenu(func(m *ui.Menu) {
 		pn := t.active()
 		m.Item(locales.Reconnect()).Disabled(pn.status == statusConnecting || pn.status == statusConnected).OnClick(func() {

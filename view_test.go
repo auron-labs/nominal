@@ -747,6 +747,57 @@ func TestSplitMenuSplitsTopAndBottom(t *testing.T) {
 	a.closeAll()
 }
 
+func TestDraggingATabOntoAnotherMakesPanes(t *testing.T) {
+	a, tt := newTestApp(t)
+	s := a.openSession(place{kind: placeLocal}, "", "~")
+	a.newTab(s)
+	tt.Frame()
+	first, second := s.tabs[0], s.tabs[1]
+	moved := first.panes[0]
+	var tabs []ui.Point
+	for _, n := range tt.Access().Nodes {
+		if n.Role == ui.RoleTab {
+			tabs = append(tabs, ui.Point{X: float32(n.Bounds.X + n.Bounds.W/3), Y: float32(n.Bounds.Y + n.Bounds.H/2)})
+		}
+	}
+	if len(tabs) != 2 {
+		t.Fatalf("%d tabs shown", len(tabs))
+	}
+	tt.Drag(tabs[0], tabs[1])
+	tt.Frame()
+	if len(s.tabs) != 1 || s.activeTab() != second || !slices.Equal(second.panes, []*pane{second.panes[0], moved}) {
+		t.Fatalf("%d tabs, %d panes", len(s.tabs), len(second.panes))
+	}
+	if second.active() != moved || moved.closed {
+		t.Fatalf("focus %d, closed %v", second.focus, moved.closed)
+	}
+	a.closeAll()
+}
+
+func TestSplitTabsAreRestored(t *testing.T) {
+	a, tt := newTestApp(t)
+	s := a.openSession(place{kind: placeLocal}, "", "~")
+	a.newTab(s)
+	s.tabs[0].panes[0].localDir, s.tabs[1].panes[0].localDir = "/one", "/two"
+	a.mergeTabs(s, s.tabs[1], s.tabs[0])
+	s.tabs[0].split.Set(30)
+	s.tabs[0].vertical = true
+	saved := a.savedSessions()
+	a.closeAll()
+
+	b, _ := newTestApp(t)
+	b.restoreSessions(saved)
+	tt.Frame()
+	got := b.sessions[0].tabs
+	if len(got) != 1 || len(got[0].panes) != 2 || !got[0].vertical || got[0].split.Get() != 30 {
+		t.Fatalf("restored %+v from %+v", got, saved)
+	}
+	if dirs := []string{got[0].panes[0].dir, got[0].panes[1].dir}; !slices.Equal(dirs, []string{"/two", "/one"}) {
+		t.Fatalf("restored folders %v", dirs)
+	}
+	b.closeAll()
+}
+
 func TestChoiceRowsShowInSettings(t *testing.T) {
 	a, tt := newTestApp(t)
 	for page, names := range map[settingsPage][]string{pageGeneral: {"Open files with"}, pageHerdr: {"Worktree folder", "Default agent command"}} {
