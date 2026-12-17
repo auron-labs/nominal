@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"path"
 	"reflect"
 	"slices"
@@ -206,7 +207,8 @@ func streamHerdrCore(ctx context.Context, h herdrHost, silence time.Duration, ho
 		}
 		watchdog.Reset(silence)
 		var n coreNote
-		if json.Unmarshal(line, &n) != nil {
+		if err := json.Unmarshal(line, &n); err != nil {
+			slog.Debug("herdr-core event ignored: unreadable", "error", err, "bytes", len(line))
 			continue
 		}
 		mu.Lock()
@@ -429,6 +431,7 @@ func (f *coreFeed) apply(n coreNote) bool {
 		f.terms = append(f.terms, t)
 		return true
 	case i < 0:
+		slog.Debug("herdr-core event ignored: unknown terminal", "type", p.Type, "terminal", p.Terminal, "seq", p.Seq)
 		return false
 	case p.Type == "finished" || p.Type == "removed":
 		f.terms = slices.Delete(f.terms, i, i+1)
@@ -446,10 +449,12 @@ func (f *coreFeed) apply(n coreNote) bool {
 		}
 		err := json.Unmarshal(p.Data, &d)
 		t.Reported, t.Status = d.Reported, d.Status
+		logBadCoreEvent(p.Type, p.Terminal, err)
 		return err == nil
 	case "title", "labels", "turn": // the data has the terminal's own fields
 		var d coreTerminal
-		if json.Unmarshal(p.Data, &d) != nil {
+		if err := json.Unmarshal(p.Data, &d); err != nil {
+			logBadCoreEvent(p.Type, p.Terminal, err)
 			return false
 		}
 		switch p.Type {
@@ -463,9 +468,17 @@ func (f *coreFeed) apply(n coreNote) bool {
 		return true
 	case "foreground":
 		t.Foreground = &coreForeground{}
-		return json.Unmarshal(p.Data, t.Foreground) == nil
+		err := json.Unmarshal(p.Data, t.Foreground)
+		logBadCoreEvent(p.Type, p.Terminal, err)
+		return err == nil
 	}
 	return false
+}
+
+func logBadCoreEvent(kind, terminal string, err error) {
+	if err != nil {
+		slog.Debug("herdr-core event ignored: unreadable data", "type", kind, "terminal", terminal, "error", err)
+	}
 }
 
 // repoName is the name of the repository whose shared git directory is

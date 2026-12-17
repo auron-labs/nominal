@@ -60,6 +60,7 @@ func (a *app) viewIn(p *palette) {
 		a.syncLoads()
 		follow(a, &a.git, "the git changes", readGit)
 		follow(a, &a.pitchfork, "the pitchfork project", readPitchfork)
+		a.logNames()
 	})
 	a.followWindowTitle()
 	a.followPreview()

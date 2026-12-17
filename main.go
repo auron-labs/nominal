@@ -171,7 +171,11 @@ func run(dataDir string, edits []editRequest) (err error) {
 		}
 		logDir = defaultLogDir
 	}
-	logger, closeLogs, err := logging.New(logging.DefaultOptions(mygo.IsDev(), logDir))
+	logOptions := logging.DefaultOptions(mygo.IsDev(), logDir)
+	// The name log is written at debug in packaged builds too. Debug records
+	// never become error report breadcrumbs.
+	logOptions.Level = slog.LevelDebug
+	logger, closeLogs, err := logging.New(logOptions)
 	if err != nil {
 		return fmt.Errorf("open logs: %w", err)
 	}

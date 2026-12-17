@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log/slog"
 	"nominal/locales"
 	"slices"
 	"strings"
@@ -292,6 +293,10 @@ func (a *app) askHerdr(s *session, title, message string, args ...string) {
 // answerHerdr runs the command asked about.
 func (a *app) answerHerdr() {
 	q := a.question
+	if q.message == "" {
+		slog.Debug("rename answered", "title", q.title, "args", q.args, "was", q.was, "name", q.name,
+			"unchanged", strings.TrimSpace(q.name) == q.was)
+	}
 	if q.message == "" && strings.TrimSpace(q.name) == q.was {
 		a.questionOpen, a.focusTerminal = false, true
 		return

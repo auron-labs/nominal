@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"log/slog"
 	"nominal/sandbox"
 	"sync"
 	"sync/atomic"
@@ -276,6 +277,8 @@ type app struct {
 	keyMu   sync.Mutex
 
 	nextID int
+	// names are the names last logged, by object (see name_log.go).
+	names map[string][]slog.Attr
 	// saveSeq numbers the session saves; saveWritten is the latest stored,
 	// under saveMu.
 	saveSeq     int

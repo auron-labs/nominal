@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"nominal/locales"
 	"runtime"
 	"strings"
@@ -410,6 +411,9 @@ func (a *app) termOptions(p *pane, o terminal.Options) terminal.Options {
 		})
 	}
 	o.OnTitle = func(string) { a.update(func() {}) } // the tab bar and window title read it each frame
+	o.OnDirChange = func(dir string) {
+		slog.Debug("terminal reported a directory", "pane", p.id, "backend", p.session.kind, "place", p.session.place.key(), "dir", dir)
+	}
 	o.OnBell = func() { a.update(func() { a.alert(p) }) }
 	o.OnNotify = func(title, body string) { a.update(func() { a.terminalNotify(p, title, body) }) }
 	o.ClipboardRead = terminal.ClipboardAsk

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"math"
 	"nominal/locales"
 	"path"
@@ -806,11 +807,15 @@ func (a *app) focusSplit(s *session, t *tab, id string, err error) {
 func (a *app) renameCoreWorkspace(s *session, id, name string) {
 	a.muxAsync("rename workspace", s, func(ctx context.Context, mp *muxPlace) error {
 		return writeCoreLayout(ctx, mp.host, &mp.doc, func(l *coreLayout) {
-			if w := l.workspace(id); w != nil {
-				w.Name = name
+			w := l.workspace(id)
+			if w == nil {
+				slog.Debug("rename skipped: the layout has no such workspace", "workspace", id, "name", name)
+				return
 			}
+			w.Name = name
 		})
 	}, func(err error) {
+		slog.Debug("rename of a herdr-core workspace finished", "workspace", id, "name", name, "error", err)
 		a.report(err)
 		a.pollMuxNow(s)
 	})
