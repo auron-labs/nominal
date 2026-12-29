@@ -299,6 +299,7 @@ func (a *app) localOptions(p *pane) terminal.Options {
 	o := terminal.Options{Dir: expandHome(p.dir), ShellIntegration: true, Env: editEnv(p)}
 	if sh := a.shellFor(s.kind); sh != nil {
 		o.Command = sh.command()
+		o.Env = append(o.Env, sh.Env...)
 	}
 	return o
 }

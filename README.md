@@ -79,8 +79,9 @@ All, herdr, SSH or Local.
   Click a file to paste its quoted path.
 
 Local shells come from `/etc/shells` and `$SHELL` on macOS and Linux, and are
-PowerShell, cmd, Git Bash and WSL on Windows. Add any other shell in
-**Settings → Connections** by choosing its program.
+PowerShell, cmd, Git Bash, MSYS2 UCRT64 (installed in `C:\msys64`) and WSL on
+Windows. Add any other shell in **Settings → Connections** by choosing its
+program.
 
 ### Pasting files and images
 

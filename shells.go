@@ -21,6 +21,8 @@ type localShell struct {
 	Name string
 	Path string
 	Args []string
+	// Env is added to the shell's environment, as "name=value".
+	Env []string
 	// Default is the user's login shell (PowerShell on Windows), which the
 	// terminal starts as a login shell, as terminal apps do.
 	Default bool
@@ -186,6 +188,11 @@ func windowsShells() []localShell {
 	}
 	if p := filepath.Join(programFiles, "Git", "bin", "bash.exe"); exists(p) {
 		shells = append(shells, localShell{Name: "Git Bash", Path: p})
+	}
+	if p := `C:\msys64\usr\bin\bash.exe`; exists(p) {
+		// A login shell sets up the UCRT64 toolchain, and CHERE_INVOKING keeps
+		// it from changing to the home folder.
+		shells = append(shells, localShell{Name: "MSYS2 UCRT64", Path: p, Args: []string{"--login", "-i"}, Env: []string{"MSYSTEM=UCRT64", "CHERE_INVOKING=1"}})
 	}
 	for _, distro := range wslDistros() {
 		shells = append(shells, localShell{Name: distro + " (WSL)", Path: "wsl.exe", Args: []string{"-d", distro}})
